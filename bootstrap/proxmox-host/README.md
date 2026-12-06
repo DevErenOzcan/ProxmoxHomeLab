@@ -1,7 +1,7 @@
 # bootstrap/proxmox-host - the Proxmox server itself
 
 `pve1`: Proxmox VE 9 on a Ryzen 7 5800H laptop, at `192.168.1.200` on the
-home network, node name `proxmox`. This directory configures the host's own
+home network, node name `pve`. This directory configures the host's own
 operating system with Ansible. It creates no VMs, bridges or VM disks; those
 are Terraform's ([`stacks/`](../../stacks)). The one exception is the **data
 disks**, which belong to no VM: Terraform has no resource for them, so they
@@ -170,7 +170,7 @@ Boot the Proxmox VE 9 installer:
 | Target disk | the **Samsung 512 GB**, ext4 |
 | Advanced: `swapsize` / `maxroot` | `8` / `96` |
 | Advanced: `minfree` | `160`: left free for the `backup` and `export` volumes |
-| Hostname | `proxmox` - the node name Terraform expects |
+| Hostname (FQDN) | `pve.deverenozcan.com` (the installer's default name): `pve` is the node name Terraform expects |
 | Management interface | `nic0` (Realtek RTL8111), the only wired NIC |
 | IP | `192.168.1.200/24` |
 | Gateway / DNS | `192.168.1.1` / `192.168.1.1` |
