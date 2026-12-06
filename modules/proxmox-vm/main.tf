@@ -98,6 +98,15 @@ resource "proxmox_virtual_environment_vm" "this" {
 
   boot_order = ["scsi0"]
 
+  # Only for a one-off: the firewall's config.xml on its first boot.
+  dynamic "cdrom" {
+    for_each = var.cdrom_file_id == null ? [] : [var.cdrom_file_id]
+    content {
+      interface = "ide2"
+      file_id   = cdrom.value
+    }
+  }
+
   dynamic "network_device" {
     for_each = var.networks
     content {

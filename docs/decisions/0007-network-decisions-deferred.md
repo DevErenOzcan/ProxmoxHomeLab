@@ -21,8 +21,9 @@ neighbours unable to see each other. The rewrite added no inbound traffic.
    testing the apps from inside need a rule.
 5. **DNS:** app names resolving straight to Caddy from inside (split-horizon)?
 6. **DMZ egress:** every port, or only 443/53/123?
-7. **OPNsense configuration as code:** the old Ansible role (`57eef97`), or a
-   Terraform provider?
+7. ~~**OPNsense configuration as code:** the old Ansible role (`57eef97`), or a
+   Terraform provider?~~ Decided in [0009](0009-firewall-automated-install.md):
+   `config.xml` at first boot, then the Ansible role over the API.
 8. **Network map:** generated from `config/homelab.yml` and checked in CI.
 
 Each becomes its own decision record once settled.

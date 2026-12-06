@@ -16,3 +16,7 @@ collections/
 
 # Terraform: each stack's lock file IS committed; modules have none
 modules/**/.terraform.lock.hcl
+
+# Generated per build, holds password/API secret hashes and keys
+# (tools/opnsense/render-config.py)
+.generated/

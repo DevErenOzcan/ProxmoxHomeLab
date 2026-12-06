@@ -1,0 +1,20 @@
+---
+# The firewall's configuration over its REST API, from this directory with the
+# venv active and the API key in the environment:
+#
+#   set -a; . ../.generated/api.env; set +a
+#   ansible-playbook site.yml --check --diff
+#   ansible-playbook site.yml
+#
+# What the API cannot write - interface assignment, addresses, the gateway,
+# hostname, SSH, the API user itself - is in config.xml from the first boot
+# (tools/opnsense/render-config.py); this play checks it and stops before
+# writing anything when it differs. Values come from config/homelab.yml.
+- name: OPNsense firewall
+  hosts: fw
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../../../config/homelab.yml
+  roles:
+    - opnsense_config

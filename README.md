@@ -14,11 +14,12 @@ and every VM on it from nothing.
 | [`modules/`](modules) | Terraform modules: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
 | [`stacks/`](stacks) | the VMs and bridges, each with its own state | Terraform |
 | [`images/`](images) | the VMs' operating systems: bootc images | Containerfile, GitHub Actions |
-| [`tools/`](tools) | small commands run by hand on the host or the controller | bash |
+| [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration | bash, Python |
 | [`docs/`](docs) | the network map, decision records | |
 
 The rule: **whatever Terraform can do lives in Terraform**; Ansible only
-configures the host's own OS (packages, GRUB, vfio, LVM). There is no Ansible
+configures the host's own OS (packages, GRUB, vfio, LVM) and, over its API,
+the firewall's rules, DNS and DHCP (`stacks/15-firewall/opnsense`). There is no Ansible
 inside the VMs: each VM's OS is a bootc image defined in git and updated with
 `bootc upgrade`.
 
@@ -28,7 +29,7 @@ the firewall; a `terraform apply` changes only what is in its own directory.
 ```
 stacks/
   10-network/        bridges vmbr1-vmbr3
-  15-firewall/       VM 100, OPNsense
+  15-firewall/       VM 100, OPNsense (+ opnsense/: its rules over the API)
   20-desktop/        VM 102, workstation and controller
   30-centos-podman/  VM 110, the apps (CentOS + Podman Quadlet)
   90-dns/            (placeholder)
@@ -52,8 +53,10 @@ too, but state and secrets also need a copy **off the laptop**.
 1. **Host:** [bootstrap/proxmox-host/README.md](bootstrap/proxmox-host/README.md):
    install Proxmox, then `ansible-playbook site.yml`. Storage, data disks and
    the backup job are created here.
-2. **Bridges and firewall:** `stacks/10-network`, then `stacks/15-firewall`
-   (OPNsense's configuration restored from its `config.xml` backup).
+2. **Bridges and firewall:** `stacks/10-network`, then `stacks/15-firewall`:
+   the official OPNsense image, `config.xml` generated from
+   `config/homelab.yml` and imported at first boot, then rules, DNS and DHCP
+   over the API ([its README](stacks/15-firewall/README.md)).
 3. **Images:** GitHub Actions builds the desktop and centos-podman images;
    their qcow2 disks go into the host's `local:import/` (each stack's README).
 4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything

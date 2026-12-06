@@ -6,3 +6,10 @@
 # unpinned upgrade can change how conditionals and asserts evaluate. Upgrade
 # deliberately, then run each playbook with --check --diff.
 ansible-core==2.21.4
+# The ansibleguy.opnsense modules talk to the firewall's API with httpx
+# (stacks/15-firewall/opnsense).
+httpx==0.28.1
+# tools/opnsense/render-config.py: reads config/homelab.yml, hashes the
+# firewall's passwords the way OPNsense checks them.
+PyYAML==6.0.3
+bcrypt==5.0.0
