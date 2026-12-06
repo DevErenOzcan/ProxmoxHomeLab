@@ -3,7 +3,9 @@
 #
 # Terraform attaches every data disk with its name as the disk's serial
 # (modules/proxmox-vm), so it appears as
-#   /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_<name>
+#   /dev/disk/by-serial/<name>
+# (made by 61-data-disk-by-serial.rules: by-id carries QEMU's drive id here,
+# not the serial)
 # A disk with anything on it - a filesystem, a partition table, anything
 # blkid recognises - is never touched: this only ever formats a disk that
 # has just been created on the host. Run by data-disk-mkfs@<name>.service
@@ -11,7 +13,7 @@
 set -euo pipefail
 
 name=$1
-dev=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_$name
+dev=/dev/disk/by-serial/$name
 
 # The disk may show up a moment after this unit starts.
 if ! udevadm wait --timeout=60 "$dev"; then

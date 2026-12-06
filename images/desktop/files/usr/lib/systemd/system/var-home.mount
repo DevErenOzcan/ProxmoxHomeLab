@@ -2,15 +2,23 @@
 # checkouts, Terraform state. It outlives every OS image and every rebuild of
 # the VM. The OS never keeps homes of its own; home-init.service creates
 # them on a fresh disk.
+#
+# A missing disk must never stop the boot (a VM without it once fell into
+# emergency mode): data-disk-mkfs@home fails, this mount and home-init are
+# skipped, and the system comes up with the image's own, empty /var/home -
+# reachable over SSH and the console to put the disk back. nofail keeps
+# local-fs.target from waiting for, or depending on, this mount;
+# local-fs.target only wants it.
 [Unit]
 Description=Home directories (data disk "home")
 Requires=data-disk-mkfs@home.service
 After=data-disk-mkfs@home.service
 
 [Mount]
-What=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_home
+What=/dev/disk/by-serial/home
 Where=/var/home
 Type=ext4
+Options=nofail
 
 [Install]
 WantedBy=local-fs.target

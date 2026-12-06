@@ -20,6 +20,8 @@ proxmox:
 #
 # isolated: guests on the bridge may only talk to the firewall's port, never
 # to each other (an nftables bridge rule on the host - guest_isolation role).
+# dhcp:     the pool the firewall hands out on the segment; none without it
+#           (stacks/15-firewall/opnsense).
 networks:
   home:
     bridge: vmbr0
@@ -32,6 +34,7 @@ networks:
     gateway: 10.10.10.1
     firewall_nic: 1
     isolated: false
+    dhcp: { from: 10.10.10.100, to: 10.10.10.245 }
     comment: LAN 10.10.10.0/24 - trusted guests, gateway on the firewall
   dmz:
     bridge: vmbr2
@@ -46,6 +49,7 @@ networks:
     gateway: 10.10.30.1
     firewall_nic: 3
     isolated: true
+    dhcp: { from: 10.10.30.100, to: 10.10.30.199 }
     comment: LAB 10.10.30.0/24 - experiments and quarantine, gateway on the firewall
 
 # --- VMs ---------------------------------------------------------------------
@@ -53,6 +57,7 @@ networks:
 # ever take an ID from that range, or Proxmox would treat the disks as its own
 # and delete them with it.
 vms:
+  # OPNsense; its version is pinned in stacks/15-firewall (variables.tf).
   firewall:
     id: 100
     name: fw

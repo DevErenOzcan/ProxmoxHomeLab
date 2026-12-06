@@ -1,0 +1,8 @@
+---
+# The firewall's API is called FROM the controller (connection: local in
+# site.yml); this host is only a name to hang the variables on.
+all:
+  hosts:
+    fw:
+      # The modules need httpx in the Python that runs them: the repo's .venv.
+      ansible_python_interpreter: "{{ ansible_playbook_python }}"

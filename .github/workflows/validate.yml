@@ -1,5 +1,5 @@
 # What can be checked without the Proxmox host: Terraform formatting and
-# validity per stack, the host playbook's syntax, shell scripts.
+# validity per stack, the playbooks' syntax, Python and shell scripts.
 name: validate
 
 on:
@@ -37,9 +37,20 @@ jobs:
       - run: pip install -r ../../requirements.txt
       - run: ansible-galaxy collection install -r requirements.yml
       - run: ansible-playbook site.yml --syntax-check
+      - name: the firewall's playbook
+        working-directory: stacks/15-firewall/opnsense
+        run: |
+          ansible-galaxy collection install -r requirements.yml
+          ansible-playbook site.yml --syntax-check
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile tools/opnsense/*.py
 
   shell:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck tools/*.sh images/common/files/usr/libexec/*
+      - run: shellcheck tools/*.sh tools/opnsense/*.sh images/common/files/usr/libexec/*

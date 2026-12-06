@@ -1,14 +1,17 @@
 # The "postgres" data disk: the loaded reference database (postgres.container).
 # Not backed up - it is rebuilt from ~/data/init.sql.gz on the home disk.
+# Without the disk this mount and postgres.service are skipped and boot goes
+# on (nofail: see var-home.mount).
 [Unit]
 Description=Reference database (data disk "postgres")
 Requires=data-disk-mkfs@postgres.service
 After=data-disk-mkfs@postgres.service
 
 [Mount]
-What=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_postgres
+What=/dev/disk/by-serial/postgres
 Where=/var/mnt/postgres
 Type=ext4
+Options=nofail
 
 [Install]
 WantedBy=local-fs.target

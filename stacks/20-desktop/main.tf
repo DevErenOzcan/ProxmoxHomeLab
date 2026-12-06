@@ -51,12 +51,20 @@ module "desktop" {
     { bridge = module.globals.networks.home.bridge, mac_address = "BC:24:11:B8:0E:F8" },
   ]
 
+  # Function by function, never 06:00 as "All Functions" (docs/decisions/0008):
+  # with every function of 06:00 in the VM, vfio resets the whole bridge
+  # (00:08.1) and the APU's devices do not come back until the host reboots.
+  # 06:00.3 and 06:00.4 are the USB controllers; they stay with the host and
+  # single ports go through below.
+  #
   # hostpci0: the AMD Cezanne iGPU, the primary display - it drives the panel.
   # hostpci1: the NVIDIA RTX 3050 Ti, which renders on request (PRIME).
-  # hostpci2-5: the iGPU's other functions - HD audio, the platform security
-  # processor, the audio coprocessor, HD audio - so the laptop's own sound
-  # reaches the guest. 06:00.3 and 06:00.4 are the USB controllers, which stay
-  # with the host (single ports go through below).
+  # hostpci2-5: the iGPU's other functions - HD audio (HDMI), the platform
+  # security processor, the audio coprocessor, HD audio - so the laptop's own
+  # sound reaches the guest.
+  #
+  # The iGPU cannot be reset (vendor-reset does not cover Cezanne): restarting
+  # this VM is fine, but before the iGPU goes to ANOTHER VM, reboot the host.
   hostpci = {
     hostpci0 = { id = "0000:06:00.0", xvga = true }
     hostpci1 = { id = "0000:01:00.0" }

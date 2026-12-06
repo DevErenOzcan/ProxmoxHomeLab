@@ -30,6 +30,9 @@ pve_storage_data_device: /dev/disk/by-id/nvme-INTEL_SSDPEKNW512GZL_PHKA215401EP5
 pve_firewall_enabled: false
 
 # --- GPU passthrough ---------------------------------------------------------
+# Bound to vfio-pci here; which VM gets which function is Terraform's
+# (stacks/20-desktop). 06:00.3/.4, the USB controllers, are not in this list:
+# they stay with the host (docs/decisions/0008).
 gpu_passthrough_grub_cmdline: "quiet amd_iommu=on iommu=pt pcie_acs_override=downstream,multifunction"
 # The [vendor:device] pairs from "lspci -nn" bound to vfio-pci:
 #   10de:25a0  NVIDIA GA107M / RTX 3050 Ti Mobile   (01:00.0)

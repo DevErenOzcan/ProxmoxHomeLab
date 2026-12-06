@@ -92,3 +92,28 @@
     (pve_repos_no_sub is changed) or
     (pve_repos_ceph_no_sub is changed) or
     (pve_repos_legacy_cleared is changed)
+
+# Before base_packages' dist-upgrade, so the block is in place when APT
+# picks versions.
+- name: pve_repos | Block packages that must not be installed
+  ansible.builtin.copy:
+    dest: "{{ pve_repos_preferences_file }}"
+    content: |
+      # Managed by proxmox-homelab (ansible) - do not edit by hand
+      # pve_repos_blocked_packages in bootstrap/proxmox-host
+      {% for pkg in pve_repos_blocked_packages %}
+
+      Package: {{ pkg }}
+      Pin: version *
+      Pin-Priority: -1
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"
+  when: pve_repos_blocked_packages | length > 0
+
+- name: pve_repos | No blocked packages
+  ansible.builtin.file:
+    path: "{{ pve_repos_preferences_file }}"
+    state: absent
+  when: pve_repos_blocked_packages | length == 0

@@ -94,12 +94,26 @@ variable "networks" {
 }
 
 variable "hostpci" {
-  description = "PCI devices passed through, keyed hostpciN: { id = \"0000:01:00.0\", xvga = false }."
+  description = "PCI devices passed through, keyed hostpciN: { id = \"0000:01:00.0\", xvga = false }. Always one function per entry."
   type = map(object({
     id   = string
     xvga = optional(bool, false)
   }))
   default = {}
+  # A device without a function ("0000:06:00") is "All Functions". On this
+  # laptop that takes the APU's USB controllers too, vfio then resets the
+  # bridge they hang off, and nothing on it works again until the host
+  # reboots (docs/decisions/0008).
+  validation {
+    condition     = alltrue([for d in values(var.hostpci) : can(regex("^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}[.][0-7]$", d.id))])
+    error_message = "Pass PCI devices one function at a time (0000:06:00.0), never a whole device (0000:06:00): docs/decisions/0008."
+  }
+}
+
+variable "cdrom_file_id" {
+  description = "An ISO on the host (local:iso/<file>) in the VM's CD drive (ide2), or null for none. Not booted from: the OS disk stays first."
+  type        = string
+  default     = null
 }
 
 variable "usb_ports" {

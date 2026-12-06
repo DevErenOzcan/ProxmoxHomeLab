@@ -13,3 +13,6 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0005](0005-backup-layout.md) | Backup layout: data on the Intel, backups on the Samsung | Accepted |
 | [0006](0006-no-nas.md) | No NAS; every VM gets its own block disks | Accepted |
 | [0007](0007-network-decisions-deferred.md) | Exposure and network decisions deferred | Open |
+| [0008](0008-gpu-passthrough-per-function.md) | GPU passthrough function by function | Accepted |
+| [0009](0009-firewall-automated-install.md) | The firewall is built from code, from the official image | Accepted |
+| [0010](0010-proxmox-version.md) | Proxmox VE: 9.2 now, 9.3 when convenient, no opt-in 7.3 kernel | Accepted |

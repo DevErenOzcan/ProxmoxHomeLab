@@ -12,21 +12,68 @@
 #   net3  vmbr3  LAB   10.10.30.1
 #
 # OPNsense numbers its interfaces (vtnet0-3) by slot, so the order above is
-# what its configuration depends on. The MACs are pinned to the ones its
-# configuration was made with; the host's guest isolation names this VM's
-# ports (tap100iN) as the segments' only allowed peer.
+# what its configuration depends on. The MACs are pinned; the host's guest
+# isolation names this VM's ports (tap100iN) as the segments' only allowed
+# peer.
 #
-# Only the VM is here. OPNsense's own configuration (interfaces, rules, DHCP,
-# DNS) is restored from its config.xml backup, until the network decisions
-# (docs/decisions) bring it into code.
+# Built from nothing with no step at the console (docs/decisions/0009):
+#   1. Terraform downloads the official nano image and checks its SHA-256.
+#   2. tools/opnsense/render-config.py writes config.xml from
+#      config/homelab.yml (interfaces, addresses, gateway, SSH key, API key)
+#      onto a small ISO; with first_boot = true Terraform uploads it and
+#      creates the VM stopped, with the ISO in its CD drive.
+#   3. tools/opnsense/import-config.py, on the host, starts the VM and answers
+#      OPNsense's first-boot configuration importer over the serial console.
+#   4. opnsense/site.yml writes aliases, rules, DNS, DHCP and the guest agent
+#      through the API.
+# README.md has the commands.
 
 module "globals" {
   source = "../../modules/globals"
 }
 
 locals {
-  vm  = module.globals.vms.firewall
-  net = module.globals.networks
+  vm   = module.globals.vms.firewall
+  net  = module.globals.networks
+  node = module.globals.proxmox.node
+
+  image_name = "OPNsense-${var.opnsense_version}-nano-amd64.img.bz2"
+  # What tools/opnsense/render-config.py writes.
+  config_iso = "${path.module}/.generated/fw-config.iso"
+}
+
+# The nano image: a ready-installed disk (serial console, no installer),
+# decompressed by the host into local:import/. Its checksum is the one on the
+# official list; a mismatch fails the download.
+resource "proxmox_download_file" "nano" {
+  node_name    = local.node
+  datastore_id = "local"
+  content_type = "import"
+
+  url                     = "${var.opnsense_mirror}/${var.opnsense_version}/${local.image_name}"
+  checksum                = var.opnsense_image_sha256
+  checksum_algorithm      = "sha256"
+  decompression_algorithm = "bz2"
+  file_name               = "opnsense-${var.opnsense_version}-nano.raw"
+
+  # The image only matters when the VM is created; a new version is not a
+  # reason to download again (or to replace the VM).
+  overwrite = false
+}
+
+# config.xml on a CD, for the importer. Only while building from nothing: it
+# holds the password and API secret hashes and the SSH key.
+resource "proxmox_virtual_environment_file" "config_iso" {
+  count = var.first_boot ? 1 : 0
+
+  node_name    = local.node
+  datastore_id = "local"
+  content_type = "iso"
+
+  source_file {
+    path      = local.config_iso
+    file_name = "fw-config.iso"
+  }
 }
 
 module "firewall" {
@@ -34,23 +81,22 @@ module "firewall" {
 
   vm_id       = local.vm.id
   name        = local.vm.name
-  node        = module.globals.proxmox.node
-  description = "OPNsense firewall: WAN on the home network, gateway of LAN, DMZ and LAB. Managed by Terraform (stacks/15-firewall)."
+  node        = local.node
+  description = "OPNsense ${var.opnsense_version} firewall: WAN on the home network, gateway of LAN, DMZ and LAB. Managed by Terraform (stacks/15-firewall)."
   tags        = ["firewall", "opnsense", "terraform"]
 
   cores     = 2
   memory_mb = 2048
 
-  # The OPNsense nano image (serial console, no installer), copied to the
-  # host's local:import/ - README.md.
-  os_image        = var.os_image
+  os_image        = proxmox_download_file.nano.id
   os_disk_size_gb = 16
   os_type         = "other"
-  # Its configuration lives on this disk and nowhere in git yet, so unlike
-  # every other OS disk this one is backed up.
+  # The configuration is code now, but the live config.xml still has what the
+  # code does not cover (DHCP leases, the GUI's own state); until the rebuild
+  # has been tried end to end, the disk stays in the backups.
   os_disk_backup = true
-  # Not in the nano image; the os-qemu-guest-agent plugin adds it. Until it is
-  # installed, the host shuts the firewall down over ACPI instead.
+  # Not in the nano image; opnsense/site.yml installs the plugin. Until then
+  # the host shuts the firewall down over ACPI instead.
   guest_agent = var.guest_agent
 
   networks = [
@@ -61,6 +107,12 @@ module "firewall" {
   ]
 
   vga = "serial0"
+
+  cdrom_file_id = var.first_boot ? proxmox_virtual_environment_file.config_iso[0].id : null
+
+  # Created stopped on a first boot: the importer has to be listening on the
+  # serial console when OPNsense asks, so import-config.py starts it.
+  started = !var.first_boot
 
   # First up, so every segment has its gateway before its guests boot.
   on_boot       = true

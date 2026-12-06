@@ -1,0 +1,240 @@
+---
+# =============================================================================
+# OPNsense configuration as code
+# =============================================================================
+# Applied through the OPNsense REST API by the ansibleguy.opnsense collection:
+# aliases, filter rules, DNS forwarding, the Dnsmasq listen settings, DHCP
+# pools and reservations, and the guest agent plugin.
+#
+# NOT written here, because the API cannot: assigning NICs, their addresses,
+# the WAN gateway, the hostname, sshd and the API user. They come with
+# config.xml on the first boot (tools/opnsense/render-config.py); this role
+# reads them back and stops when they differ from the baseline at the bottom.
+#
+# Facts are config/homelab.yml's (site.yml loads it): networks, vms, domain.
+
+# --- connection -------------------------------------------------------------
+opnsense_host: "{{ vms.firewall.address }}"
+opnsense_port: 443
+# Self-signed certificate on the firewall; nothing here crosses the internet.
+opnsense_ssl_verify: false
+
+# From the environment, never a file in git: render-config.py writes them to
+# stacks/15-firewall/.generated/api.env, site.yml says how to load it.
+opnsense_api_key: "{{ lookup('env', 'OPNSENSE_API_KEY') }}"
+opnsense_api_secret: "{{ lookup('env', 'OPNSENSE_API_SECRET') }}"
+
+# --- the network --------------------------------------------------------------
+opnsense_home_lan: "{{ networks.home.cidr }}"
+opnsense_lab_supernet: "10.10.0.0/16"
+
+# OPNsense's interface names, as render-config.py assigns them.
+opnsense_if:
+  wan: wan
+  lan: lan
+  dmz: opt1
+  lab: opt2
+
+# The guest segments, with their DHCP pool when they have one.
+opnsense_segments: >-
+  {{ networks | dict2items | rejectattr('key', 'equalto', 'home') | items2dict }}
+
+# --- aliases ----------------------------------------------------------------
+opnsense_aliases:
+  - name: HOME_LAN
+    type: network
+    content: ["{{ opnsense_home_lan }}"]
+    description: "The house network the Proxmox host also lives on"
+  - name: LAB_NETS
+    type: network
+    content: ["{{ opnsense_lab_supernet }}"]
+    description: "Every internal segment, summarised"
+
+# --- firewall rules ---------------------------------------------------------
+# The rules the firewall had when its configuration moved into code; what is
+# still to be decided (exposure, remote access, desktop -> DMZ, DMZ egress) is
+# in docs/decisions/0007 and changes them here.
+#
+# Order is 'sequence'. The policy is asymmetric on purpose: LAN is trusted and
+# talks to everything; DMZ and LAB may reach the internet and nothing else, so
+# nothing there can open a connection into LAN or the home network. Replies
+# ride the state of the connection they answer.
+#
+# WAN 10 and 12 keep the firewall reachable from the home network; config.xml
+# carries the same two from the first boot (sequence 5), so the API is
+# reachable before this role has run.
+opnsense_rules:
+  # ---- WAN -----------------------------------------------------------------
+  - description: "Home LAN may reach this firewall's web UI"
+    interface: "{{ opnsense_if.wan }}"
+    sequence: 10
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: HOME_LAN
+    destination_net: "(self)"
+    destination_port: 443
+
+  # Only the LAN: nothing on the home network opens a connection into DMZ or LAB.
+  - description: "Home network may reach the LAN segment"
+    interface: "{{ opnsense_if.wan }}"
+    sequence: 11
+    action: pass
+    direction: in
+    source_net: HOME_LAN
+    destination_net: "{{ opnsense_segments.lan.cidr }}"
+
+  - description: "Home LAN may reach this firewall over SSH"
+    interface: "{{ opnsense_if.wan }}"
+    sequence: 12
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: HOME_LAN
+    destination_net: "(self)"
+    destination_port: 22
+
+  # ---- LAN -----------------------------------------------------------------
+  # Not logged: it matches every LAN connection.
+  - description: "LAN may reach anything"
+    interface: "{{ opnsense_if.lan }}"
+    sequence: 50
+    action: pass
+    direction: in
+    source_net: "{{ opnsense_segments.lan.cidr }}"
+    destination_net: any
+    log: false
+
+  # ---- DMZ -----------------------------------------------------------------
+  # TCP too: answers that do not fit a UDP datagram are retried over TCP.
+  - description: "DMZ may use the gateway for DNS"
+    interface: "{{ opnsense_if.dmz }}"
+    sequence: 10
+    action: pass
+    direction: in
+    protocol: TCP/UDP
+    source_net: "{{ opnsense_segments.dmz.cidr }}"
+    destination_net: "{{ opnsense_segments.dmz.gateway }}"
+    destination_port: 53
+
+  - description: "DMZ must not reach the home network"
+    interface: "{{ opnsense_if.dmz }}"
+    sequence: 20
+    action: block
+    direction: in
+    source_net: "{{ opnsense_segments.dmz.cidr }}"
+    destination_net: HOME_LAN
+    log: true
+
+  - description: "DMZ must not pivot into LAN or LAB"
+    interface: "{{ opnsense_if.dmz }}"
+    sequence: 30
+    action: block
+    direction: in
+    source_net: "{{ opnsense_segments.dmz.cidr }}"
+    destination_net: LAB_NETS
+    log: true
+
+  - description: "DMZ may reach the internet"
+    interface: "{{ opnsense_if.dmz }}"
+    sequence: 40
+    action: pass
+    direction: in
+    source_net: "{{ opnsense_segments.dmz.cidr }}"
+    destination_net: any
+
+  # ---- LAB -----------------------------------------------------------------
+  - description: "LAB may use the gateway for DNS"
+    interface: "{{ opnsense_if.lab }}"
+    sequence: 10
+    action: pass
+    direction: in
+    protocol: TCP/UDP
+    source_net: "{{ opnsense_segments.lab.cidr }}"
+    destination_net: "{{ opnsense_segments.lab.gateway }}"
+    destination_port: 53
+
+  - description: "LAB must not reach the home network"
+    interface: "{{ opnsense_if.lab }}"
+    sequence: 20
+    action: block
+    direction: in
+    source_net: "{{ opnsense_segments.lab.cidr }}"
+    destination_net: HOME_LAN
+    log: true
+
+  - description: "LAB is isolated from the other segments"
+    interface: "{{ opnsense_if.lab }}"
+    sequence: 30
+    action: block
+    direction: in
+    source_net: "{{ opnsense_segments.lab.cidr }}"
+    destination_net: LAB_NETS
+    log: true
+
+  - description: "LAB may reach the internet"
+    interface: "{{ opnsense_if.lab }}"
+    sequence: 40
+    action: pass
+    direction: in
+    source_net: "{{ opnsense_segments.lab.cidr }}"
+    destination_net: any
+
+# Rules to delete from the firewall, by description. To rename a rule, change
+# its description above and list the old one here: the new rule is written
+# first, the old one removed after it. Empty once nothing is pending.
+opnsense_unused_rules: []
+
+# --- DNS --------------------------------------------------------------------
+# The segments cannot ask the home router directly. Unbound on the firewall
+# answers them and forwards to the home router.
+opnsense_dns_enabled: true
+opnsense_dns_forwarders:
+  - "{{ networks.home.gateway }}"
+
+# --- DHCP -------------------------------------------------------------------
+# Dnsmasq serves DHCP (ISC dhcpd is gone since 25.x) on the segments that have
+# a pool in config/homelab.yml. Its DNS listener moves to 53053: Unbound owns 53.
+opnsense_dhcp_enabled: true
+opnsense_dnsmasq_interfaces: >-
+  {{ opnsense_segments | dict2items | selectattr('value.dhcp', 'defined')
+     | map(attribute='key') | map('extract', opnsense_if) | list }}
+opnsense_dnsmasq_port: 53053
+opnsense_dhcp_reservations: []
+
+# --- guest agent ------------------------------------------------------------
+# Lets Proxmox shut the firewall down cleanly and freeze it for backups.
+# Installed from the internet through the firmware API; then set
+# guest_agent = true in stacks/15-firewall.
+opnsense_guest_agent: true
+
+# --- first-boot baseline: verified, never written ---------------------------
+# What config.xml set and the API can report but not write. Every run reads
+# these back and stops before changing anything if they differ.
+#
+# blockpriv/blockbogons must stay off: WAN *is* a private network here.
+opnsense_baseline_hostname: "{{ vms.firewall.name }}.{{ domain }}"
+opnsense_baseline_interfaces:
+  - id: "{{ opnsense_if.wan }}"
+    device: "vtnet{{ networks.home.firewall_nic }}"
+    address: "{{ vms.firewall.address }}/{{ networks.home.cidr.split('/')[1] }}"
+    gateway: WAN_GW
+    blockbogons: false
+    blockpriv: false
+  - id: "{{ opnsense_if.lan }}"
+    device: "vtnet{{ networks.lan.firewall_nic }}"
+    address: "{{ networks.lan.gateway }}/{{ networks.lan.cidr.split('/')[1] }}"
+  - id: "{{ opnsense_if.dmz }}"
+    device: "vtnet{{ networks.dmz.firewall_nic }}"
+    address: "{{ networks.dmz.gateway }}/{{ networks.dmz.cidr.split('/')[1] }}"
+  - id: "{{ opnsense_if.lab }}"
+    device: "vtnet{{ networks.lab.firewall_nic }}"
+    address: "{{ networks.lab.gateway }}/{{ networks.lab.cidr.split('/')[1] }}"
+opnsense_baseline_gateways:
+  - name: WAN_GW
+    interface: "{{ opnsense_if.wan }}"
+    gateway: "{{ networks.home.gateway }}"
+    default: true
+opnsense_baseline_services:
+  - openssh
+  - unbound
