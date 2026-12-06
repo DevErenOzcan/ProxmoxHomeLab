@@ -1,0 +1,25 @@
+# Managed by ansible (pve_firewall role) - edits here, and in the GUI under
+# Datacenter -> Firewall, are overwritten by the next run.
+
+[OPTIONS]
+enable: {{ 1 if pve_firewall_enabled | bool else 0 }}
+policy_in: DROP
+policy_out: ACCEPT
+
+# Proxmox lets its own network (local_network, detected from the host's
+# address: the whole home /24) manage the host by default. Narrowed to the
+# host itself, so only the management set below remains.
+[ALIASES]
+local_network {{ proxmox.address }}/32
+
+# The firewall's built-in management rules (GUI, SSH, VNC/SPICE consoles)
+# admit this set.
+[IPSET management]
+{% for m in pve_firewall_management %}
+{{ m.address }} # {{ m.comment }}
+{% endfor %}
+
+[RULES]
+IN ACCEPT -source +management -p tcp -dport 8006 -log nolog # GUI and API
+IN ACCEPT -source +management -p tcp -dport 22 -log nolog # SSH
+IN ACCEPT -p icmp -log nolog # ping

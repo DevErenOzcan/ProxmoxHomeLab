@@ -1,0 +1,21 @@
+---
+# The datacenter firewall file. /etc/pve is the cluster filesystem: the
+# firewall service picks a change up within seconds, no reload needed.
+#
+# Only the host is filtered. The VMs' NICs have firewall=0 (Terraform), so
+# turning this on changes nothing for guest traffic.
+
+- name: pve_firewall | Warn while it is off
+  ansible.builtin.debug:
+    msg: >-
+      The host firewall is written but OFF (pve_firewall_enabled: false): the
+      GUI and SSH are still open to the whole home network.
+  when: not pve_firewall_enabled | bool
+
+# No mode: /etc/pve (pmxcfs) sets its own and refuses chmod. unsafe_writes
+# falls back to writing in place if it refuses the atomic rename too.
+- name: pve_firewall | Datacenter firewall rules  # noqa: risky-file-permissions
+  ansible.builtin.template:
+    src: cluster.fw.j2
+    dest: /etc/pve/firewall/cluster.fw
+    unsafe_writes: true

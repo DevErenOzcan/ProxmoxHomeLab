@@ -1,0 +1,41 @@
+# =============================================================================
+# The centos-podman VM's OS image - CentOS Stream 10 bootc, Podman, and the
+# apps as Quadlet units. The platform (this file, files/, ../common) changes rarely
+# and arrives with `bootc upgrade` + reboot. The apps' own images change
+# often and arrive without a reboot: podman auto-update checks the registry
+# every 3 minutes and restarts a unit whose tag moved (README.md).
+#
+# Built from the images/ directory: buildah build -f centos-podman/Containerfile images/
+# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/homelab-centos-podman.
+# =============================================================================
+
+FROM quay.io/centos-bootc/centos-bootc:stream10
+
+# qemu-guest-agent  clean shutdowns, addresses in the GUI, frozen filesystems
+#                   while a backup starts
+# cloud-init        the VM's identity from Proxmox: address, user, SSH key -
+#                   one image, any number of VMs
+# firewalld         the host side: HTTP(S) for everyone, SSH from the LAN
+# zram-generator    compressed swap (../common); in EPEL when the base
+#                   repositories do not carry it
+RUN dnf -y install qemu-guest-agent cloud-init firewalld && \
+    { dnf -y install zram-generator || \
+      { dnf -y install epel-release && dnf -y install zram-generator; }; } && \
+    dnf clean all
+
+COPY common/files/ /
+COPY centos-podman/files/ /
+
+# Signature enforcement for our own images turns on once the cosign public
+# key is in files/etc/pki/containers/homelab-cosign.pub. Until then a missing
+# key would block every pull from ghcr.io/deverenozcan, so the stock policy
+# stays. TODO: generate the key pair (README.md, "Signatures") and commit the
+# public half.
+RUN if [ -s /etc/pki/containers/homelab-cosign.pub ]; then \
+        cp /usr/share/homelab/policy.json /etc/containers/policy.json; \
+    fi
+
+# Quadlet files need no enabling: the generator turns them into services.
+RUN systemctl enable firewalld podman-auto-update.timer
+
+RUN bootc container lint

@@ -1,0 +1,14 @@
+# Home directories on a fresh home data disk, before anyone can log in.
+# Enabled only by images that mount a home disk at /var/home.
+[Unit]
+Description=Home directories on the home data disk
+RequiresMountsFor=/var/home
+Before=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/home-init
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+# cosign stores signatures next to the image in the registry; tell
+# containers/image to look for them there (policy.json checks them).
+docker:
+  ghcr.io/deverenozcan:
+    use-sigstore-attachments: true

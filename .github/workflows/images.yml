@@ -1,0 +1,150 @@
+# The VMs' OS images (images/). A change under images/ rebuilds both - they
+# share images/common - and pushes them to ghcr.io/deverenozcan/homelab-<name>
+# as :latest and :<short sha>, signed with cosign. The VMs follow with
+# `bootc upgrade`. A weekly run picks up the base images' own updates
+# (Bluefin, CentOS Stream).
+#
+# The qcow2 job turns an image into a disk for a VM built from nothing; it
+# only runs by hand.
+name: images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - images/**
+      - .github/workflows/images.yml
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      qcow2:
+        description: Also build a qcow2 disk of each image
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/deverenozcan
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [desktop, centos-podman]
+    outputs:
+      tag: ${{ steps.tag.outputs.short }}
+    env:
+      # A step's `if` cannot read a secret; it can read this.
+      SIGN: ${{ secrets.COSIGN_PRIVATE_KEY != '' }}
+    steps:
+      # Bluefin DX with NVIDIA is well over 10 GB unpacked; the runner starts
+      # with about 14 GB free.
+      - name: Make room on the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - id: tag
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      # images/ is the build context: every Containerfile copies common/.
+      - name: Build
+        run: |
+          buildah build --layers \
+            -f images/${{ matrix.image }}/Containerfile \
+            --tag "$REGISTRY/homelab-${{ matrix.image }}:latest" \
+            --tag "$REGISTRY/homelab-${{ matrix.image }}:${{ steps.tag.outputs.short }}" \
+            images
+
+      - name: Push
+        id: push
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | buildah login -u "${{ github.actor }}" --password-stdin ghcr.io
+          image="$REGISTRY/homelab-${{ matrix.image }}"
+          buildah push --digestfile digest "$image:${{ steps.tag.outputs.short }}"
+          buildah push "$image:latest"
+          echo "ref=$image@$(cat digest)" >> "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@v3
+        if: env.SIGN == 'true'
+
+      # Signed by digest, so :latest and :<sha> carry the same signature. No
+      # key yet (README.md, "Signatures"): unsigned, and the VMs do not check.
+      - name: Sign
+        if: env.SIGN == 'true'
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | cosign login -u "${{ github.actor }}" --password-stdin ghcr.io
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY "${{ steps.push.outputs.ref }}"
+
+  # A bootable disk for a VM that has none yet: put it on the host as
+  # /var/lib/vz/import/homelab-<name>.qcow2 and create the VM (stacks/).
+  # desktop: user "ubuntu" (uid 1000, the owner of a home disk carried over)
+  # with the controller's key and the password hash in DESKTOP_PASSWORD_HASH
+  # (`openssl passwd -6`), so no password is in the repo.
+  # centos-podman: no user; cloud-init creates it from Terraform.
+  qcow2:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.qcow2
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [desktop, centos-podman]
+    steps:
+      - name: Make room on the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+
+      - name: Pull the image into root's storage
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login -u "${{ github.actor }}" --password-stdin ghcr.io
+          sudo podman pull "$REGISTRY/homelab-${{ matrix.image }}:${{ needs.build.outputs.tag }}"
+
+      - name: bootc-image-builder config
+        env:
+          PASSWORD_HASH: ${{ secrets.DESKTOP_PASSWORD_HASH }}
+        run: |
+          mkdir -p output
+          if [ "${{ matrix.image }}" = desktop ]; then
+            cat > config.toml <<EOF
+          [[customizations.user]]
+          name = "ubuntu"
+          password = "$PASSWORD_HASH"
+          key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJrgb4sc8ZVmeUkPyP/I4a2aZ7U4khSq4ePA7ivv5+qV controller-ubuntu-desktop"
+          groups = ["wheel"]
+          EOF
+          else
+            : > config.toml
+          fi
+
+      - name: Build the qcow2
+        run: |
+          sudo podman run --rm --privileged \
+            --security-opt label=type:unconfined_t \
+            -v ./config.toml:/config.toml:ro \
+            -v ./output:/output \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            quay.io/centos-bootc/bootc-image-builder:latest \
+            --type qcow2 --rootfs ext4 \
+            "$REGISTRY/homelab-${{ matrix.image }}:${{ needs.build.outputs.tag }}"
+          sudo chown -R "$(id -u)" output
+          mv output/qcow2/disk.qcow2 "homelab-${{ matrix.image }}.qcow2"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homelab-${{ matrix.image }}-${{ needs.build.outputs.tag }}
+          path: homelab-${{ matrix.image }}.qcow2
+          retention-days: 7

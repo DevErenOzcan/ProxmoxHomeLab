@@ -1,0 +1,32 @@
+# An example app, and the pattern for every real one:
+#
+#   Image=       the app's moving tag, :prod for our own images
+#                (ghcr.io/deverenozcan/<app>:prod, promoted by CI)
+#   AutoUpdate=  registry: podman-auto-update restarts this unit when the tag
+#                moves, and rolls back if it does not come up healthy
+#   Notify=      healthy: "started" means the health check passed - which is
+#                what auto-update's rollback watches
+#   UserNS=      auto: its own unprivileged UID range on the host
+#   Network=     apps.network only; no PublishPort - Caddy routes to it
+#
+# State goes on the app's own data disk: add it to config/homelab.yml, mount
+# it with a .mount unit like ../common's data-disk-mkfs@ pattern, and add
+#   [Unit] RequiresMountsFor=/var/mnt/<name>
+#   [Container] Volume=/var/mnt/<name>:/data:Z
+[Unit]
+Description=Example app (whoami)
+
+[Container]
+Image=docker.io/traefik/whoami:latest
+ContainerName=hello
+Network=apps.network
+UserNS=auto
+# whoami ships no shell or HTTP client, so this one example has no health
+# check and no Notify=healthy; a real app has both.
+AutoUpdate=registry
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

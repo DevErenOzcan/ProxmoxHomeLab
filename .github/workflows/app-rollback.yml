@@ -1,0 +1,41 @@
+# Rollback: point an app's :prod back at an earlier build. The centos-podman
+# VM follows within 3 minutes, exactly as for a release. Call it from an app
+# repository (workflow_call, like app-release.yml) or run it here by hand.
+name: app-rollback
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        type: string
+        required: true
+      sha:
+        description: Short sha of the build to go back to (its :<sha> tag)
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Image name under ghcr.io/deverenozcan
+        type: string
+        required: true
+      sha:
+        description: Short sha of the build to go back to (its :<sha> tag)
+        type: string
+        required: true
+
+permissions:
+  packages: write
+
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Point :prod at ${{ inputs.sha }}
+        run: |
+          image="ghcr.io/deverenozcan/${{ inputs.image }}"
+          creds="${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}"
+          skopeo inspect --creds "$creds" "docker://$image:${{ inputs.sha }}" > /dev/null
+          skopeo copy --all --src-creds "$creds" --dest-creds "$creds" \
+            "docker://$image:${{ inputs.sha }}" "docker://$image:prod"

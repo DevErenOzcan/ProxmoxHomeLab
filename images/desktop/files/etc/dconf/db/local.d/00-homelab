@@ -1,0 +1,31 @@
+# System-wide GNOME defaults, as the Ubuntu desktop had them (2026-10-03).
+# Each user's own dconf values still win. Left out: the Yaru theme and the
+# Ubuntu dock/tiling extensions and favourites, which Bluefin does not have.
+
+[org/gnome/desktop/datetime]
+automatic-timezone=false
+
+[org/gnome/desktop/input-sources]
+sources=[('xkb', 'tr')]
+xkb-options=@as []
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+
+[org/gnome/desktop/peripherals/touchpad]
+two-finger-scrolling-enabled=true
+
+[org/gnome/desktop/remote-desktop/rdp]
+enable=true
+view-only=false
+
+[org/gnome/desktop/screensaver]
+lock-enabled=false
+
+[org/gnome/desktop/session]
+idle-delay=uint32 0
+
+[org/gnome/settings-daemon/plugins/power]
+idle-dim=true
+sleep-inactive-ac-timeout=3600
+sleep-inactive-ac-type='nothing'

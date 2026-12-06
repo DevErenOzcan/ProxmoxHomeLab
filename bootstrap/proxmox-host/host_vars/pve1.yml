@@ -1,0 +1,57 @@
+---
+# =============================================================================
+# pve1 - Proxmox VE 9 on a Ryzen 7 5800H laptop, 192.168.1.200, node "proxmox"
+# =============================================================================
+# Everything specific to this machine. What is not set here is a role
+# default (roles/<role>/defaults/main.yml): change a value by adding it here,
+# not by editing the role. Facts shared with Terraform - networks, VM IDs and
+# addresses, data disks - are in config/homelab.yml.
+#
+# Hardware: one wired NIC (nic0, Realtek RTL8111), two NVMe disks, an AMD
+# Cezanne iGPU and an NVIDIA RTX 3050 Ti - both passed to the desktop VM.
+
+# --- Storage -----------------------------------------------------------------
+#   Samsung 512 GB   the installer's "pve" volume group:
+#                      root 96 GB, swap 8 GB, local-lvm thin pool (OS disks)
+#                    and, from the space the installer left free:
+#                      backup 120 GB   vzdump's target      /var/lib/pve-backup
+#                      export  32 GB   copy-out, unmounted  export-backups
+#   Intel 660p 512 GB  "vmdata": LVM-thin, the data disks only
+#
+# Backups and the data they protect are on different disks: losing either NVMe
+# loses one of the two, never both. The export volume shares the Samsung with
+# the backups; copy it off the laptop for a third copy.
+#
+# By /dev/disk/by-id, never nvme0n1/nvme1n1: those names can swap between boots.
+pve_storage_data_device: /dev/disk/by-id/nvme-INTEL_SSDPEKNW512GZL_PHKA215401EP512A
+
+# --- Host firewall -----------------------------------------------------------
+# Off until tried by hand: README.md, "The host's firewall".
+pve_firewall_enabled: false
+
+# --- GPU passthrough ---------------------------------------------------------
+gpu_passthrough_grub_cmdline: "quiet amd_iommu=on iommu=pt pcie_acs_override=downstream,multifunction"
+# The [vendor:device] pairs from "lspci -nn" bound to vfio-pci:
+#   10de:25a0  NVIDIA GA107M / RTX 3050 Ti Mobile   (01:00.0)
+#   1002:1638  AMD Cezanne iGPU                     (06:00.0)
+#   1002:1637  AMD Renoir HD Audio                  (06:00.1)
+#   1022:15e2  AMD Audio Coprocessor                (06:00.5)
+#   1022:15e3  AMD Family 17h/19h HD Audio          (06:00.6)
+#   1022:15df  AMD PSP/CCP crypto co-processor
+#   14c3:7961  MediaTek MT7921 wireless
+gpu_passthrough_pci_ids:
+  - "10de:25a0"
+  - "14c3:7961"
+  - "1002:1637"
+  - "1022:15df"
+  - "1022:15e2"
+  - "1022:15e3"
+  - "1002:1638"
+
+# --- Reboot ------------------------------------------------------------------
+# A run that changes GRUB, kernel modules or the initramfs - or a dist-upgrade
+# that brings a new kernel - leaves /run/reboot-required behind, and the last
+# play reboots the host N minutes later. A run without such a change never
+# reboots. Skip it for one run with -e pve_reboot_after_converge=false.
+pve_reboot_after_converge: true
+pve_reboot_delay_minutes: 1

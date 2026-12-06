@@ -1,0 +1,14 @@
+# Formats data disk %i if, and only if, it is blank. A mount unit for the
+# disk pulls this in:
+#   Requires=data-disk-mkfs@<name>.service
+#   After=data-disk-mkfs@<name>.service
+[Unit]
+Description=Filesystem on a blank data disk (%i)
+DefaultDependencies=no
+Before=local-fs-pre.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/data-disk-mkfs %i

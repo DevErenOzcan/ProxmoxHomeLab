@@ -1,0 +1,21 @@
+# The desktop's address on the home network (config/homelab.yml, vms.desktop).
+# Bound to VM 102's MAC (stacks/20-desktop), so a test VM
+# with another MAC ignores it and takes DHCP.
+[connection]
+id=home-lan
+uuid=6781d8ad-bc10-5fae-b75d-edc30bebad60
+type=ethernet
+autoconnect=true
+autoconnect-priority=100
+
+[ethernet]
+mac-address=BC:24:11:B8:0E:F8
+
+[ipv4]
+method=manual
+address1=192.168.1.202/24,192.168.1.1
+dns=192.168.1.1;
+route1=10.10.0.0/16,192.168.1.201
+
+[ipv6]
+method=disabled

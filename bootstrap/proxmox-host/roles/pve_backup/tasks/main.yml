@@ -1,0 +1,68 @@
+---
+# The backup job, as a cluster job (Datacenter -> Backup in the GUI), and the
+# copy-out command for the 32 GB export volume.
+
+- name: pve_backup | Read the backup jobs
+  ansible.builtin.command: pvesh get /cluster/backup --output-format json
+  register: pve_backup_jobs
+  changed_when: false
+  check_mode: false
+
+- name: pve_backup | The job's settings
+  ansible.builtin.set_fact:
+    pve_backup_params:
+      schedule: "{{ pve_backup_schedule }}"
+      storage: "{{ pve_backup_storage }}"
+      mode: "{{ pve_backup_mode }}"
+      compress: "{{ pve_backup_compress }}"
+      prune-backups: "{{ pve_backup_prune }}"
+      all: "1"
+      enabled: "1"
+    pve_backup_current: >-
+      {{ pve_backup_jobs.stdout | from_json
+         | selectattr('id', 'equalto', pve_backup_job_id) | first | default({}) }}
+
+# --key value pairs for pvesh, in the order above.
+- name: pve_backup | As pvesh arguments
+  ansible.builtin.set_fact:
+    pve_backup_args: >-
+      {{ pve_backup_params.keys() | map('regex_replace', '^', '--')
+         | zip(pve_backup_params.values()) | flatten }}
+
+- name: pve_backup | Create the job
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'create', '/cluster/backup', '--id', pve_backup_job_id] + pve_backup_args }}"
+  changed_when: true
+  when: pve_backup_current | length == 0
+
+# pvesh may read prune-backups back as a dict and numbers as integers, so both
+# sides are compared as sorted "key=value" strings.
+- name: pve_backup | Bring the job in line
+  vars:
+    _prune_now: "{{ pve_backup_current['prune-backups'] | default('') }}"
+    _now: >-
+      {{ {
+        'schedule': pve_backup_current.schedule | default('') | string,
+        'storage': pve_backup_current.storage | default('') | string,
+        'mode': pve_backup_current.mode | default('') | string,
+        'compress': pve_backup_current.compress | default('') | string,
+        'prune-backups': ((_prune_now.keys() | zip(_prune_now.values() | map('string')) | map('join', '=') | list)
+                          if _prune_now is mapping else _prune_now.split(',')) | sort | join(','),
+        'all': pve_backup_current.all | default('') | string,
+        'enabled': pve_backup_current.enabled | default('1') | string,
+      } }}
+    _want: "{{ pve_backup_params | combine({'prune-backups': pve_backup_prune.split(',') | sort | join(',')}) }}"
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'set', '/cluster/backup/' ~ pve_backup_job_id] + pve_backup_args }}"
+  changed_when: true
+  when:
+    - pve_backup_current | length > 0
+    - _now != _want
+
+- name: pve_backup | The copy-out command
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../tools/export-backups.sh"
+    dest: "{{ pve_backup_export_command }}"
+    owner: root
+    group: root
+    mode: "0755"
