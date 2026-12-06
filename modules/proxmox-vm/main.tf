@@ -14,7 +14,8 @@
 # filesystems while a backup starts.
 
 locals {
-  data_disks = { for i, d in var.data_disks : "scsi${i + 1}" => d }
+  data_disks      = { for i, d in var.data_disks : "scsi${i + 1}" => d }
+  os_image_is_iso = can(regex(":iso/", var.os_image))
 }
 
 resource "proxmox_virtual_environment_vm" "this" {
@@ -58,14 +59,18 @@ resource "proxmox_virtual_environment_vm" "this" {
   disk {
     interface    = "scsi0"
     datastore_id = var.os_datastore
-    import_from  = var.os_image
-    size         = var.os_disk_size_gb
-    iothread     = true
-    discard      = "on"
-    ssd          = true
-    cache        = "none"
-    aio          = "io_uring"
-    backup       = var.os_disk_backup
+    # local:import/ goes through import-from; an image that had to land in
+    # local:iso/ (a compressed download, see stacks/15-firewall) is refused
+    # there and goes through the provider's file_id.
+    import_from = local.os_image_is_iso ? null : var.os_image
+    file_id     = local.os_image_is_iso ? var.os_image : null
+    size        = var.os_disk_size_gb
+    iothread    = true
+    discard     = "on"
+    ssd         = true
+    cache       = "none"
+    aio         = "io_uring"
+    backup      = var.os_disk_backup
   }
 
   dynamic "disk" {
@@ -184,6 +189,7 @@ resource "proxmox_virtual_environment_vm" "this" {
       # The image only matters at creation, and the API does not report it.
       # A new image reaches a running VM through `bootc upgrade`, never here.
       disk[0].import_from,
+      disk[0].file_id,
     ]
   }
 }

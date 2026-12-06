@@ -55,8 +55,10 @@ def opnsense_version() -> str:
 
 
 def bcrypt_hash(secret: str) -> str:
-    # PHP's password_verify wants the $2y$ prefix.
-    return bcrypt.hashpw(secret.encode(), bcrypt.gensalt(10)).decode().replace("$2b$", "$2y$", 1)
+    # PHP's password_verify wants the $2y$ prefix. bcrypt only reads the first
+    # 72 bytes, and PHP cuts longer input there silently; bcrypt>=5 refuses it
+    # instead, so it is cut here the same way (an API secret is 80 chars).
+    return bcrypt.hashpw(secret.encode()[:72], bcrypt.gensalt(10)).decode().replace("$2b$", "$2y$", 1)
 
 
 def sub(parent, tag, text=None):

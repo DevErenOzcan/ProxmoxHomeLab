@@ -23,7 +23,7 @@ variable "first_boot" {
 }
 
 variable "guest_agent" {
-  description = "True once the os-qemu-guest-agent plugin is installed and running (opnsense/site.yml does both)."
+  description = "The Proxmox side of the guest agent. On by default, so a plain apply never turns it off (which restarts the firewall); only the first build sets it false until opnsense/site.yml has installed the plugin (README.md)."
   type        = bool
-  default     = false
+  default     = true
 }

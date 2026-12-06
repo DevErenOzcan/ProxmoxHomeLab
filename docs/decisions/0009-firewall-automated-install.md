@@ -1,6 +1,6 @@
 # 0009 - The firewall is built from code, from the official image
 
-**Status:** Accepted, 2026-12-06. Not tried on Proxmox yet.
+**Status:** Accepted, 2026-12-06. Built this way on Proxmox 9.3.1 on 2026-12-07: the image lands in `local:iso/` (Proxmox decompresses downloads only for ISO content) and the OS disk is imported from there through the provider's `file_id`.
 
 ## Context
 

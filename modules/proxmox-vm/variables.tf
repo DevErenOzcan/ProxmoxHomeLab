@@ -52,7 +52,7 @@ variable "secure_boot" {
 }
 
 variable "os_image" {
-  description = "The bootc qcow2 the OS disk is imported from, on the host's \"local\" storage: local:import/<file>. Used only when the VM is created."
+  description = "The bootc qcow2 the OS disk is imported from, on the host's \"local\" storage: local:import/<file>, or a disk image in local:iso/<file>.img. Used only when the VM is created."
   type        = string
 }
 
