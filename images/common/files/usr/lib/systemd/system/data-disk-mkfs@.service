@@ -2,10 +2,14 @@
 # disk pulls this in:
 #   Requires=data-disk-mkfs@<name>.service
 #   After=data-disk-mkfs@<name>.service
+# Not ordered before local-fs-pre.target: it waits up to a minute for a disk
+# that may never come, and that wait must hold back only this disk's mount,
+# not every local filesystem.
 [Unit]
 Description=Filesystem on a blank data disk (%i)
 DefaultDependencies=no
-Before=local-fs-pre.target shutdown.target
+After=systemd-udevd.service
+Before=shutdown.target
 Conflicts=shutdown.target
 
 [Service]
