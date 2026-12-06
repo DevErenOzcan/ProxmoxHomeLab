@@ -1,0 +1,101 @@
+# The release pipeline every app repository calls:
+#
+#   jobs:
+#     release:
+#       uses: DevErenOzcan/ProxmoxHomeLab/.github/workflows/app-release.yml@main
+#       with:
+#         image: hello
+#         test: make test
+#       secrets: inherit
+#
+# test -> build -> push :<sha> -> sign -> promote :prod. Promotion waits for
+# approval in the app repository's "production" environment; once :prod
+# moves, the apps VM's podman auto-update pulls it within 3 minutes and rolls
+# back by itself if the new version does not come up healthy.
+name: app-release
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: Image name under ghcr.io/deverenozcan
+        type: string
+        required: true
+      context:
+        description: Build context
+        type: string
+        default: .
+      containerfile:
+        description: Containerfile, relative to the repository root
+        type: string
+        default: Containerfile
+      test:
+        description: Test command; empty for none
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    if: inputs.test != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: ${{ inputs.test }}
+
+  build:
+    needs: test
+    # Runs after a skipped test job too, never after a failed one.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    outputs:
+      ref: ${{ steps.push.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          buildah build --layers -f "${{ inputs.containerfile }}" \
+            --tag "ghcr.io/deverenozcan/${{ inputs.image }}:${GITHUB_SHA::7}" \
+            "${{ inputs.context }}"
+
+      # :<sha> never moves: it is what a rollback points :prod back to.
+      - name: Push
+        id: push
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | buildah login -u "${{ github.actor }}" --password-stdin ghcr.io
+          image="ghcr.io/deverenozcan/${{ inputs.image }}"
+          buildah push --digestfile digest "$image:${GITHUB_SHA::7}"
+          echo "ref=$image@$(cat digest)" >> "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@v3
+
+      - name: Sign
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          if [ -z "$COSIGN_PRIVATE_KEY" ]; then
+            echo "::warning::COSIGN_PRIVATE_KEY is not set: the image is unsigned"
+            exit 0
+          fi
+          echo "${{ secrets.GITHUB_TOKEN }}" | cosign login -u "${{ github.actor }}" --password-stdin ghcr.io
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY "${{ steps.push.outputs.ref }}"
+
+  # :prod is the tag the apps VM follows. Moving it is the deploy.
+  promote:
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Point :prod at this build
+        run: |
+          skopeo copy --all \
+            --src-creds "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" \
+            --dest-creds "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" \
+            "docker://${{ needs.build.outputs.ref }}" \
+            "docker://ghcr.io/deverenozcan/${{ inputs.image }}:prod"

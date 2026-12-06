@@ -1,0 +1,45 @@
+# What can be checked without the Proxmox host: Terraform formatting and
+# validity per stack, the host playbook's syntax, shell scripts.
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - name: validate each stack
+        run: |
+          for stack in stacks/*/; do
+            [ -n "$(ls "$stack"*.tf 2>/dev/null)" ] || continue
+            echo "::group::$stack"
+            terraform -chdir="$stack" init -backend=false -input=false
+            terraform -chdir="$stack" validate
+            echo "::endgroup::"
+          done
+
+  ansible:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: bootstrap/proxmox-host
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -r ../../requirements.txt
+      - run: ansible-galaxy collection install -r requirements.yml
+      - run: ansible-playbook site.yml --syntax-check
+
+  shell:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck tools/*.sh images/common/files/usr/libexec/*

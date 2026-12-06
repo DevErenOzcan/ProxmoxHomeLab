@@ -1,0 +1,4 @@
+# One network for every app. Only Caddy publishes ports; the apps are reached
+# through it by container name (http://hello:80), never from outside.
+[Network]
+NetworkName=apps

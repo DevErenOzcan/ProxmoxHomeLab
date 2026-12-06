@@ -1,4 +1,4 @@
-# System-wide GNOME defaults, ported from ubuntu_desktop/host_vars/desktop.yml.
+# System-wide GNOME defaults, as the Ubuntu desktop had them (2026-10-03).
 # Each user's own dconf values still win. Left out: the Yaru theme and the
 # Ubuntu dock/tiling extensions and favourites, which Bluefin does not have.
 

@@ -1,5 +1,5 @@
-# The desktop's address on the home network, from
-# ubuntu_desktop/host_vars/desktop.yml. Bound to VM 102's MAC, so a test VM
+# The desktop's address on the home network (config/homelab.yml, vms.desktop).
+# Bound to VM 102's MAC (stacks/20-desktop), so a test VM
 # with another MAC ignores it and takes DHCP.
 [connection]
 id=home-lan
