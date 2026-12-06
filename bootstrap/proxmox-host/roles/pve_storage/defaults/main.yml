@@ -19,7 +19,7 @@ pve_storage_system_vg: pve
 pve_storage_backup_id: backup
 pve_storage_backup_lv: backup
 pve_storage_backup_size: 120g
-pve_storage_backup_path: /srv/backup
+pve_storage_backup_path: /var/lib/pve-backup
 
 # The copy-out volume: 32 GB, ext4, never mounted except while
 # tools/export-backups.sh copies the latest backups onto it.

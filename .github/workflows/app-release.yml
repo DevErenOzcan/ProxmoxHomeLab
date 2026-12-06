@@ -10,8 +10,9 @@
 #
 # test -> build -> push :<sha> -> sign -> promote :prod. Promotion waits for
 # approval in the app repository's "production" environment; once :prod
-# moves, the apps VM's podman auto-update pulls it within 3 minutes and rolls
-# back by itself if the new version does not come up healthy.
+# moves, podman auto-update on the centos-podman VM pulls it within 3
+# minutes and rolls back by itself if the new version does not come up
+# healthy.
 name: app-release
 
 on:
@@ -85,7 +86,7 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | cosign login -u "${{ github.actor }}" --password-stdin ghcr.io
           cosign sign --yes --key env://COSIGN_PRIVATE_KEY "${{ steps.push.outputs.ref }}"
 
-  # :prod is the tag the apps VM follows. Moving it is the deploy.
+  # :prod is the tag the centos-podman VM follows. Moving it is the deploy.
   promote:
     needs: build
     if: ${{ !failure() && !cancelled() }}

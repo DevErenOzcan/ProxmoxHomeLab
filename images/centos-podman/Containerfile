@@ -1,12 +1,12 @@
 # =============================================================================
-# The apps VM's OS image - CentOS Stream 10 bootc, Podman, and the apps as
-# Quadlet units. The platform (this file, files/, ../common) changes rarely
+# The centos-podman VM's OS image - CentOS Stream 10 bootc, Podman, and the
+# apps as Quadlet units. The platform (this file, files/, ../common) changes rarely
 # and arrives with `bootc upgrade` + reboot. The apps' own images change
 # often and arrive without a reboot: podman auto-update checks the registry
 # every 3 minutes and restarts a unit whose tag moved (README.md).
 #
-# Built from the images/ directory: buildah build -f apps/Containerfile images/
-# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/homelab-apps.
+# Built from the images/ directory: buildah build -f centos-podman/Containerfile images/
+# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/homelab-centos-podman.
 # =============================================================================
 
 FROM quay.io/centos-bootc/centos-bootc:stream10
@@ -24,7 +24,7 @@ RUN dnf -y install qemu-guest-agent cloud-init firewalld && \
     dnf clean all
 
 COPY common/files/ /
-COPY apps/files/ /
+COPY centos-podman/files/ /
 
 # Signature enforcement for our own images turns on once the cosign public
 # key is in files/etc/pki/containers/homelab-cosign.pub. Until then a missing

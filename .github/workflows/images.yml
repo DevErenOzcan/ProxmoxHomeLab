@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [desktop, apps]
+        image: [desktop, centos-podman]
     outputs:
       tag: ${{ steps.tag.outputs.short }}
     env:
@@ -93,7 +93,7 @@ jobs:
   # desktop: user "ubuntu" (uid 1000, the owner of a home disk carried over)
   # with the controller's key and the password hash in DESKTOP_PASSWORD_HASH
   # (`openssl passwd -6`), so no password is in the repo.
-  # apps: no user; cloud-init creates it from Terraform.
+  # centos-podman: no user; cloud-init creates it from Terraform.
   qcow2:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.qcow2
@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [desktop, apps]
+        image: [desktop, centos-podman]
     steps:
       - name: Make room on the runner
         run: |

@@ -1,5 +1,5 @@
-# Rollback: point an app's :prod back at an earlier build. The apps VM
-# follows within 3 minutes, exactly as for a release. Call it from an app
+# Rollback: point an app's :prod back at an earlier build. The centos-podman
+# VM follows within 3 minutes, exactly as for a release. Call it from an app
 # repository (workflow_call, like app-release.yml) or run it here by hand.
 name: app-rollback
 

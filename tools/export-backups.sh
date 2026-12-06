@@ -11,7 +11,7 @@
 # not all fit, nothing is replaced and the command fails before copying.
 set -euo pipefail
 
-BACKUP_DIR=${BACKUP_DIR:-/srv/backup/dump}
+BACKUP_DIR=${BACKUP_DIR:-/var/lib/pve-backup/dump}
 EXPORT_DEV=${EXPORT_DEV:-/dev/disk/by-label/pve-export}
 MOUNT=$(mktemp -d /run/export-backups.XXXXXX)
 DRY_RUN=false

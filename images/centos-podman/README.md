@@ -1,6 +1,7 @@
-# Apps image (CentOS Stream 10 + Podman Quadlet)
+# centos-podman image (CentOS Stream 10 + Podman Quadlet)
 
-The operating system of the VM the apps are published from (110, DMZ). There
+The operating system of `centos-podman` (VM 110, DMZ), the VM the apps are
+published from. There
 are two layers, changing at different speeds:
 
 | Layer | What | How it arrives |
@@ -23,7 +24,7 @@ are two layers, changing at different speeds:
 | `files/etc/containers/registries.d/` | where to look for the signatures in the registry |
 
 The VM's identity (IP, user, SSH key) is not in the image but in Terraform's
-cloud-init ([`stacks/30-apps`](../../stacks/30-apps/README.md)): the same
+cloud-init ([`stacks/30-centos-podman`](../../stacks/30-centos-podman/README.md)): the same
 image can run on more than one VM.
 
 ## Publishing an app
@@ -81,9 +82,9 @@ VM follows within 3 minutes.
 
 An app's data lives on a data disk of its own:
 
-1. `config/homelab.yml` → `data_disks`: `{ vm: apps, name: myapp, size_gb: 10, backup: true }`
+1. `config/homelab.yml` → `data_disks`: `{ vm: centos-podman, name: myapp, size_gb: 10, backup: true }`
 2. On the host `ansible-playbook site.yml --tags storage`, then `terraform
-   apply` in `stacks/30-apps` (the disk is attached).
+   apply` in `stacks/30-centos-podman` (the disk is attached).
 3. In the image, a `var-mnt-myapp.mount` (like the desktop's
    `var-mnt-postgres.mount`), enabled with `systemctl enable`.
 4. In the Quadlet, `RequiresMountsFor=/var/mnt/myapp` and

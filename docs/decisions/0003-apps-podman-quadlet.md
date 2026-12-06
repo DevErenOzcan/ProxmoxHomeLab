@@ -11,7 +11,7 @@ RAM.
 
 ## Decision
 
-- **Apps VM:** CentOS Stream 10 bootc, 2 vCPU, 4 GB RAM, in the DMZ.
+- **The `centos-podman` VM:** CentOS Stream 10 bootc, 2 vCPU, 4 GB RAM, in the DMZ.
 - **Apps:** Podman Quadlet units inside the image
   (`/usr/share/containers/systemd`). systemd supervises them.
 - **Deploy:** the app repositories' CI produces `:<sha>` and, after approval,
@@ -20,7 +20,7 @@ RAM.
   does not come up healthy.
 - **Caddy in front:** the only container publishing ports.
 - **Development with Compose on the desktop** (fast, one file); publishing
-  with Quadlet on apps.
+  with Quadlet on `centos-podman`.
 
 Considered and not chosen:
 

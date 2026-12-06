@@ -59,7 +59,7 @@ Samsung 512 GB (system)                     Intel 660p 512 GB
     swap      8 GB                                vm-9000-desktop-home      200 GB
     data     thin   -> "local-lvm"                vm-9000-desktop-postgres   50 GB
                     OS disks, EFI, cloud-init     ...
-    backup  120 GB  /srv/backup -> "backup"
+    backup  120 GB  /var/lib/pve-backup -> "backup"
     export   32 GB  unmounted, export-backups
 ```
 

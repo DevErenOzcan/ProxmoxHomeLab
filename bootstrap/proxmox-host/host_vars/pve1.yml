@@ -14,8 +14,8 @@
 #   Samsung 512 GB   the installer's "pve" volume group:
 #                      root 96 GB, swap 8 GB, local-lvm thin pool (OS disks)
 #                    and, from the space the installer left free:
-#                      backup 120 GB   vzdump's target       /srv/backup
-#                      export  32 GB   copy-out, unmounted    export-backups
+#                      backup 120 GB   vzdump's target      /var/lib/pve-backup
+#                      export  32 GB   copy-out, unmounted  export-backups
 #   Intel 660p 512 GB  "vmdata": LVM-thin, the data disks only
 #
 # Backups and the data they protect are on different disks: losing either NVMe

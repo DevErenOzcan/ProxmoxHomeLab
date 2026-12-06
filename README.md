@@ -27,11 +27,11 @@ the firewall; a `terraform apply` changes only what is in its own directory.
 
 ```
 stacks/
-  10-network/   bridges vmbr1-vmbr3
-  15-firewall/  VM 100, OPNsense
-  20-desktop/   VM 102, workstation and controller
-  30-apps/      VM 110, apps (Podman + Quadlet)
-  90-dns/       (placeholder)
+  10-network/        bridges vmbr1-vmbr3
+  15-firewall/       VM 100, OPNsense
+  20-desktop/        VM 102, workstation and controller
+  30-centos-podman/  VM 110, the apps (CentOS + Podman Quadlet)
+  90-dns/            (placeholder)
 ```
 
 ## Data classes
@@ -54,11 +54,11 @@ too, but state and secrets also need a copy **off the laptop**.
    the backup job are created here.
 2. **Bridges and firewall:** `stacks/10-network`, then `stacks/15-firewall`
    (OPNsense's configuration restored from its `config.xml` backup).
-3. **Images:** GitHub Actions builds the desktop and apps images; their
-   qcow2 disks go into the host's `local:import/` (each stack's README).
+3. **Images:** GitHub Actions builds the desktop and centos-podman images;
+   their qcow2 disks go into the host's `local:import/` (each stack's README).
 4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything
    after it runs from there.
-5. **Apps:** `stacks/30-apps`.
+5. **centos-podman:** `stacks/30-centos-podman`, where the apps run.
 
 Before the first desktop there is no controller: steps 1-4 run from another
 Linux machine (or from the host itself).

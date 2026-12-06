@@ -15,7 +15,8 @@ neighbours unable to see each other. The rewrite added no inbound traffic.
 2. **Mail:** SMTP (25) does not go through a tunnel, and home ISPs often
    block it. A port forward, or a relay outside?
 3. **Remote access:** WireGuard on OPNsense, or Tailscale?
-4. **Desktop → apps:** the desktop is on the home network, apps in the DMZ;
+4. **Desktop → centos-podman:** the desktop is on the home network,
+   centos-podman in the DMZ;
    today the firewall blocks the home network from entering the DMZ. SSH and
    testing the apps from inside need a rule.
 5. **DNS:** app names resolving straight to Caddy from inside (split-horizon)?

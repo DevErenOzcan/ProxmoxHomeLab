@@ -1,11 +1,12 @@
 # =============================================================================
-# 30-apps - the apps VM: CentOS Stream 10 bootc, Podman + Quadlet
+# 30-centos-podman - CentOS Stream 10 bootc running Podman + Quadlet,
+# where the apps run
 # =============================================================================
 # In the DMZ: whatever gets published to the outside runs here, and a
 # compromised app reaches neither the LAN nor the home network (the
 # firewall's DMZ rules), nor its DMZ neighbours (guest isolation on the host).
 #
-# The VM itself is generic; what it runs comes from images/apps. Its identity
+# The VM itself is generic; what it runs comes from images/centos-podman. Its identity
 # - address, user, SSH key - comes from cloud-init below.
 
 module "globals" {
@@ -13,18 +14,18 @@ module "globals" {
 }
 
 locals {
-  vm  = module.globals.vms.apps
+  vm  = module.globals.vms["centos-podman"]
   net = module.globals.networks.dmz
 }
 
-module "apps" {
+module "centos_podman" {
   source = "../../modules/proxmox-vm"
 
   vm_id       = local.vm.id
   name        = local.vm.name
   node        = module.globals.proxmox.node
-  description = "Apps: CentOS Stream 10 bootc image, Podman Quadlets with auto-update. Managed by Terraform (stacks/30-apps)."
-  tags        = ["apps", "bootc", "dmz", "terraform"]
+  description = "CentOS Stream 10 bootc image running the apps as Podman Quadlets with auto-update. Managed by Terraform (stacks/30-centos-podman)."
+  tags        = ["centos", "podman", "bootc", "dmz", "terraform"]
 
   cores     = 2
   memory_mb = 4 * 1024
@@ -34,7 +35,7 @@ module "apps" {
 
   # One entry per stateful app, from config/homelab.yml; none yet.
   data_disks = [
-    for key, disk in module.globals.data_disks : disk if disk.vm == "apps"
+    for key, disk in module.globals.data_disks : disk if disk.vm == "centos-podman"
   ]
 
   networks = [
