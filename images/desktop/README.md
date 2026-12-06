@@ -1,0 +1,101 @@
+# Desktop image (Bluefin DX + NVIDIA)
+
+The operating system of the desktop VM (102), a bootc image defined in git.
+The base is Universal Blue's `bluefin-dx-nvidia-open:stable`: GNOME, developer
+tools (Docker, Podman, VS Code) and the signed open NVIDIA module. This
+directory adds only what is specific to this machine; `../common` holds what
+every image shares. `/usr` is read-only: a system change that is not in the
+image is gone with the next image.
+
+| File | What it does |
+|---|---|
+| `Containerfile` | base image, `qemu-guest-agent`, enabling units, `bootc container lint` |
+| `../common/files/usr/libexec/data-disk-mkfs` | gives a blank data disk ext4, once; never touches a disk with anything on it |
+| `../common/files/usr/libexec/home-init` | creates the users' homes on a blank home disk, labels it for SELinux |
+| `../common/files/etc/systemd/zram-generator.conf` | zram swap, half of RAM, zstd |
+| `../common/files/usr/lib/sysctl.d/90-zram.conf` | memory settings suited to zram |
+| `../common/files/usr/lib/tmpfiles.d/mglru.conf` | MGLRU `min_ttl_ms=1000`: OOM instead of freezing |
+| `files/usr/lib/systemd/system/var-home.mount` | data disk `home` → `/var/home` |
+| `files/usr/lib/systemd/system/var-mnt-postgres.mount` | data disk `postgres` → `/var/mnt/postgres` |
+| `files/usr/share/containers/systemd/postgres.container` | the read-only reference database (Quadlet) |
+| `files/etc/dconf/db/local.d/00-homelab` | GNOME defaults (Turkish keyboard, dark theme, RDP, ...) |
+| `files/etc/NetworkManager/system-connections/home-lan.nmconnection` | static IP bound to VM 102's MAC: `192.168.1.202` |
+
+## Disks
+
+| Disk | Where | What | Backed up |
+|---|---|---|---|
+| OS (`local-lvm`) | `/`, `/var` | the system, Docker's own data (`/var/lib/docker`) | no: rebuilt from the image |
+| `home` (`vmdata`) | `/var/home` (= `/home`) | settings, projects, the repo checkout, Terraform state, `~/data/init.sql.gz` | yes |
+| `postgres` (`vmdata`) | `/var/mnt/postgres` | the loaded reference database | no: reloaded from the dump |
+
+The disks reach the VM named by their serial
+(`/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_<name>`). A blank one gets ext4 on
+first boot; one with something on it is mounted as it is.
+
+Docker volumes live under `/var/lib/docker`, on the OS disk, and are not
+backed up. Container data worth keeping goes into the home via a bind mount
+(`~/containers/<app>`) or onto a data disk of its own.
+
+## The reference database
+
+`postgres.container` (Quadlet, rootful Podman): PostgreSQL 17, on
+`127.0.0.1:5432` only, every transaction read-only
+(`default_transaction_read_only=on`). On first start with an empty data
+directory it loads the `*.sql.gz` files in `~/data` (6 GB, may take over an
+hour), and never reads them again.
+
+```bash
+systemctl status postgres
+journalctl -u postgres -f
+psql -h 127.0.0.1 -U postgres
+```
+
+To load it again:
+
+```bash
+sudo systemctl stop postgres
+sudo rm -rf /var/mnt/postgres/data
+sudo systemctl start postgres
+```
+
+## Updating
+
+1. Change `images/desktop/` or `images/common/` and push to `main`.
+2. GitHub Actions (`images`) builds the image, signs it and pushes it to
+   `ghcr.io/deverenozcan/homelab-desktop` as `:latest` and `:<sha>`.
+3. On the VM:
+
+   ```bash
+   sudo bootc upgrade
+   sudo systemctl reboot
+   ```
+
+Bluefin's own updates come the same way: the workflow also runs weekly.
+
+## Rolling back
+
+```bash
+sudo bootc rollback
+```
+
+```bash
+sudo bootc switch ghcr.io/deverenozcan/homelab-desktop:<sha>
+```
+
+`rollback` returns to the previous image; `switch` moves to the image of any
+commit in git history. The previous image can also be picked from the boot
+menu.
+
+## Building from nothing
+
+Run the workflow by hand with `qcow2: true`: it builds a bootable qcow2 from
+the image and uploads it as an artifact. User `ubuntu` (UID 1000) comes with
+the controller's SSH key; its password is from the `DESKTOP_PASSWORD_HASH`
+secret (`openssl passwd -6` output), not in the repository.
+
+Put the qcow2 on the host as `/var/lib/vz/import/homelab-desktop.qcow2`, then
+[`stacks/20-desktop`](../../stacks/20-desktop/README.md).
+
+Secure Boot is off in the VM (Terraform), so Universal Blue's signing key
+need not be enrolled.

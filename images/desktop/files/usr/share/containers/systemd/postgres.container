@@ -1,0 +1,38 @@
+# The read-only reference database. Its data never changes: the source of
+# truth is ~/data/init.sql.gz (6 GB) on the home disk. The image's entrypoint
+# runs every *.sql.gz in ~/data, once, into an empty data directory on the
+# "postgres" disk - so keep only the dump there, and keep the directory.
+# After that the dump is never read again; to rebuild, stop the service,
+# empty /var/mnt/postgres/data and start it.
+#
+# Read-only is enforced in the server: every transaction starts read-only.
+# Postgres still writes to its data directory (pid file, WAL, statistics),
+# so the disk itself cannot be mounted read-only.
+#
+# Reachable on 127.0.0.1:5432 only, with trust authentication: it holds no
+# secret and accepts no writes. Use it as `psql -h 127.0.0.1 -U postgres`.
+[Unit]
+Description=Reference database (read-only PostgreSQL)
+RequiresMountsFor=/var/mnt/postgres /var/home
+
+[Container]
+# Pinned major version: a new major cannot read an old data directory; it
+# means emptying the data directory and loading the dump again.
+Image=docker.io/library/postgres:17
+ContainerName=postgres
+Volume=/var/mnt/postgres/data:/var/lib/postgresql/data:Z
+Volume=/var/home/ubuntu/data:/docker-entrypoint-initdb.d:ro,z
+Environment=POSTGRES_HOST_AUTH_METHOD=trust
+Exec=postgres -c default_transaction_read_only=on
+PublishPort=127.0.0.1:5432:5432
+HealthCmd=pg_isready -U postgres
+HealthInterval=30s
+# No Notify=healthy: the first start loads 6 GB of SQL for an hour or more,
+# and boot (multi-user.target) would wait for it.
+HealthStartPeriod=4h
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

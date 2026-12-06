@@ -1,0 +1,43 @@
+# stacks/20-desktop - VM 102
+
+The workstation and controller. Its OS comes from the
+[`images/desktop`](../../images/desktop/README.md) image; this stack defines
+only the VM's hardware:
+
+- q35 + OVMF, Secure Boot off, 8 cores, 12 GB RAM
+- the iGPU (primary display), the RTX 3050 Ti, the iGPU's audio functions and
+  8 USB ports passed through
+- a 60 GB OS disk (`local-lvm`, not backed up), data disks `home` (200 GB,
+  backed up) and `postgres` (50 GB, not backed up)
+- on the home network with a pinned MAC; the image's NetworkManager profile
+  sets the IP (`192.168.1.202`)
+
+## Running it
+
+```bash
+terraform init
+terraform plan
+```
+
+**Never apply, from the desktop, a change that stops or replaces the
+desktop:** the apply ends with the machine it runs on. If the plan shows VM
+102 "must be replaced" or a change that reboots it, apply it from another
+machine (or from the host).
+
+## Building from nothing
+
+1. The host must be ready: `bootstrap/proxmox-host` (GPU passthrough and data
+   disks included).
+2. The desktop image's qcow2 on the host: `/var/lib/vz/import/homelab-desktop.qcow2`
+   (the images workflow, `qcow2: true`).
+3. `terraform apply`.
+
+On first boot blank data disks get a filesystem and the homes are created. An
+old home disk that is attached is mounted as it is.
+
+If VM 102 already exists, from another state or made by hand, import it
+first:
+
+```bash
+terraform import module.desktop.proxmox_virtual_environment_vm.this proxmox/102
+```

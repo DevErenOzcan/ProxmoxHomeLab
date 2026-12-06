@@ -1,0 +1,20 @@
+#!/usr/sbin/nft -f
+# Managed by ansible (guest_isolation role) - edits here are overwritten.
+#
+# On each bridge below a guest may exchange frames only with the firewall's
+# port; a frame between two guest ports is dropped. Flooded frames pass this
+# hook once per egress port, so a guest cannot even ARP for its neighbour.
+
+# Declare, delete, recreate: loading this file twice replaces the table.
+table bridge guest_isolation
+delete table bridge guest_isolation
+
+table bridge guest_isolation {
+	chain forward {
+		type filter hook forward priority 0; policy accept;
+{% for net in guest_isolation_bridges if net.isolated | default(false) %}
+{% set port = 'tap' ~ guest_isolation_firewall_id ~ 'i' ~ net.firewall_nic %}
+		meta ibrname "{{ net.bridge }}" iifname != "{{ port }}" oifname != "{{ port }}" counter drop
+{% endfor %}
+	}
+}

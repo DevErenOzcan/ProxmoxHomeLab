@@ -1,0 +1,30 @@
+# The only container with published ports: 80 and 443 on the VM. It routes by
+# hostname to the apps on apps.network (/etc/caddy/Caddyfile).
+#
+# How the outside reaches it - a tunnel, a port forward, nothing - is not
+# decided yet; until then it serves the LAN.
+[Unit]
+Description=Caddy reverse proxy
+
+[Container]
+Image=docker.io/library/caddy:2
+ContainerName=caddy
+Network=apps.network
+PublishPort=80:80
+PublishPort=443:443
+Volume=/etc/caddy:/etc/caddy:ro,Z
+# Certificates and ACME state: rebuilt on their own if lost.
+Volume=caddy-data:/data
+Volume=caddy-config:/config
+UserNS=auto
+# Binding 80/443 inside its own user namespace.
+AddCapability=CAP_NET_BIND_SERVICE
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:2019/config/
+AutoUpdate=registry
+Notify=healthy
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

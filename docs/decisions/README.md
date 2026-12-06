@@ -1,0 +1,15 @@
+# Decisions
+
+*Why* this repository is built the way it is. Each file is one decision:
+context, decision, consequences. When a decision changes, its file is not
+deleted; a new one is written and the old one marked "Superseded by".
+
+| No | Decision | Status |
+|---|---|---|
+| [0001](0001-bootc-everywhere.md) | Every VM's OS is a bootc image | Accepted |
+| [0002](0002-desktop-bluefin.md) | Desktop: Bluefin DX (nvidia-open) | Accepted |
+| [0003](0003-apps-podman-quadlet.md) | Apps: CentOS Stream 10 + Podman Quadlet + auto-update | Accepted |
+| [0004](0004-independent-data-disks.md) | Data disks are named and independent of VMs | Accepted |
+| [0005](0005-backup-layout.md) | Backup layout: data on the Intel, backups on the Samsung | Accepted |
+| [0006](0006-no-nas.md) | No NAS; every VM gets its own block disks | Accepted |
+| [0007](0007-network-decisions-deferred.md) | Exposure and network decisions deferred | Open |
