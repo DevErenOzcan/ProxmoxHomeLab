@@ -1,0 +1,17 @@
+# /dev/disk/by-serial/<serial> for every whole disk that has a serial.
+#
+# Terraform (modules/proxmox-vm) gives each data disk its name as the disk's
+# serial. Fedora's and CentOS's udev build /dev/disk/by-id/scsi-0QEMU_... from
+# the SCSI device identifier (VPD page 0x83), which QEMU sets to the drive id
+# ("drive-scsi1"), not to the serial - so by-id does not carry the name here.
+# The serial itself (VPD page 0x80) is in ID_SCSI_SERIAL; other buses (virtio,
+# SATA) only have ID_SERIAL_SHORT. Runs after 60-persistent-storage.rules,
+# which imports both.
+ACTION=="remove", GOTO="data_disk_by_serial_end"
+SUBSYSTEM!="block", GOTO="data_disk_by_serial_end"
+ENV{DEVTYPE}!="disk", GOTO="data_disk_by_serial_end"
+
+ENV{ID_SCSI_SERIAL}=="?*", SYMLINK+="disk/by-serial/$env{ID_SCSI_SERIAL}", GOTO="data_disk_by_serial_end"
+ENV{ID_SERIAL_SHORT}=="?*", SYMLINK+="disk/by-serial/$env{ID_SERIAL_SHORT}"
+
+LABEL="data_disk_by_serial_end"

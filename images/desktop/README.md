@@ -30,7 +30,8 @@ image is gone with the next image.
 | `postgres` (`vmdata`) | `/var/mnt/postgres` | the loaded reference database | no: reloaded from the dump |
 
 The disks reach the VM named by their serial
-(`/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_<name>`). A blank one gets ext4 on
+(`/dev/disk/by-serial/<name>`, from
+`../common/files/usr/lib/udev/rules.d/61-data-disk-by-serial.rules`). A blank one gets ext4 on
 first boot; one with something on it is mounted as it is.
 
 Docker volumes live under `/var/lib/docker`, on the OS disk, and are not

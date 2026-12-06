@@ -91,8 +91,8 @@ jobs:
   # A bootable disk for a VM that has none yet: put it on the host as
   # /var/lib/vz/import/homelab-<name>.qcow2 and create the VM (stacks/).
   # desktop: user "ubuntu" (uid 1000, the owner of a home disk carried over)
-  # with the controller's key and the password hash in DESKTOP_PASSWORD_HASH
-  # (`openssl passwd -6`), so no password is in the repo.
+  # with the controller's key and, if the DESKTOP_PASSWORD_HASH secret is set
+  # (`openssl passwd -6`), that password; no password is ever in the repo.
   # centos-podman: no user; cloud-init creates it from Terraform.
   qcow2:
     needs: build
@@ -118,16 +118,21 @@ jobs:
           PASSWORD_HASH: ${{ secrets.DESKTOP_PASSWORD_HASH }}
         run: |
           mkdir -p output
+          : > config.toml
           if [ "${{ matrix.image }}" = desktop ]; then
-            cat > config.toml <<EOF
-          [[customizations.user]]
-          name = "ubuntu"
-          password = "$PASSWORD_HASH"
-          key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJrgb4sc8ZVmeUkPyP/I4a2aZ7U4khSq4ePA7ivv5+qV controller-ubuntu-desktop"
-          groups = ["wheel"]
-          EOF
-          else
-            : > config.toml
+            {
+              echo '[[customizations.user]]'
+              echo 'name = "ubuntu"'
+              # Without the secret the user can still log in over SSH with
+              # the key; a password can be set later with `passwd`.
+              if [ -n "$PASSWORD_HASH" ]; then
+                echo "password = \"$PASSWORD_HASH\""
+              else
+                echo "::warning::DESKTOP_PASSWORD_HASH is not set: user ubuntu gets no password, SSH key only" >&2
+              fi
+              echo 'key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJrgb4sc8ZVmeUkPyP/I4a2aZ7U4khSq4ePA7ivv5+qV controller-ubuntu-desktop"'
+              echo 'groups = ["wheel"]'
+            } > config.toml
           fi
 
       - name: Build the qcow2

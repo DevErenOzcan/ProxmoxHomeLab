@@ -31,9 +31,12 @@ COPY desktop/files/ /
 
 # The network profile holds no secret, but NetworkManager ignores a keyfile
 # that anyone besides root can read. postgres.container needs no enabling:
-# Quadlet turns it into postgres.service at boot.
+# Quadlet turns it into postgres.service at boot. sshd is off in Bluefin;
+# here it is on, with the keys in /etc/ssh/homelab-authorized-keys so they
+# still work when the home disk hides ~/.ssh (sshd_config.d/40-homelab-keys).
 RUN chmod 0600 /etc/NetworkManager/system-connections/home-lan.nmconnection && \
-    systemctl enable var-home.mount var-mnt-postgres.mount home-init.service && \
+    chmod 0644 /etc/ssh/homelab-authorized-keys/* && \
+    systemctl enable sshd.service var-home.mount var-mnt-postgres.mount home-init.service && \
     dconf update
 
 RUN bootc container lint
