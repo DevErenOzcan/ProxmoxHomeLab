@@ -1,23 +1,23 @@
-# stacks/10-network - misafir köprüleri
+# stacks/10-network - the guest bridges
 
-`vmbr1` (LAN), `vmbr2` (DMZ), `vmbr3` (LAB): firewall VM'inin arkasındaki iç
-segmentler. Fiziksel portları ve host'ta adresleri yok; tek giriş çıkış
-firewall'dan. `vmbr0` (ev ağı, `nic0`) kurulumun köprüsüdür ve Terraform'un
-dışında kalır: oradaki bir hata host'u ağdan koparır.
+`vmbr1` (LAN), `vmbr2` (DMZ), `vmbr3` (LAB): the internal segments behind the
+firewall VM. No physical port, no host address; the only way in or out is the
+firewall. `vmbr0` (the home network, `nic0`) is the installer's bridge and
+stays out of Terraform: a mistake there cuts the host off the network.
 
-Köprülerin kendileri hakkında söyleyemediği şeyler, host'un bu köprülerde
-IPv6'sının kapalı olması ve DMZ/LAB'de misafirlerin birbirini görmemesi,
-host'un Ansible'ındadır (`guest_isolation`). İkisi de
-[`config/homelab.yml`](../../config/homelab.yml)'dan okur.
+What the bridges cannot say about themselves - the host's IPv6 off on them,
+guests in the DMZ and LAB unable to see each other - is in the host's Ansible
+(`guest_isolation`). Both read [`config/homelab.yml`](../../config/homelab.yml).
 
-Her VM stack'inden önce uygulanır.
+Applied before any VM stack.
 
 ```bash
 terraform init
 terraform plan
 ```
 
-Köprüler host'ta zaten varsa (eski kurulum), önce state'e al:
+If the bridges already exist on the host (an older install), import them
+first:
 
 ```bash
 terraform import 'proxmox_network_linux_bridge.guest["lan"]' proxmox:vmbr1

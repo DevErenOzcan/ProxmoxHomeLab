@@ -97,7 +97,7 @@
       {{ pve_storage_data_device }} is not blank:
       {{ pve_storage_data_probe.stdout_lines | join(' ') }}. This role never
       wipes a disk. If what is on it can go, wipe it by hand (README.md,
-      "Intel diski") and run again. Nothing has been changed.
+      "The Intel disk") and run again. Nothing has been changed.
 
 - name: pve_storage | Volume group on the data disk
   community.general.lvg:

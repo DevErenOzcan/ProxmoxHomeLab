@@ -61,7 +61,7 @@
 
 - name: pve_backup | The copy-out command
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../tools/yedek-disari.sh"
+    src: "{{ playbook_dir }}/../../tools/export-backups.sh"
     dest: "{{ pve_backup_export_command }}"
     owner: root
     group: root

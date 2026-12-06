@@ -1,34 +1,34 @@
-# Apps imajı (CentOS Stream 10 + Podman Quadlet)
+# Apps image (CentOS Stream 10 + Podman Quadlet)
 
-Uygulamaların yayınlandığı VM'in (110, DMZ) işletim sistemi. İki katman var,
-farklı hızlarda değişirler:
+The operating system of the VM the apps are published from (110, DMZ). There
+are two layers, changing at different speeds:
 
-| Katman | Ne | Nasıl gelir |
+| Layer | What | How it arrives |
 |---|---|---|
-| Platform | bu imaj: CentOS Stream 10 bootc, Podman, Caddy, firewalld, Quadlet dosyaları | git → CI → `bootc upgrade` + reboot (nadiren) |
-| Uygulamalar | her uygulamanın kendi container imajı | app repo CI → `:prod` tag'i → `podman auto-update`, **reboot yok** |
+| Platform | this image: CentOS Stream 10 bootc, Podman, Caddy, firewalld, the Quadlet files | git → CI → `bootc upgrade` + reboot (rarely) |
+| Apps | each app's own container image | app repo CI → `:prod` tag → `podman auto-update`, **no reboot** |
 
-## Dosyalar
+## Files
 
-| Dosya | Ne yapar |
+| File | What it does |
 |---|---|
-| `Containerfile` | temel imaj, guest agent, cloud-init, firewalld, zram |
-| `files/usr/share/containers/systemd/apps.network` | bütün uygulamaların ortak ağı |
-| `files/usr/share/containers/systemd/caddy.container` | port yayınlayan tek container: 80/443, hostname'e göre yönlendirme |
-| `files/etc/caddy/Caddyfile` | yönlendirme kuralları |
-| `files/usr/share/containers/systemd/hello.container` | örnek uygulama, ve her gerçek uygulamanın kalıbı |
-| `files/usr/lib/systemd/system/podman-auto-update.timer.d/` | auto-update günde bir yerine **3 dakikada bir** |
-| `files/etc/firewalld/zones/public.xml` | HTTP(S) herkese, SSH yalnızca LAN'dan ve denetleyiciden |
-| `files/usr/share/homelab/policy.json` | ghcr.io/deverenozcan için cosign imzası zorunlu (anahtar eklenince) |
-| `files/etc/containers/registries.d/` | imzaların registry'de nerede aranacağı |
+| `Containerfile` | base image, guest agent, cloud-init, firewalld, zram |
+| `files/usr/share/containers/systemd/apps.network` | the network every app shares |
+| `files/usr/share/containers/systemd/caddy.container` | the only container publishing ports: 80/443, routing by hostname |
+| `files/etc/caddy/Caddyfile` | the routes |
+| `files/usr/share/containers/systemd/hello.container` | an example app, and the pattern for every real one |
+| `files/usr/lib/systemd/system/podman-auto-update.timer.d/` | auto-update **every 3 minutes** instead of daily |
+| `files/etc/firewalld/zones/public.xml` | HTTP(S) for everyone, SSH only from the LAN and the controller |
+| `files/usr/share/homelab/policy.json` | cosign signatures required for ghcr.io/deverenozcan (once the key is added) |
+| `files/etc/containers/registries.d/` | where to look for the signatures in the registry |
 
-VM'in kimliği (IP, kullanıcı, SSH anahtarı) imajda değil, Terraform'un
-cloud-init'inde ([`stacks/30-apps`](../../stacks/30-apps/README.md)): aynı imaj
-birden fazla VM'de çalışabilir.
+The VM's identity (IP, user, SSH key) is not in the image but in Terraform's
+cloud-init ([`stacks/30-apps`](../../stacks/30-apps/README.md)): the same
+image can run on more than one VM.
 
-## Uygulama yayınlamak
+## Publishing an app
 
-Uygulama kendi reposunda yaşar ve ortak release pipeline'ını çağırır:
+The app lives in its own repository and calls the shared release pipeline:
 
 ```yaml
 jobs:
@@ -40,11 +40,11 @@ jobs:
     secrets: inherit
 ```
 
-test → build → `ghcr.io/deverenozcan/myapp:<sha>` → cosign imzası →
-`production` ortamında onay → `:prod`. `:<sha>` hiç değişmez; `:prod`
-hareketlidir ve deploy'un kendisidir.
+test → build → `ghcr.io/deverenozcan/myapp:<sha>` → cosign signature →
+approval in the `production` environment → `:prod`. `:<sha>` never moves;
+`:prod` does, and moving it is the deploy.
 
-Bu repoda bir kez, `files/usr/share/containers/systemd/myapp.container`:
+Once, in this repository, `files/usr/share/containers/systemd/myapp.container`:
 
 ```ini
 [Container]
@@ -56,60 +56,62 @@ Notify=healthy
 AutoUpdate=registry
 ```
 
-ve `Caddyfile`'a bir site bloğu. Bu platform değişikliğidir (imaj, reboot);
-sonraki her sürüm yalnızca `:prod`'un hareketidir.
+and a site block in the `Caddyfile`. That is a platform change (image,
+reboot); every later version is only `:prod` moving.
 
-### Auto-update nasıl çalışır
+### How auto-update works
 
-`podman-auto-update.timer` 3 dakikada bir, `AutoUpdate=registry` olan her
-birim için registry'deki tag'in digest'ini çalışan container'ınkiyle
-karşılaştırır. Farklıysa yeni imajı çeker ve birimi yeniden başlatır. Birim
-sağlıklı ayağa kalkamazsa (`Notify=healthy`) eski imaja döner.
+Every 3 minutes `podman-auto-update.timer` compares, for each unit with
+`AutoUpdate=registry`, the digest of the tag in the registry with that of the
+running container. If they differ it pulls the new image and restarts the
+unit. If the unit does not come up healthy (`Notify=healthy`), it goes back to
+the old image.
 
 ```bash
 podman auto-update --dry-run
 journalctl -u podman-auto-update
 ```
 
-### Geri almak
+### Rolling back
 
-`app-rollback` workflow'u `:prod`'u eski bir `:<sha>`'ya geri çevirir; VM 3
-dakika içinde ona döner.
+The `app-rollback` workflow points `:prod` back at an earlier `:<sha>`; the
+VM follows within 3 minutes.
 
-### Kalıcı veri
+### Persistent data
 
-Bir uygulamanın verisi kendi data diskinde durur:
+An app's data lives on a data disk of its own:
 
 1. `config/homelab.yml` → `data_disks`: `{ vm: apps, name: myapp, size_gb: 10, backup: true }`
-2. Host'ta `ansible-playbook site.yml --tags storage`, sonra `stacks/30-apps`'te
-   `terraform apply` (disk takılır).
-3. İmajda bir `var-mnt-myapp.mount` (desktop'taki `var-mnt-postgres.mount`
-   gibi), `systemctl enable` ile.
-4. Quadlet'te `RequiresMountsFor=/var/mnt/myapp` ve
+2. On the host `ansible-playbook site.yml --tags storage`, then `terraform
+   apply` in `stacks/30-apps` (the disk is attached).
+3. In the image, a `var-mnt-myapp.mount` (like the desktop's
+   `var-mnt-postgres.mount`), enabled with `systemctl enable`.
+4. In the Quadlet, `RequiresMountsFor=/var/mnt/myapp` and
    `Volume=/var/mnt/myapp:/data:Z`.
 
-## Özel registry
+## Private registry
 
-ghcr paketleri özelse VM'in okuma yetkisi olmalı: yalnızca `read:packages`
-yetkili bir token, `/etc/containers/auth.json`'da. Git'e girmez; şimdilik elle
-konur:
+If the ghcr packages are private, the VM needs read access: a token with
+`read:packages` only, in `/etc/containers/auth.json`. It stays out of git;
+for now it is put there by hand:
 
 ```bash
 sudo podman login ghcr.io --authfile /etc/containers/auth.json
 ```
 
-## İmzalar
+## Signatures
 
-`policy.json`, `ghcr.io/deverenozcan` altındaki her imaj için cosign imzası
-ister, ama yalnızca açık anahtar imajdaysa devreye girer (yoksa her çekme
-başarısız olurdu). Açmak için:
+`policy.json` requires a cosign signature for every image under
+`ghcr.io/deverenozcan`, but only takes effect once the public key is in the
+image (without it every pull would fail). To turn it on:
 
 ```bash
 cosign generate-key-pair
 ```
 
-`cosign.key` ve şifresi GitHub'da `COSIGN_PRIVATE_KEY` / `COSIGN_PASSWORD`
-secret'ları olur (bu repoda ve app repolarında); `cosign.pub`
-`files/etc/pki/containers/homelab-cosign.pub` olarak commit'lenir. Sonraki
-imajdan itibaren imzasız bir imaj VM'de çalışmaz. **Sıra önemli:** önce
-imzalı imajlar, sonra anahtar; yoksa mevcut imzasız `:prod`'lar çekilemez.
+`cosign.key` and its password become the GitHub secrets `COSIGN_PRIVATE_KEY`
+/ `COSIGN_PASSWORD` (here and in the app repositories); `cosign.pub` is
+committed as `files/etc/pki/containers/homelab-cosign.pub`. From the next
+image on, an unsigned image does not run on the VM. **Order matters:** signed
+images first, then the key; otherwise the existing unsigned `:prod` tags can
+no longer be pulled.

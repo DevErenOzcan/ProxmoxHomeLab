@@ -1,7 +1,8 @@
-# stacks/90-dns - yer tutucu
+# stacks/90-dns - placeholder
 
-deverenozcan.com'un DNS kayıtları burada kod olacak (sağlayıcının Terraform
-provider'ı ile). Hangi kayıtların gerektiği dışa açılma kararına bağlı:
-[docs/kararlar/0007](../../docs/kararlar/0007-ag-kararlari-ertelendi.md).
+deverenozcan.com's DNS records will live here as code (with the DNS
+provider's Terraform provider). Which records are needed depends on how the
+apps are exposed:
+[docs/decisions/0007](../../docs/decisions/0007-network-decisions-deferred.md).
 
-Henüz Terraform dosyası yok.
+No Terraform files yet.

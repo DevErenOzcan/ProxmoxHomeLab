@@ -1,30 +1,32 @@
 # stacks/30-apps - VM 110
 
-Uygulamaların yayınlandığı VM. İşletim sistemi ve uygulama tanımları
-[`images/apps`](../../images/apps/README.md) imajından gelir; bu stack
-yalnızca VM'i tanımlar:
+The VM the apps are published from. Its OS and the app definitions come from
+the [`images/apps`](../../images/apps/README.md) image; this stack defines
+only the VM:
 
-- 2 çekirdek, 4 GB RAM, 20 GB OS diski (`local-lvm`, yedeklenmez)
-- DMZ'de (`vmbr2`), `10.10.20.10`: dışarıya açılacak her şey burada, ve ele
-  geçirilse bile LAN'a, ev ağına ya da DMZ'deki komşularına ulaşamaz
-- kimlik cloud-init ile: adres, `admin` kullanıcısı, denetleyicinin SSH anahtarı
-- data diskleri: `config/homelab.yml`'da `vm: apps` olanlar (henüz yok)
+- 2 cores, 4 GB RAM, a 20 GB OS disk (`local-lvm`, not backed up)
+- in the DMZ (`vmbr2`), `10.10.20.10`: everything meant for the outside runs
+  here, and even when compromised it reaches neither the LAN, nor the home
+  network, nor its DMZ neighbours
+- identity by cloud-init: address, user `admin`, the controller's SSH key
+- data disks: those with `vm: apps` in `config/homelab.yml` (none yet)
 
-## Çalıştırmak
+## Running it
 
 ```bash
 terraform init
 terraform plan
 ```
 
-## Sıfırdan
+## Building from nothing
 
-1. Apps imajının qcow2'si host'ta: `/var/lib/vz/import/homelab-apps.qcow2`
-   (images workflow'u, `qcow2: true`).
+1. The apps image's qcow2 on the host: `/var/lib/vz/import/homelab-apps.qcow2`
+   (the images workflow, `qcow2: true`).
 2. `terraform apply`.
 
-## Bilinen eksik
+## Known gap
 
-Desktop ev ağında, apps DMZ'de; firewall bugün ev ağından DMZ'ye girişi
-engelliyor. Desktop'tan apps'e SSH için firewall'da bir kural gerekir: ağ
-kararlarıyla birlikte ele alınacak ([docs/kararlar](../../docs/kararlar)).
+The desktop is on the home network, apps in the DMZ; today the firewall
+blocks the home network from entering the DMZ. SSH from the desktop to apps
+needs a firewall rule, to be settled with the network decisions
+([docs/decisions](../../docs/decisions)).

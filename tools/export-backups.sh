@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# yedek-disari - copy the newest backup of every VM onto the 32 GB export
+# export-backups - copy the newest backup of every VM onto the 32 GB export
 # volume, on demand. Runs on the Proxmox host as root (installed by the
-# pve_backup role as /usr/local/sbin/yedek-disari).
+# pve_backup role as /usr/local/sbin/export-backups).
 #
-#   yedek-disari            copy the newest backup of each VM
-#   yedek-disari --dry-run  show what would be copied, change nothing
+#   export-backups            copy the newest backup of each VM
+#   export-backups --dry-run  show what would be copied, change nothing
 #
 # The export volume is mounted only while this runs. It holds exactly one
 # backup per VM - the newest - so older copies on it are replaced. If they do
@@ -13,7 +13,7 @@ set -euo pipefail
 
 BACKUP_DIR=${BACKUP_DIR:-/srv/backup/dump}
 EXPORT_DEV=${EXPORT_DEV:-/dev/disk/by-label/pve-export}
-MOUNT=$(mktemp -d /run/yedek-disari.XXXXXX)
+MOUNT=$(mktemp -d /run/export-backups.XXXXXX)
 DRY_RUN=false
 [[ ${1:-} == --dry-run ]] && DRY_RUN=true
 

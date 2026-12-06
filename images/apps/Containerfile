@@ -29,7 +29,7 @@ COPY apps/files/ /
 # Signature enforcement for our own images turns on once the cosign public
 # key is in files/etc/pki/containers/homelab-cosign.pub. Until then a missing
 # key would block every pull from ghcr.io/deverenozcan, so the stock policy
-# stays. TODO: generate the key pair (README.md, "İmzalar") and commit the
+# stays. TODO: generate the key pair (README.md, "Signatures") and commit the
 # public half.
 RUN if [ -s /etc/pki/containers/homelab-cosign.pub ]; then \
         cp /usr/share/homelab/policy.json /etc/containers/policy.json; \

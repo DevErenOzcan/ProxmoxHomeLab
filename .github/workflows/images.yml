@@ -78,7 +78,7 @@ jobs:
         if: env.SIGN == 'true'
 
       # Signed by digest, so :latest and :<sha> carry the same signature. No
-      # key yet (README.md, "İmzalar"): unsigned, and the VMs do not check.
+      # key yet (README.md, "Signatures"): unsigned, and the VMs do not check.
       - name: Sign
         if: env.SIGN == 'true'
         env:

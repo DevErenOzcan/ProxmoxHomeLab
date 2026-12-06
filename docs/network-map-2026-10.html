@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Homelab Ağ Haritası</title>
+<title>Homelab Network Map</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -210,45 +210,45 @@ td.warn { color: var(--bad); }
 </head>
 <body>
 <div style="background:#fff3cd;color:#664d03;border:1px solid #ffecb5;padding:12px 16px;margin:12px;border-radius:6px;font-family:sans-serif">
-<strong>Anlık görüntü (3 Ekim 2026), güncel değil.</strong> Bu harita eski kurulumu gösterir: desktop o zaman LAN'daydı (10.10.10.11), denetleyici Windows/WSL iş istasyonuydu. Bugünkü kaynak <code>config/homelab.yml</code>; harita ağ kararlarıyla birlikte yeniden çizilecek (<code>docs/kararlar</code>).
+<strong>Snapshot (3 October 2026), not current.</strong> This map shows the old setup: the desktop was in the LAN then (10.10.10.11), and the controller was the Windows/WSL workstation. Today's source is <code>config/homelab.yml</code>; the map will be redrawn with the network decisions (<code>docs/decisions</code>).
 </div>
 
 
-<div class="sheet" lang="tr">
+<div class="sheet" lang="en">
 
 <header>
-  <p class="eyebrow">ProxmoxHomeLab · canlı durum ve LAN politikası · 3 Ekim 2026</p>
-  <h1>Homelab Ağ Haritası</h1>
-  <p class="lede">Tek fiziksel ağ kartı olan bir dizüstünde router-on-a-stick kurulumu. OPNsense'in WAN bacağı ev ağında, Proxmox host'uyla aynı köprüde duruyor. Üç iç segment yalnızca host içindeki port'suz köprülerde yaşıyor; ev ağı ile lab arasındaki her IPv4 paketi firewall'dan geçiyor. LAN güvenilir segment: ev ağıyla iki yönlü konuşur, DMZ'ye ve LAB'e ulaşır, Proxmox'a da firewall üzerinden 192.168.1.200 ile gider. DMZ ve LAB yalnızca internete çıkar; LAN'a ve ev ağına bağlantı açamaz. Değerler canlı sistemlerden okundu ve repodaki kodla birebir eşleşiyor: Ansible <code>--check</code> ve <code>terraform plan</code> değişiklik bulmuyor.</p>
+  <p class="eyebrow">ProxmoxHomeLab · live state and LAN policy · 3 October 2026</p>
+  <h1>Homelab Network Map</h1>
+  <p class="lede">A router-on-a-stick setup on a laptop with a single physical NIC. OPNsense's WAN leg sits on the home network, on the same bridge as the Proxmox host. The three internal segments live only on port-less bridges inside the host; every IPv4 packet between the home network and the lab crosses the firewall. The LAN is the trusted segment: it talks both ways with the home network, reaches the DMZ and the LAB, and reaches Proxmox through the firewall at 192.168.1.200. The DMZ and the LAB only go out to the internet; they cannot open connections to the LAN or the home network. The values were read from the live systems and match the code in the repo exactly: Ansible <code>--check</code> and <code>terraform plan</code> find no changes.</p>
   <ul class="stats">
-    <li>1 fiziksel uplink · nic0 · 1 Gbit</li>
-    <li>4 firewall arayüzü</li>
-    <li>3 iç segment · 10.10.0.0/16</li>
-    <li>12 filtre kuralı · LAN'da tek kural</li>
-    <li>LAN ↔ ev ağı iki yönlü</li>
-    <li>Segmentlerden host'a yol yok</li>
+    <li>1 physical uplink · nic0 · 1 Gbit</li>
+    <li>4 firewall interfaces</li>
+    <li>3 internal segments · 10.10.0.0/16</li>
+    <li>12 filter rules · one rule on the LAN</li>
+    <li>LAN ↔ home network both ways</li>
+    <li>No path from the segments to the host</li>
   </ul>
 </header>
 
 <section class="map" id="map" data-active="internet" aria-labelledby="h-topo">
   <div class="sec-head">
     <div>
-      <h2 id="h-topo">Topoloji</h2>
-      <p>Bir akış seçin. Yolu diyagramda işaretlenir, numaralı adımları altta.</p>
+      <h2 id="h-topo">Topology</h2>
+      <p>Pick a flow. Its path is marked on the diagram, its numbered hops below.</p>
     </div>
-    <div class="flows" role="group" aria-label="Gösterilecek akış">
+    <div class="flows" role="group" aria-label="Flow to show">
       <button type="button" class="flowbtn" id="f-internet" data-flow="internet" aria-pressed="true"><span class="dot ok"></span>Desktop → internet</button>
-      <button type="button" class="flowbtn" id="f-erisim" data-flow="erisim" aria-pressed="false"><span class="dot ok"></span>İş istasyonu → desktop</button>
-      <button type="button" class="flowbtn" id="f-dns" data-flow="dns" aria-pressed="false"><span class="dot ok"></span>DNS sorgusu</button>
-      <button type="button" class="flowbtn" id="f-yonetim" data-flow="yonetim" aria-pressed="false"><span class="dot ok"></span>Yönetim</button>
-      <button type="button" class="flowbtn" id="f-lanev" data-flow="lanev" aria-pressed="false"><span class="dot ok"></span>LAN → ev ağı, DMZ ve LAB</button>
-      <button type="button" class="flowbtn" id="f-engel" data-flow="engel" aria-pressed="false"><span class="dot bad"></span>DMZ → LAN (engelli)</button>
+      <button type="button" class="flowbtn" id="f-access" data-flow="access" aria-pressed="false"><span class="dot ok"></span>Workstation → desktop</button>
+      <button type="button" class="flowbtn" id="f-dns" data-flow="dns" aria-pressed="false"><span class="dot ok"></span>DNS query</button>
+      <button type="button" class="flowbtn" id="f-management" data-flow="management" aria-pressed="false"><span class="dot ok"></span>Management</button>
+      <button type="button" class="flowbtn" id="f-lan-out" data-flow="lan-out" aria-pressed="false"><span class="dot ok"></span>LAN → home network, DMZ and LAB</button>
+      <button type="button" class="flowbtn" id="f-blocked" data-flow="blocked" aria-pressed="false"><span class="dot bad"></span>DMZ → LAN (blocked)</button>
     </div>
   </div>
 
   <figure class="diagram">
     <div class="scroll">
-      <svg class="topo" viewBox="0 0 1200 960" role="img" aria-label="Ev ağı 192.168.1.0/24 üzerinde ev router'ı, iş istasyonu ve pve1 dizüstüsü. pve1 içinde nic0 ve host vmbr0 köprüsünde; OPNsense VM 100'ün WAN'ı da vmbr0'da. Firewall'ın arkasında port'suz vmbr1, vmbr2, vmbr3 köprüleriyle LAN, DMZ ve LAB segmentleri; LAN'da VM 102 desktop 10.10.10.11. LAN her yere çıkabilir; DMZ ve LAB yalnızca internete. Host'un vmbr1, vmbr2 ve vmbr3'te adresi yok.">
+      <svg class="topo" viewBox="0 0 1200 960" role="img" aria-label="On the home network 192.168.1.0/24: the home router, the workstation and the pve1 laptop. Inside pve1, nic0 and the host are on the vmbr0 bridge; OPNsense VM 100's WAN is on vmbr0 too. Behind the firewall, the LAN, DMZ and LAB segments on the port-less bridges vmbr1, vmbr2, vmbr3; in the LAN, VM 102 desktop at 10.10.10.11. The LAN can go anywhere; the DMZ and the LAB only to the internet. The host has no address on vmbr1, vmbr2 and vmbr3.">
         <defs>
           <marker id="ah-ok" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="mk-ok" d="M0,0 L10,5 L0,10 Z"/></marker>
           <marker id="ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path class="mk-bad" d="M0,0 L10,5 L0,10 Z"/></marker>
@@ -313,53 +313,53 @@ td.warn { color: var(--bad); }
         <circle class="core" cx="600" cy="612" r="20"/>
 
         <!-- labels: internet, router, home network -->
-        <text class="tt" x="600" y="41" text-anchor="middle">İnternet</text>
-        <text class="tt" x="600" y="118" text-anchor="middle">Ev router'ı</text>
+        <text class="tt" x="600" y="41" text-anchor="middle">Internet</text>
+        <text class="tt" x="600" y="118" text-anchor="middle">Home router</text>
         <text class="tm" x="600" y="135" text-anchor="middle">192.168.1.1</text>
         <text class="ts mu" x="600" y="151" text-anchor="middle">NAT · DHCP · DNS</text>
-        <text class="tseg c-wan" x="56" y="187">Ev ağı · 192.168.1.0/24 · HOME_LAN</text>
+        <text class="tseg c-wan" x="56" y="187">Home network · 192.168.1.0/24 · HOME_LAN</text>
 
-        <text class="tt" x="86" y="250">İş istasyonu · Windows</text>
+        <text class="tt" x="86" y="250">Workstation · Windows</text>
         <text class="tm" x="86" y="268">192.168.1.24</text>
         <text class="tms" x="86" y="286">route 10.10.0.0/16 → 192.168.1.201</text>
-        <text class="ts mu" x="86" y="304">WSL2: Ansible (.venv) ve Terraform</text>
-        <text class="ts mu" x="86" y="321">SSH anahtarı ansible-wsl</text>
+        <text class="ts mu" x="86" y="304">WSL2: Ansible (.venv) and Terraform</text>
+        <text class="ts mu" x="86" y="321">SSH key ansible-wsl</text>
 
-        <text class="tt" x="916" y="250">Diğer ev cihazları</text>
-        <text class="ts mu" x="916" y="268">LAN'dan erişilir (NAT)</text>
-        <text class="ts mu" x="916" y="283">kendi lab route'ları yok</text>
+        <text class="tt" x="916" y="250">Other home devices</text>
+        <text class="ts mu" x="916" y="268">reachable from the LAN (NAT)</text>
+        <text class="ts mu" x="916" y="283">no lab routes of their own</text>
 
         <text class="ts" x="776" y="324">nic0 · Realtek RTL8111</text>
         <text class="tms mu" x="776" y="340">e4:a8:df:d1:7f:e4</text>
 
         <!-- labels: host -->
-        <text class="th" x="60" y="398">pve1 · node proxmox · Proxmox VE 9.2 · Ryzen 7 5800H dizüstü</text>
-        <text class="tms mu" x="60" y="416">vmbr0 192.168.1.200/24 · gw 192.168.1.1 · vmbr1–3'te adres yok (IPv6 dahil) · ip_forward 0</text>
+        <text class="th" x="60" y="398">pve1 · node proxmox · Proxmox VE 9.2 · Ryzen 7 5800H laptop</text>
+        <text class="tms mu" x="60" y="416">vmbr0 192.168.1.200/24 · gw 192.168.1.1 · no address on vmbr1–3 (IPv6 included) · ip_forward 0</text>
         <text class="ts mu" x="892" y="398" text-anchor="middle">MT7921 Wi-Fi</text>
-        <text class="ts mu" x="892" y="413" text-anchor="middle">vfio-pci, kullanılmıyor</text>
+        <text class="ts mu" x="892" y="413" text-anchor="middle">vfio-pci, unused</text>
         <text class="ts mu" x="1060" y="398" text-anchor="middle">USB RTL8152</text>
-        <text class="ts mu" x="1060" y="413" text-anchor="middle">kapalı</text>
-        <text class="ts c-wan" x="120" y="442">vmbr0 · köprü: nic0 + host + vtnet0</text>
+        <text class="ts mu" x="1060" y="413" text-anchor="middle">disabled</text>
+        <text class="ts c-wan" x="120" y="442">vmbr0 · bridge: nic0 + host + vtnet0</text>
 
         <text class="tt" x="96" y="502">Proxmox host</text>
-        <text class="tms" x="96" y="520">192.168.1.200/24 · ev ağı</text>
-        <text class="tms" x="96" y="537">vmbr1–3: adres yok, IPv6 kapalı</text>
+        <text class="tms" x="96" y="520">192.168.1.200/24 · home network</text>
+        <text class="tms" x="96" y="537">vmbr1–3: no address, IPv6 off</text>
         <text class="ts" x="96" y="554">GUI :8006 · SSH :22</text>
-        <text class="ts" x="96" y="572">Lab'a route yok (bilinçli)</text>
-        <text class="ts mu" x="96" y="588">Ansible iş istasyonundan</text>
-        <text class="ts mu" x="96" y="604">koşar, host'tan değil</text>
+        <text class="ts" x="96" y="572">No route to the lab (on purpose)</text>
+        <text class="ts mu" x="96" y="588">Ansible runs from the</text>
+        <text class="ts mu" x="96" y="604">workstation, not the host</text>
 
         <!-- labels: firewall -->
         <text class="tms c-wan" x="616" y="474">vtnet0 · WAN · 192.168.1.201</text>
         <text class="tt" x="376" y="513">VM 100 · opnsense-fw</text>
         <text class="ts mu" x="376" y="531">OPNsense 26.7.3 · 2 vCPU · 2 GB</text>
-        <text class="ts" x="376" y="551">WAN girişi (HOME_LAN):</text>
+        <text class="ts" x="376" y="551">WAN inbound (HOME_LAN):</text>
         <text class="ts" x="376" y="567">:443 · :22 · LAN 10.10.10.0/24</text>
         <text class="ts svc-unbound" x="630" y="513">Unbound :53 → 192.168.1.1</text>
         <text class="ts" x="630" y="530">Dnsmasq DHCP: LAN, LAB</text>
-        <text class="ts" x="630" y="547">NAT otomatik → 192.168.1.201</text>
+        <text class="ts" x="630" y="547">NAT automatic → 192.168.1.201</text>
         <text class="ts" x="630" y="564">WAN_GW → 192.168.1.1</text>
-        <text class="ts mu" x="630" y="581">bogon: açık · private: kapalı</text>
+        <text class="ts mu" x="630" y="581">bogon: on · private: off</text>
         <text class="tms" x="600" y="616" text-anchor="middle">pf</text>
         <text class="tms c-lan" x="382" y="690" text-anchor="end">vtnet1 · 10.10.10.1</text>
         <text class="tms c-dmz" x="612" y="690">vtnet2 · 10.10.20.1</text>
@@ -369,28 +369,28 @@ td.warn { color: var(--bad); }
         <text class="tseg c-lan" x="110" y="741">vmbr1 · LAN · 10.10.10.0/24</text>
         <text class="ts mu" x="110" y="758">gw 10.10.10.1 · DHCP .100–.245</text>
         <text class="tseg c-dmz" x="470" y="741">vmbr2 · DMZ · 10.10.20.0/24</text>
-        <text class="ts mu" x="470" y="758">gw 10.10.20.1 · DHCP yok</text>
+        <text class="ts mu" x="470" y="758">gw 10.10.20.1 · no DHCP</text>
         <text class="tseg c-lab" x="850" y="741">vmbr3 · LAB · 10.10.30.0/24</text>
         <text class="ts mu" x="850" y="758">gw 10.10.30.1 · DHCP .100–.199</text>
 
         <text class="tt" x="84" y="797">VM 102 · ubuntu-desktop</text>
-        <text class="tms" x="84" y="814">10.10.10.11 · DHCP rez.</text>
+        <text class="tms" x="84" y="814">10.10.10.11 · DHCP res.</text>
         <text class="tms mu" x="84" y="830">BC:24:11:B8:0E:F8</text>
-        <text class="ts" x="84" y="847">açık: SSH 22 · RDP 3389</text>
+        <text class="ts" x="84" y="847">open: SSH 22 · RDP 3389</text>
         <text class="ts mu" x="84" y="863">iGPU + RTX 3050 Ti · 8 USB</text>
-        <text class="ts mu" x="84" y="879">/home: 200 GB kalıcı disk</text>
+        <text class="ts mu" x="84" y="879">/home: 200 GB persistent disk</text>
 
-        <text class="tt" x="444" y="797">Docker makineleri · planlı</text>
-        <text class="ts" x="444" y="814">her biri kendi cloudflared'iyle</text>
-        <text class="ts mu" x="444" y="831">Cloudflare'e 443 ile dış tünel</text>
-        <text class="ts mu" x="444" y="848">birbirine erişemez</text>
+        <text class="tt" x="444" y="797">Docker machines · planned</text>
+        <text class="ts" x="444" y="814">each with its own cloudflared</text>
+        <text class="ts mu" x="444" y="831">outbound tunnel to Cloudflare on 443</text>
+        <text class="ts mu" x="444" y="848">cannot reach each other</text>
 
-        <text class="ts mu" x="842" y="799">Şu an misafir yok</text>
-        <text class="ts mu" x="842" y="816">deney ve karantina segmenti</text>
+        <text class="ts mu" x="842" y="799">No guests yet</text>
+        <text class="ts mu" x="842" y="816">experiments and quarantine segment</text>
 
-        <text class="ts" x="70" y="922">Her yere izin; ev ağı, DMZ, LAB dahil</text>
-        <text class="ts" x="430" y="922">İnternet ve gw DNS; ev, LAN, LAB, komşular kapalı</text>
-        <text class="ts" x="810" y="922">İnternet ve gw DNS; ev, LAN, DMZ, komşular kapalı</text>
+        <text class="ts" x="70" y="922">Allowed everywhere; home network, DMZ, LAB included</text>
+        <text class="ts" x="430" y="922">Internet and gw DNS; home, LAN, LAB, neighbours closed</text>
+        <text class="ts" x="810" y="922">Internet and gw DNS; home, LAN, DMZ, neighbours closed</text>
 
         <!-- flows: one layer per button -->
         <g class="fl" data-flow="internet">
@@ -402,7 +402,7 @@ td.warn { color: var(--bad); }
           <g class="badge ok"><circle cx="614" cy="180" r="9"/><text x="614" y="184" text-anchor="middle">4</text></g>
         </g>
 
-        <g class="fl" data-flow="erisim" hidden>
+        <g class="fl" data-flow="access" hidden>
           <path class="fp-halo" d="M220,228 V200 H760 V372 V452 H600 V483 M600,497 V592 M580,612 H390 V653 M390,667 V716 H86 V772"/>
           <path class="fp ok" d="M220,228 V200 H760 V372 V452 H600 V483 M600,497 V592 M580,612 H390 V653 M390,667 V716 H86 V772" marker-end="url(#ah-ok)"/>
           <g class="badge ok"><circle cx="236" cy="214" r="9"/><text x="236" y="218" text-anchor="middle">1</text></g>
@@ -420,7 +420,7 @@ td.warn { color: var(--bad); }
           <g class="badge ok"><circle cx="614" cy="180" r="9"/><text x="614" y="184" text-anchor="middle">3</text></g>
         </g>
 
-        <g class="fl" data-flow="yonetim" hidden>
+        <g class="fl" data-flow="management" hidden>
           <path class="fp-halo" d="M220,228 V200 H760 V372 V452 H195 V476"/>
           <path class="fp ok" d="M220,228 V200 H760 V372 V452 H195 V476" marker-end="url(#ah-ok)"/>
           <path class="fp-halo" d="M600,452 V486"/>
@@ -433,7 +433,7 @@ td.warn { color: var(--bad); }
           <g class="badge ok"><circle cx="86" cy="746" r="9"/><text x="86" y="750" text-anchor="middle">4</text></g>
         </g>
 
-        <g class="fl" data-flow="lanev" hidden>
+        <g class="fl" data-flow="lan-out" hidden>
           <path class="fp-halo" d="M86,776 V716 H390 V667 M390,653 V612 H580"/>
           <path class="fp ok" d="M86,776 V716 H390 V667 M390,653 V612 H580"/>
           <path class="fp-halo" d="M600,592 V497 M600,483 V452 H195 V476"/>
@@ -458,7 +458,7 @@ td.warn { color: var(--bad); }
           <g class="badge ok"><circle cx="794" cy="640" r="9"/><text x="794" y="644" text-anchor="middle">6</text></g>
         </g>
 
-        <g class="fl" data-flow="engel" hidden>
+        <g class="fl" data-flow="blocked" hidden>
           <path class="fp-halo" d="M446,776 V716 H600 V667"/>
           <path class="fp bad" d="M446,776 V716 H600 V667"/>
           <path class="xmark" d="M593,637 L607,651 M607,637 L593,651"/>
@@ -469,14 +469,14 @@ td.warn { color: var(--bad); }
       </svg>
     </div>
     <figcaption>
-      <p>Dizüstüde tek fiziksel ağ kartı (nic0) var. Proxmox host'u ile OPNsense'in WAN bacağı aynı vmbr0 köprüsünde, ev ağında duruyor; iç segmentlerin köprülerine hiçbir fiziksel port bağlı değil. Bu yüzden lab ile ev ağı arasındaki her IPv4 paketi firewall'ın paket filtresinden (pf) geçmek zorunda; LAN'daki makineler Proxmox'a da bu yoldan, 192.168.1.200 ile ulaşır.</p>
+      <p>The laptop has a single physical NIC (nic0). The Proxmox host and OPNsense's WAN leg sit on the same vmbr0 bridge, on the home network; no physical port is attached to the internal segments' bridges. So every IPv4 packet between the lab and the home network has to cross the firewall's packet filter (pf); machines in the LAN reach Proxmox this way too, at 192.168.1.200.</p>
       <ul class="legend">
-        <li><svg viewBox="0 0 64 14" aria-hidden="true"><line class="s-wan" x1="4" y1="7" x2="13" y2="7" stroke-width="4" stroke-linecap="round"/><line class="s-lan" x1="20" y1="7" x2="29" y2="7" stroke-width="4" stroke-linecap="round"/><line class="s-dmz" x1="36" y1="7" x2="45" y2="7" stroke-width="4" stroke-linecap="round"/><line class="s-lab" x1="52" y1="7" x2="61" y2="7" stroke-width="4" stroke-linecap="round"/></svg>Köprü ve kablo rengi: ev ağı, LAN, DMZ, LAB</li>
-        <li><svg viewBox="0 0 28 14" aria-hidden="true"><rect class="f-panel s-mu" x="2" y="2" width="24" height="10" rx="2" stroke-dasharray="3 2" stroke-width="1.3"/></svg>Kesikli kutu: planlı</li>
-        <li><svg viewBox="0 0 28 14" aria-hidden="true"><line class="s-ok" x1="2" y1="7" x2="26" y2="7" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/></svg>İzinli akış</li>
-        <li><svg viewBox="0 0 28 14" aria-hidden="true"><line class="s-bad" x1="2" y1="7" x2="26" y2="7" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/></svg>Engellenen akış</li>
-        <li><svg viewBox="0 0 14 14" aria-hidden="true"><circle class="f-ok" cx="7" cy="7" r="6"/></svg>Adım numarası, alttaki listeyle aynı</li>
-        <li><svg viewBox="0 0 14 14" aria-hidden="true"><circle class="f-panel2 s-fg" cx="7" cy="7" r="5.5" stroke-width="1.2"/></svg>pf: OPNsense paket filtresi ve NAT</li>
+        <li><svg viewBox="0 0 64 14" aria-hidden="true"><line class="s-wan" x1="4" y1="7" x2="13" y2="7" stroke-width="4" stroke-linecap="round"/><line class="s-lan" x1="20" y1="7" x2="29" y2="7" stroke-width="4" stroke-linecap="round"/><line class="s-dmz" x1="36" y1="7" x2="45" y2="7" stroke-width="4" stroke-linecap="round"/><line class="s-lab" x1="52" y1="7" x2="61" y2="7" stroke-width="4" stroke-linecap="round"/></svg>Bridge and cable colour: home network, LAN, DMZ, LAB</li>
+        <li><svg viewBox="0 0 28 14" aria-hidden="true"><rect class="f-panel s-mu" x="2" y="2" width="24" height="10" rx="2" stroke-dasharray="3 2" stroke-width="1.3"/></svg>Dashed box: planned</li>
+        <li><svg viewBox="0 0 28 14" aria-hidden="true"><line class="s-ok" x1="2" y1="7" x2="26" y2="7" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/></svg>Allowed flow</li>
+        <li><svg viewBox="0 0 28 14" aria-hidden="true"><line class="s-bad" x1="2" y1="7" x2="26" y2="7" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/></svg>Blocked flow</li>
+        <li><svg viewBox="0 0 14 14" aria-hidden="true"><circle class="f-ok" cx="7" cy="7" r="6"/></svg>Hop number, as in the list below</li>
+        <li><svg viewBox="0 0 14 14" aria-hidden="true"><circle class="f-panel2 s-fg" cx="7" cy="7" r="5.5" stroke-width="1.2"/></svg>pf: OPNsense packet filter and NAT</li>
       </ul>
     </figcaption>
   </figure>
@@ -484,100 +484,100 @@ td.warn { color: var(--bad); }
   <div class="hops">
     <div class="hop" data-flow="internet">
       <div>
-        <span class="verdict ok">izinli</span>
+        <span class="verdict ok">allowed</span>
         <h3>Desktop → internet</h3>
-        <p class="sum">LAN'dan dışarı çıkan her bağlantının yolu. Kararı LAN'daki tek kural, seq 50 veriyor.</p>
+        <p class="sum">The path of every connection leaving the LAN. The LAN's only rule, seq 50, decides it.</p>
       </div>
       <div>
         <ol>
-          <li><span>Desktop (10.10.10.11) paketi varsayılan ağ geçidine, firewall'ın LAN bacağına (10.10.10.1, vtnet1) yollar.</span></li>
-          <li><span>LAN girişinde seq 50 (her yere izin) paketi geçirir.</span></li>
-          <li><span>Otomatik çıkış NAT'ı kaynak adresi 192.168.1.201 yapar. Paket vtnet0, vmbr0 ve nic0 üzerinden ev ağına çıkar.</span></li>
-          <li><span>Ev router'ı (192.168.1.1) bir kez daha NAT'lar ve internete gönderir. Bu kurulumda çift NAT var.</span></li>
+          <li><span>The desktop (10.10.10.11) sends the packet to its default gateway, the firewall's LAN leg (10.10.10.1, vtnet1).</span></li>
+          <li><span>On LAN ingress, seq 50 (allow anywhere) passes the packet.</span></li>
+          <li><span>Automatic outbound NAT makes the source 192.168.1.201. The packet leaves to the home network through vtnet0, vmbr0 and nic0.</span></li>
+          <li><span>The home router (192.168.1.1) NATs it once more and sends it to the internet. This setup has double NAT.</span></li>
         </ol>
-        <p class="note">Cevaplar iki katmandaki durum tablolarından geri döner, ayrıca kural gerekmez.</p>
+        <p class="note">Replies return through the state tables at both layers; no extra rule needed.</p>
       </div>
     </div>
 
-    <div class="hop" data-flow="erisim" hidden>
+    <div class="hop" data-flow="access" hidden>
       <div>
-        <span class="verdict ok">izinli</span>
-        <h3>İş istasyonu → desktop (SSH, RDP)</h3>
-        <p class="sum">Ev ağından LAN'a giriş. NAT yok, paket yönlendirilir; kararı WAN seq 11 verir. DMZ ve LAB'e ev ağından girilemez.</p>
+        <span class="verdict ok">allowed</span>
+        <h3>Workstation → desktop (SSH, RDP)</h3>
+        <p class="sum">Into the LAN from the home network. No NAT, the packet is routed; WAN seq 11 decides. The DMZ and the LAB cannot be entered from the home network.</p>
       </div>
       <div>
         <ol>
-          <li><span>İş istasyonundaki kalıcı route 10.10.0.0/16'yı 192.168.1.201'e yollar. Paket ev ağından nic0 ve vmbr0 ile firewall'ın WAN bacağına (vtnet0) gelir.</span></li>
-          <li><span>WAN seq 11: HOME_LAN → 10.10.10.0/24, tüm portlar. Paket geçer ve vtnet1'e yönlendirilir.</span></li>
-          <li><span>vmbr1 üzerinden 10.10.10.11'e ulaşır: SSH :22 ve RDP :3389 (GNOME Uzak Masaüstü).</span></li>
+          <li><span>The workstation's persistent route sends 10.10.0.0/16 to 192.168.1.201. The packet comes from the home network through nic0 and vmbr0 to the firewall's WAN leg (vtnet0).</span></li>
+          <li><span>WAN seq 11: HOME_LAN → 10.10.10.0/24, all ports. The packet passes and is routed to vtnet1.</span></li>
+          <li><span>It reaches 10.10.10.11 over vmbr1: SSH :22 and RDP :3389 (GNOME Remote Desktop).</span></li>
         </ol>
-        <p class="note">Bu route yalnızca iş istasyonunda var; ev router'ında ve pve1'de yok. Ters yön de açık: LAN'dan ev ağına giden trafik için "LAN → ev ağı, DMZ ve LAB" akışına bakın.</p>
+        <p class="note">This route exists only on the workstation; not on the home router or pve1. The reverse direction is open too: for traffic from the LAN to the home network see the "LAN → home network, DMZ and LAB" flow.</p>
       </div>
     </div>
 
     <div class="hop" data-flow="dns" hidden>
       <div>
-        <span class="verdict ok">izinli</span>
-        <h3>DNS sorgusu</h3>
-        <p class="sum">Misafirler DNS'i firewall'a sorar, firewall da ev router'ına iletir. Ev router'ı lab'a doğrudan cevap vermez.</p>
+        <span class="verdict ok">allowed</span>
+        <h3>DNS query</h3>
+        <p class="sum">Guests ask the firewall for DNS, and the firewall forwards to the home router. The home router never answers the lab directly.</p>
       </div>
       <div>
         <ol>
-          <li><span>Desktop, DHCP'den aldığı 10.10.10.1'i DNS sunucusu olarak kullanır (alan adı <code>internal</code>).</span></li>
-          <li><span>LAN seq 50 geçirir. Sorguyu firewall'daki Unbound (:53) alır. DMZ ve LAB'de bunu seq 10 yapar (TCP/UDP 53).</span></li>
-          <li><span>Unbound bütün sorguları ev router'ına iletir: 192.168.1.1:53. Bu firewall'ın kendi trafiği, segment kuralları ona uygulanmaz.</span></li>
+          <li><span>The desktop uses 10.10.10.1, from DHCP, as its DNS server (domain <code>internal</code>).</span></li>
+          <li><span>LAN seq 50 passes it. Unbound (:53) on the firewall takes the query. In the DMZ and the LAB, seq 10 does this (TCP/UDP 53).</span></li>
+          <li><span>Unbound forwards every query to the home router: 192.168.1.1:53. That is the firewall's own traffic; the segment rules do not apply to it.</span></li>
         </ol>
-        <p class="note">Dnsmasq yalnızca DHCP veriyor. Kendi DNS portu Unbound ile çakışmasın diye 53053'e alındı.</p>
+        <p class="note">Dnsmasq only serves DHCP. Its own DNS port was moved to 53053 so it does not clash with Unbound.</p>
       </div>
     </div>
 
-    <div class="hop" data-flow="yonetim" hidden>
+    <div class="hop" data-flow="management" hidden>
       <div>
-        <span class="verdict ok">izinli</span>
-        <h3>Yönetim: Ansible ve Terraform</h3>
-        <p class="sum">Üç makine de iş istasyonundaki WSL'den yönetiliyor; Ansible repo kökündeki .venv'den çalışır.</p>
+        <span class="verdict ok">allowed</span>
+        <h3>Management: Ansible and Terraform</h3>
+        <p class="sum">All three machines are managed from WSL on the workstation; Ansible runs from the .venv at the repo root.</p>
       </div>
       <div>
         <ol>
-          <li><span>Hepsi iş istasyonundan çıkar. SSH anahtarı <code>ansible-wsl</code>.</span></li>
-          <li><span>pve1: Ansible SSH ile (root@192.168.1.200:22), Terraform Proxmox API ile (https://192.168.1.200:8006). Aynı ağdalar, firewall'a uğramazlar.</span></li>
-          <li><span>OPNsense: Ansible REST API ile (https://192.168.1.201:443, WAN seq 10). SSH :22 için WAN seq 12.</span></li>
-          <li><span>Desktop: Ansible SSH ile (ubuntu@10.10.10.11:22), iş istasyonunun route'u ve WAN seq 11 sayesinde.</span></li>
+          <li><span>Everything starts from the workstation. SSH key <code>ansible-wsl</code>.</span></li>
+          <li><span>pve1: Ansible over SSH (root@192.168.1.200:22), Terraform over the Proxmox API (https://192.168.1.200:8006). They share a network and never touch the firewall.</span></li>
+          <li><span>OPNsense: Ansible over the REST API (https://192.168.1.201:443, WAN seq 10). WAN seq 12 for SSH :22.</span></li>
+          <li><span>Desktop: Ansible over SSH (ubuntu@10.10.10.11:22), thanks to the workstation's route and WAN seq 11.</span></li>
         </ol>
       </div>
     </div>
 
-    <div class="hop" data-flow="lanev" hidden>
+    <div class="hop" data-flow="lan-out" hidden>
       <div>
-        <span class="verdict ok">izinli</span>
-        <h3>LAN → ev ağı, DMZ ve LAB</h3>
-        <p class="sum">LAN güvenilir segment: ev ağındaki bütün cihazlara, Proxmox'a, DMZ'ye ve LAB'e çıkabilir. Kararı LAN seq 50 verir. Bu kural LAN'daki bütün makineler için geçerli, yalnızca desktop için değil.</p>
+        <span class="verdict ok">allowed</span>
+        <h3>LAN → home network, DMZ and LAB</h3>
+        <p class="sum">The LAN is the trusted segment: it can reach every device on the home network, Proxmox, the DMZ and the LAB. LAN seq 50 decides. The rule applies to every machine in the LAN, not just the desktop.</p>
       </div>
       <div>
         <ol>
-          <li><span>Desktop (10.10.10.11) ev ağındaki bir adrese, DMZ'ye ya da LAB'e gider; paket ağ geçidine, 10.10.10.1'e çıkar.</span></li>
-          <li><span>LAN seq 50 (her yere izin) paketi geçirir.</span></li>
-          <li><span>Proxmox'a (192.168.1.200) giden paket 192.168.1.201 olarak NAT'lanır, vtnet0'dan vmbr0'a çıkar ve nic0'a uğramadan host'a ulaşır. Desktop Proxmox'a bu yoldan, firewall üzerinden ulaşır.</span></li>
-          <li><span>Ev ağındaki bütün cihazlara nic0 üzerinden ulaşır: ev router'ı (192.168.1.1), iş istasyonu (192.168.1.24) ve diğerleri. Kaynak adres 192.168.1.201 olarak NAT'landığı için bu cihazların cevap verebilmek için 10.10.0.0/16 route'una ihtiyacı yok; cihazın kendi güvenlik duvarının izin vermesi yeterli.</span></li>
-          <li><span>DMZ'ye (10.10.20.0/24) vtnet2 üzerinden NAT'sız ulaşır. Cevap durum tablosuyla döner; DMZ'nin kendisi LAN'a bağlantı açamaz (DMZ seq 30).</span></li>
-          <li><span>LAB'e (10.10.30.0/24) vtnet3 üzerinden NAT'sız ulaşır. Cevap durum tablosuyla döner; LAB'in kendisi LAN'a bağlantı açamaz (LAB seq 30).</span></li>
+          <li><span>The desktop (10.10.10.11) goes to an address on the home network, in the DMZ or in the LAB; the packet goes to its gateway, 10.10.10.1.</span></li>
+          <li><span>LAN seq 50 (allow anywhere) passes the packet.</span></li>
+          <li><span>A packet to Proxmox (192.168.1.200) is NATed as 192.168.1.201, leaves vtnet0 onto vmbr0 and reaches the host without touching nic0. This is how the desktop reaches Proxmox: through the firewall.</span></li>
+          <li><span>It reaches every device on the home network through nic0: the home router (192.168.1.1), the workstation (192.168.1.24) and the rest. Since the source is NATed as 192.168.1.201, those devices need no 10.10.0.0/16 route to answer; their own firewall allowing it is enough.</span></li>
+          <li><span>It reaches the DMZ (10.10.20.0/24) through vtnet2, without NAT. The reply returns through the state table; the DMZ itself cannot open connections to the LAN (DMZ seq 30).</span></li>
+          <li><span>It reaches the LAB (10.10.30.0/24) through vtnet3, without NAT. The reply returns through the state table; the LAB itself cannot open connections to the LAN (LAB seq 30).</span></li>
         </ol>
-        <p class="note">3 Ekim 2026'da desktop'tan ping ile doğrulandı: 192.168.1.1, 192.168.1.200 ve 10.10.30.1 cevap veriyor. Ters yönde ev ağı LAN'a WAN seq 11 ile girer; bunun için kaynak cihazda 10.10.0.0/16 route'u olmalı. Ev ağından DMZ ve LAB'e giriş yok.</p>
+        <p class="note">Verified with ping from the desktop on 3 October 2026: 192.168.1.1, 192.168.1.200 and 10.10.30.1 answer. In the other direction the home network enters the LAN by WAN seq 11; the source device needs a 10.10.0.0/16 route for that. There is no way into the DMZ or the LAB from the home network.</p>
       </div>
     </div>
 
-    <div class="hop bad" data-flow="engel" hidden>
+    <div class="hop bad" data-flow="blocked" hidden>
       <div>
-        <span class="verdict bad">engelli</span>
+        <span class="verdict bad">blocked</span>
         <h3>DMZ → LAN</h3>
-        <p class="sum">Dışarıya açılacak servislerin segmenti içeri sızamaz. Kararı DMZ seq 30 verir.</p>
+        <p class="sum">The segment for services exposed to the outside cannot leak inward. DMZ seq 30 decides.</p>
       </div>
       <div>
         <ol>
-          <li><span>DMZ'deki bir makine (planlanan Docker makinelerinden biri) LAN'a ya da LAB'e bağlanmaya çalışır.</span></li>
-          <li><span>DMZ seq 30: DMZ → LAB_NETS engellenir ve loglanır. Paket firewall'ın DMZ bacağında düşer.</span></li>
+          <li><span>A machine in the DMZ (one of the planned Docker machines) tries to connect to the LAN or the LAB.</span></li>
+          <li><span>DMZ seq 30: DMZ → LAB_NETS is blocked and logged. The packet is dropped at the firewall's DMZ leg.</span></li>
         </ol>
-        <p class="note">Aynı misafir internete seq 40 ile çıkabilir, ev ağına seq 20 yüzünden çıkamaz. DMZ'deki başka bir makineye de ulaşamaz: o trafik firewall'a gelmeden host'taki köprü kuralında düşer. LAB de aynı şekilde korunuyor.</p>
+        <p class="note">The same guest can reach the internet by seq 40, but not the home network, because of seq 20. Nor can it reach another machine in the DMZ: that traffic is dropped by the bridge rule on the host before it reaches the firewall. The LAB is protected the same way.</p>
       </div>
     </div>
   </div>
@@ -586,67 +586,67 @@ td.warn { color: var(--bad); }
 <section aria-labelledby="h-matrix">
   <div class="sec-head">
     <div>
-      <h2 id="h-matrix">Kim kime ulaşır</h2>
-      <p>Satır kaynak, sütun hedef. Her hücre bugünkü kararı ve kararı veren kuralı gösterir.</p>
+      <h2 id="h-matrix">Who reaches whom</h2>
+      <p>Rows are sources, columns destinations. Each cell shows today's verdict and the rule that gives it.</p>
     </div>
   </div>
   <div class="tablewrap">
     <table class="matrix">
       <thead>
-        <tr><th scope="col">Kaynak ↓ · hedef →</th><th scope="col">İnternet</th><th scope="col">Ev ağı</th><th scope="col">Firewall</th><th scope="col">Proxmox</th><th scope="col">LAN</th><th scope="col">DMZ</th><th scope="col">LAB</th></tr>
+        <tr><th scope="col">Source ↓ · destination →</th><th scope="col">Internet</th><th scope="col">Home network</th><th scope="col">Firewall</th><th scope="col">Proxmox</th><th scope="col">LAN</th><th scope="col">DMZ</th><th scope="col">LAB</th></tr>
       </thead>
       <tbody>
         <tr>
-          <th scope="row"><span class="sw sw-wan"></span>Ev ağı</th>
-          <td class="c-na"><div class="cell"><b>—</b><span>ev router'ından</span></div></td>
-          <td class="c-na"><div class="cell"><b>—</b><span>aynı ağ</span></div></td>
+          <th scope="row"><span class="sw sw-wan"></span>Home network</th>
+          <td class="c-na"><div class="cell"><b>—</b><span>via the home router</span></div></td>
+          <td class="c-na"><div class="cell"><b>—</b><span>same network</span></div></td>
           <td class="c-allow"><div class="cell"><b>443, 22</b><span>WAN seq 10, 12</span></div></td>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>192.168.1.200, doğrudan</span></div></td>
-          <td class="c-cond"><div class="cell"><b>izin *</b><span>WAN seq 11</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>WAN varsayılan engel</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>WAN varsayılan engel</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>192.168.1.200, direct</span></div></td>
+          <td class="c-cond"><div class="cell"><b>allow *</b><span>WAN seq 11</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>WAN default block</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>WAN default block</span></div></td>
         </tr>
         <tr>
           <th scope="row"><span class="sw sw-lan"></span>LAN</th>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>seq 50</span></div></td>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>seq 50 · NAT 192.168.1.201</span></div></td>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>seq 50</span></div></td>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>fw üzerinden · seq 50, NAT</span></div></td>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>köprü içinde, doğrudan</span></div></td>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>seq 50</span></div></td>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>seq 50</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>seq 50</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>seq 50 · NAT 192.168.1.201</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>seq 50</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>through the fw · seq 50, NAT</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>within the bridge, direct</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>seq 50</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>seq 50</span></div></td>
         </tr>
         <tr>
           <th scope="row"><span class="sw sw-dmz"></span>DMZ</th>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>seq 40</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>seq 20</span></div></td>
-          <td class="c-allow"><div class="cell"><b>yalnız DNS</b><span>seq 10</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>seq 20</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>seq 30</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>host köprü kuralı</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>seq 30</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>seq 40</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>seq 20</span></div></td>
+          <td class="c-allow"><div class="cell"><b>DNS only</b><span>seq 10</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>seq 20</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>seq 30</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>host bridge rule</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>seq 30</span></div></td>
         </tr>
         <tr>
           <th scope="row"><span class="sw sw-lab"></span>LAB</th>
-          <td class="c-allow"><div class="cell"><b>izin</b><span>seq 40</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>seq 20</span></div></td>
-          <td class="c-allow"><div class="cell"><b>yalnız DNS</b><span>seq 10</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>seq 20</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>seq 30</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>seq 30</span></div></td>
-          <td class="c-deny"><div class="cell"><b>engel</b><span>host köprü kuralı</span></div></td>
+          <td class="c-allow"><div class="cell"><b>allow</b><span>seq 40</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>seq 20</span></div></td>
+          <td class="c-allow"><div class="cell"><b>DNS only</b><span>seq 10</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>seq 20</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>seq 30</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>seq 30</span></div></td>
+          <td class="c-deny"><div class="cell"><b>block</b><span>host bridge rule</span></div></td>
         </tr>
       </tbody>
     </table>
   </div>
-  <p class="tnote">* Firewall izin veriyor, ama paketin 192.168.1.201'e gelmesi için kaynakta 10.10.0.0/16 route'u olmalı; şu an yalnızca iş istasyonunda var. Aynı segmentteki iki misafir arasındaki trafik firewall'a hiç uğramaz, köprü içinde kalır: LAN'da serbest, DMZ ve LAB'de ise host'taki köprü kuralı (guest-isolation) bir misafirin yalnızca firewall'ın portuyla konuşmasına izin veriyor, yani komşular birbirine ARP bile atamaz. Firewall sütunu firewall'ın kendi servislerini (GUI, SSH, DNS) kapsar; DMZ ve LAB ağ geçidine ping atamaz, çünkü LAB_NETS ağ geçitlerini de içeriyor. Proxmox sütunu host'un web arayüzü (8006) ve SSH'ı (22) içindir. Segmentlerden Proxmox'a firewall'ı atlayan bir yol yok, çünkü host'un vmbr1, vmbr2 ve vmbr3'te ne IPv4 ne IPv6 adresi var: LAN firewall üzerinden 192.168.1.200'e gider, DMZ ve LAB'i seq 20 durdurur. Bu köprülerdeki IPv6 link-local adresleri 3 Ekim 2026'da kapatıldı; desktop'tan host'un eski fe80:: adresindeki 22, 8006 ve 111'e bağlantı artık kurulamıyor. Ev ağından DMZ ve LAB'e doğrudan girilemez; o makinelere LAN'daki bir makine üzerinden gidilir.</p>
+  <p class="tnote">* The firewall allows it, but for the packet to reach 192.168.1.201 the source needs a 10.10.0.0/16 route; today only the workstation has one. Traffic between two guests on the same segment never reaches the firewall, it stays within the bridge: free in the LAN, while in the DMZ and the LAB the bridge rule on the host (guest-isolation) lets a guest talk only to the firewall's port, so neighbours cannot even ARP each other. The firewall column covers the firewall's own services (GUI, SSH, DNS); the DMZ and the LAB cannot ping their gateway, because LAB_NETS includes the gateways too. The Proxmox column is the host's web UI (8006) and SSH (22). No path from the segments to Proxmox bypasses the firewall, because the host has neither an IPv4 nor an IPv6 address on vmbr1, vmbr2 and vmbr3: the LAN goes through the firewall to 192.168.1.200, and seq 20 stops the DMZ and the LAB. The IPv6 link-local addresses on these bridges were turned off on 3 October 2026; from the desktop, 22, 8006 and 111 on the host's old fe80:: address can no longer be reached. The DMZ and the LAB cannot be entered directly from the home network; those machines are reached through a machine in the LAN.</p>
 </section>
 
 <section aria-labelledby="h-rules">
   <div class="sec-head">
     <div>
-      <h2 id="h-rules">Firewall kuralları</h2>
-      <p>OPNsense'in MVC filtresindeki 12 kuralın tamamı, koddaki <code>opnsense_rules</code> ile birebir (son <code>--check</code>: changed=0). Her arayüzde sıra numarasına göre değerlendirilir, ilk eşleşen kazanır. Hiçbir kurala uymayan trafik OPNsense'in varsayılan engeline düşer; tablolardaki son satır bu. LAN seq 50 dışında hepsi loglanır. Elle eklenmiş GUI kuralı yok. OPNsense'in kendi otomatik kuralları (LAN'da kilitlenme önleyici, DHCP, IPv6 komşu keşfi) burada gösterilmiyor.</p>
+      <h2 id="h-rules">Firewall rules</h2>
+      <p>All 12 rules in OPNsense's MVC filter, matching <code>opnsense_rules</code> in the code exactly (last <code>--check</code>: changed=0). On each interface they are evaluated by sequence number, first match wins. Traffic matching no rule falls to OPNsense's default block; that is the last row in the tables. All but LAN seq 50 are logged. No rules added by hand in the GUI. OPNsense's own automatic rules (anti-lockout on the LAN, DHCP, IPv6 neighbour discovery) are not shown here.</p>
     </div>
   </div>
   <div class="rules">
@@ -654,12 +654,12 @@ td.warn { color: var(--bad); }
       <h3><span class="sw sw-wan"></span>WAN <small>vtnet0 · 192.168.1.201</small></h3>
       <div class="tablewrap">
         <table class="rt">
-          <thead><tr><th>Sıra</th><th>Eylem</th><th>Kaynak</th><th>Hedef</th><th>Port</th><th>Not</th></tr></thead>
+          <thead><tr><th>Seq</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Note</th></tr></thead>
           <tbody>
-            <tr><td class="seq">10</td><td><span class="act pass">geçir</span></td><td>HOME_LAN</td><td>bu firewall</td><td>TCP 443</td><td>Web arayüzü ve API</td></tr>
-            <tr><td class="seq">11</td><td><span class="act pass">geçir</span></td><td>HOME_LAN</td><td>10.10.10.0/24</td><td>hepsi</td><td>Ev ağından LAN'a; DMZ ve LAB'e değil</td></tr>
-            <tr><td class="seq">12</td><td><span class="act pass">geçir</span></td><td>HOME_LAN</td><td>bu firewall</td><td>TCP 22</td><td>SSH</td></tr>
-            <tr class="implicit"><td class="seq">—</td><td><span class="act block">engelle</span></td><td>her yer</td><td>her yer</td><td>hepsi</td><td>Varsayılan: ev ağından DMZ'ye, LAB'e ve firewall'ın diğer portlarına</td></tr>
+            <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>HOME_LAN</td><td>this firewall</td><td>TCP 443</td><td>Web UI and API</td></tr>
+            <tr><td class="seq">11</td><td><span class="act pass">pass</span></td><td>HOME_LAN</td><td>10.10.10.0/24</td><td>all</td><td>Home network to the LAN; not to the DMZ and LAB</td></tr>
+            <tr><td class="seq">12</td><td><span class="act pass">pass</span></td><td>HOME_LAN</td><td>this firewall</td><td>TCP 22</td><td>SSH</td></tr>
+            <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default: home network to the DMZ, the LAB and the firewall's other ports</td></tr>
           </tbody>
         </table>
       </div>
@@ -669,10 +669,10 @@ td.warn { color: var(--bad); }
       <h3><span class="sw sw-lan"></span>LAN <small>vtnet1 · 10.10.10.1</small></h3>
       <div class="tablewrap">
         <table class="rt">
-          <thead><tr><th>Sıra</th><th>Eylem</th><th>Kaynak</th><th>Hedef</th><th>Port</th><th>Not</th></tr></thead>
+          <thead><tr><th>Seq</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Note</th></tr></thead>
           <tbody>
-            <tr><td class="seq">50</td><td><span class="act pass">geçir</span></td><td>10.10.10.0/24</td><td>her yer, IPv4</td><td>hepsi</td><td>Ev ağı, firewall, DMZ, LAB, internet; loglanmaz</td></tr>
-            <tr class="implicit"><td class="seq">—</td><td><span class="act block">engelle</span></td><td>her yer</td><td>her yer</td><td>hepsi</td><td>Varsayılan: yalnız IPv6 kalır, kullanılmıyor</td></tr>
+            <tr><td class="seq">50</td><td><span class="act pass">pass</span></td><td>10.10.10.0/24</td><td>any, IPv4</td><td>all</td><td>Home network, firewall, DMZ, LAB, internet; not logged</td></tr>
+            <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default: only IPv6 is left, unused</td></tr>
           </tbody>
         </table>
       </div>
@@ -682,13 +682,13 @@ td.warn { color: var(--bad); }
       <h3><span class="sw sw-dmz"></span>DMZ <small>vtnet2 · opt1 · 10.10.20.1</small></h3>
       <div class="tablewrap">
         <table class="rt">
-          <thead><tr><th>Sıra</th><th>Eylem</th><th>Kaynak</th><th>Hedef</th><th>Port</th><th>Not</th></tr></thead>
+          <thead><tr><th>Seq</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Note</th></tr></thead>
           <tbody>
-            <tr><td class="seq">10</td><td><span class="act pass">geçir</span></td><td>10.10.20.0/24</td><td>10.10.20.1</td><td>TCP/UDP 53</td><td>DNS</td></tr>
-            <tr><td class="seq">20</td><td><span class="act block">engelle</span></td><td>10.10.20.0/24</td><td>HOME_LAN</td><td>hepsi</td><td>Ev ağına ve Proxmox'a çıkış yok</td></tr>
-            <tr><td class="seq">30</td><td><span class="act block">engelle</span></td><td>10.10.20.0/24</td><td>LAB_NETS</td><td>hepsi</td><td>LAN ve LAB'e sıçrama yok; ağ geçidine ping de</td></tr>
-            <tr><td class="seq">40</td><td><span class="act pass">geçir</span></td><td>10.10.20.0/24</td><td>her yer</td><td>hepsi</td><td>İnternet; cloudflared 443 ile dışarı</td></tr>
-            <tr class="implicit"><td class="seq">—</td><td><span class="act block">engelle</span></td><td>her yer</td><td>her yer</td><td>hepsi</td><td>Varsayılan: yalnız IPv6 kalır, kullanılmıyor</td></tr>
+            <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>10.10.20.0/24</td><td>10.10.20.1</td><td>TCP/UDP 53</td><td>DNS</td></tr>
+            <tr><td class="seq">20</td><td><span class="act block">block</span></td><td>10.10.20.0/24</td><td>HOME_LAN</td><td>all</td><td>No way out to the home network and Proxmox</td></tr>
+            <tr><td class="seq">30</td><td><span class="act block">block</span></td><td>10.10.20.0/24</td><td>LAB_NETS</td><td>all</td><td>No hop to the LAN and LAB; no ping to the gateway either</td></tr>
+            <tr><td class="seq">40</td><td><span class="act pass">pass</span></td><td>10.10.20.0/24</td><td>any</td><td>all</td><td>Internet; cloudflared out on 443</td></tr>
+            <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default: only IPv6 is left, unused</td></tr>
           </tbody>
         </table>
       </div>
@@ -698,13 +698,13 @@ td.warn { color: var(--bad); }
       <h3><span class="sw sw-lab"></span>LAB <small>vtnet3 · opt2 · 10.10.30.1</small></h3>
       <div class="tablewrap">
         <table class="rt">
-          <thead><tr><th>Sıra</th><th>Eylem</th><th>Kaynak</th><th>Hedef</th><th>Port</th><th>Not</th></tr></thead>
+          <thead><tr><th>Seq</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Note</th></tr></thead>
           <tbody>
-            <tr><td class="seq">10</td><td><span class="act pass">geçir</span></td><td>10.10.30.0/24</td><td>10.10.30.1</td><td>TCP/UDP 53</td><td>DNS</td></tr>
-            <tr><td class="seq">20</td><td><span class="act block">engelle</span></td><td>10.10.30.0/24</td><td>HOME_LAN</td><td>hepsi</td><td>Ev ağına ve Proxmox'a çıkış yok</td></tr>
-            <tr><td class="seq">30</td><td><span class="act block">engelle</span></td><td>10.10.30.0/24</td><td>LAB_NETS</td><td>hepsi</td><td>LAN ve DMZ'ye sıçrama yok; ağ geçidine ping de</td></tr>
-            <tr><td class="seq">40</td><td><span class="act pass">geçir</span></td><td>10.10.30.0/24</td><td>her yer</td><td>hepsi</td><td>İnternet</td></tr>
-            <tr class="implicit"><td class="seq">—</td><td><span class="act block">engelle</span></td><td>her yer</td><td>her yer</td><td>hepsi</td><td>Varsayılan: yalnız IPv6 kalır, kullanılmıyor</td></tr>
+            <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>10.10.30.0/24</td><td>10.10.30.1</td><td>TCP/UDP 53</td><td>DNS</td></tr>
+            <tr><td class="seq">20</td><td><span class="act block">block</span></td><td>10.10.30.0/24</td><td>HOME_LAN</td><td>all</td><td>No way out to the home network and Proxmox</td></tr>
+            <tr><td class="seq">30</td><td><span class="act block">block</span></td><td>10.10.30.0/24</td><td>LAB_NETS</td><td>all</td><td>No hop to the LAN and DMZ; no ping to the gateway either</td></tr>
+            <tr><td class="seq">40</td><td><span class="act pass">pass</span></td><td>10.10.30.0/24</td><td>any</td><td>all</td><td>Internet</td></tr>
+            <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default: only IPv6 is left, unused</td></tr>
           </tbody>
         </table>
       </div>
@@ -715,24 +715,24 @@ td.warn { color: var(--bad); }
 <section aria-labelledby="h-inv">
   <div class="sec-head">
     <div>
-      <h2 id="h-inv">Arayüzler ve adresler</h2>
-      <p>Her ağ arayüzü, bağlı olduğu köprü ve repoda nerede tanımlandığı. MAC'ler sabitlenmiş; DHCP rezervasyonu desktop'ın MAC'ine bağlı.</p>
+      <h2 id="h-inv">Interfaces and addresses</h2>
+      <p>Every network interface, the bridge it is on, and where the repo defines it. MACs are pinned; the DHCP reservation is bound to the desktop's MAC.</p>
     </div>
   </div>
   <div class="tablewrap">
     <table class="inv">
-      <thead><tr><th>Arayüz</th><th>Köprü</th><th>MAC</th><th>Adres</th><th>Not</th><th>Kodda</th></tr></thead>
+      <thead><tr><th>Interface</th><th>Bridge</th><th>MAC</th><th>Address</th><th>Note</th><th>In code</th></tr></thead>
       <tbody>
-        <tr><td>pve1 · nic0 (Realtek RTL8111)</td><td>vmbr0</td><td>e4:a8:df:d1:7f:e4</td><td>192.168.1.200/24</td><td>Tek fiziksel uplink, 1 Gbit (3 Ekim'de kablo değişti, öncesinde 100 Mbit'e düşüyordu); gw ve DNS 192.168.1.1. Yedeği yok, bilinçli: nic0 düşerse erişim fiziksel konsoldan</td><td>Kurulumdan; Ansible yönetmiyor</td></tr>
-        <tr><td>pve1 · MT7921 Wi-Fi</td><td>—</td><td>—</td><td>—</td><td>vfio-pci'ye bağlı, hiçbir VM'e verilmedi</td><td>ansible: gpu_passthrough (PCI id listesi)</td></tr>
-        <tr><td>pve1 · USB RTL8152 (enx00e04c360130)</td><td>—</td><td>00:e0:4c:36:01:30</td><td>—</td><td>Kapalı, kullanılmıyor</td><td>—</td></tr>
-        <tr><td>pve1 · vmbr1 · vmbr2 · vmbr3</td><td>—</td><td>—</td><td>yok</td><td>Port'suz; host'un adresi yok: IPv4 verilmez, IPv6 kapalı (disable_ipv6 = 1). vmbr2 ve vmbr3'te misafirler yalnızca firewall'ın portuyla konuşur (guest-isolation, nftables)</td><td>ansible: network_bridge</td></tr>
-        <tr><td>OPNsense vtnet0 (net0) · WAN</td><td>vmbr0</td><td>02:7A:AA:5D:AD:51</td><td>192.168.1.201/24</td><td>gw WAN_GW 192.168.1.1; bogon engeli açık, private engeli kapalı</td><td>terraform: modules/opnsense · adres konsoldan, Ansible doğrular</td></tr>
+        <tr><td>pve1 · nic0 (Realtek RTL8111)</td><td>vmbr0</td><td>e4:a8:df:d1:7f:e4</td><td>192.168.1.200/24</td><td>The only physical uplink, 1 Gbit (cable replaced on 3 October; it used to fall back to 100 Mbit); gw and DNS 192.168.1.1. No redundancy, on purpose: if nic0 goes down, access is from the physical console</td><td>From the installer; not managed by Ansible</td></tr>
+        <tr><td>pve1 · MT7921 Wi-Fi</td><td>—</td><td>—</td><td>—</td><td>bound to vfio-pci, given to no VM</td><td>ansible: gpu_passthrough (PCI id listesi)</td></tr>
+        <tr><td>pve1 · USB RTL8152 (enx00e04c360130)</td><td>—</td><td>00:e0:4c:36:01:30</td><td>—</td><td>Disabled, unused</td><td>—</td></tr>
+        <tr><td>pve1 · vmbr1 · vmbr2 · vmbr3</td><td>—</td><td>—</td><td>none</td><td>Port-less; the host has no address: no IPv4 assigned, IPv6 off (disable_ipv6 = 1). On vmbr2 and vmbr3 guests talk only to the firewall's port (guest-isolation, nftables)</td><td>ansible: network_bridge</td></tr>
+        <tr><td>OPNsense vtnet0 (net0) · WAN</td><td>vmbr0</td><td>02:7A:AA:5D:AD:51</td><td>192.168.1.201/24</td><td>gw WAN_GW 192.168.1.1; bogon block on, private block off</td><td>terraform: modules/opnsense · address set at the console, Ansible verifies</td></tr>
         <tr><td>OPNsense vtnet1 (net1) · LAN</td><td>vmbr1</td><td>BC:24:11:40:72:AD</td><td>10.10.10.1/24</td><td>DHCP .100–.245</td><td>terraform: modules/opnsense · ansible: opnsense_config</td></tr>
-        <tr><td>OPNsense vtnet2 (net2) · DMZ (opt1)</td><td>vmbr2</td><td>BC:24:11:97:40:B5</td><td>10.10.20.1/24</td><td>DHCP yok</td><td>terraform: modules/opnsense · ansible: opnsense_config</td></tr>
+        <tr><td>OPNsense vtnet2 (net2) · DMZ (opt1)</td><td>vmbr2</td><td>BC:24:11:97:40:B5</td><td>10.10.20.1/24</td><td>no DHCP</td><td>terraform: modules/opnsense · ansible: opnsense_config</td></tr>
         <tr><td>OPNsense vtnet3 (net3) · LAB (opt2)</td><td>vmbr3</td><td>BC:24:11:46:18:20</td><td>10.10.30.1/24</td><td>DHCP .100–.199</td><td>terraform: modules/opnsense · ansible: opnsense_config</td></tr>
-        <tr><td>VM 102 net0 · enp6s18</td><td>vmbr1</td><td>BC:24:11:B8:0E:F8</td><td>10.10.10.11/24</td><td>DHCP rezervasyonu; SSH 22, RDP 3389; docker0 172.17.0.1/16 kapalı. firewall=0: tap102i0 doğrudan vmbr1'de</td><td>terraform: modules/ubuntu_desktop · ansible: opnsense_dhcp_reservations</td></tr>
-        <tr><td>İş istasyonu (Windows)</td><td>—</td><td>—</td><td>192.168.1.24</td><td>Kalıcı route 10.10.0.0/16 → 192.168.1.201; WSL2 arkasında 192.168.80.0/20 NAT</td><td>Elle (route -p); docs/network.md</td></tr>
+        <tr><td>VM 102 net0 · enp6s18</td><td>vmbr1</td><td>BC:24:11:B8:0E:F8</td><td>10.10.10.11/24</td><td>DHCP reservation; SSH 22, RDP 3389; docker0 172.17.0.1/16 down. firewall=0: tap102i0 directly on vmbr1</td><td>terraform: modules/ubuntu_desktop · ansible: opnsense_dhcp_reservations</td></tr>
+        <tr><td>Workstation (Windows)</td><td>—</td><td>—</td><td>192.168.1.24</td><td>Persistent route 10.10.0.0/16 → 192.168.1.201; 192.168.80.0/20 NAT behind WSL2</td><td>By hand (route -p); docs/network.md</td></tr>
       </tbody>
     </table>
   </div>
@@ -741,47 +741,47 @@ td.warn { color: var(--bad); }
 <section aria-labelledby="h-svc">
   <div class="sec-head">
     <div>
-      <h2 id="h-svc">DNS, DHCP, NAT ve route'lar</h2>
-      <p>Ağın çalışmasını sağlayan servisler ve nerede tanımlandıkları.</p>
+      <h2 id="h-svc">DNS, DHCP, NAT and routes</h2>
+      <p>The services that make the network work, and where they are defined.</p>
     </div>
   </div>
   <div class="svc">
     <article>
       <h3>DNS</h3>
       <ul>
-        <li>Misafirler 10.10.x.1:53'e sorar; Unbound bütün iç arayüzlerde dinler.</li>
-        <li>Unbound her şeyi 192.168.1.1:53'e iletir.</li>
-        <li>Firewall'ın kendi DNS'i 192.168.1.1; WAN'dan override açık.</li>
-        <li>Dnsmasq'ın DNS portu 53053, kullanılmıyor.</li>
+        <li>Guests ask 10.10.x.1:53; Unbound listens on every internal interface.</li>
+        <li>Unbound forwards everything to 192.168.1.1:53.</li>
+        <li>The firewall's own DNS is 192.168.1.1; override from the WAN is on.</li>
+        <li>Dnsmasq's DNS port is 53053, unused.</li>
       </ul>
       <p class="where">opnsense_dns_forwarders · opnsense_dnsmasq_port</p>
     </article>
     <article>
       <h3>DHCP (Dnsmasq)</h3>
       <ul>
-        <li>LAN 10.10.10.100–245 · LAB 10.10.30.100–199 · DMZ'de havuz yok.</li>
-        <li>Kira süresi 24 saat; dinlediği arayüzler LAN ve LAB.</li>
-        <li>Rezervasyon: ubuntu-desktop, BC:24:11:B8:0E:F8 → 10.10.10.11.</li>
+        <li>LAN 10.10.10.100–245 · LAB 10.10.30.100–199 · no pool in the DMZ.</li>
+        <li>Lease time 24 hours; it listens on the LAN and the LAB.</li>
+        <li>Reservation: ubuntu-desktop, BC:24:11:B8:0E:F8 → 10.10.10.11.</li>
       </ul>
       <p class="where">opnsense_segments · opnsense_dhcp_reservations · opnsense_dnsmasq_interfaces</p>
     </article>
     <article>
       <h3>NAT</h3>
       <ul>
-        <li>Çıkış NAT'ı otomatik: iç ağlar WAN'dan 192.168.1.201 olarak çıkar.</li>
-        <li>Ev router'ı ikinci kez NAT'lar; çift NAT.</li>
-        <li>Ev ağından LAN'a giden trafik NAT'lanmaz, yönlendirilir.</li>
-        <li>Hiçbir yerde port yönlendirme yok; ev router'ı içeri port açmıyor.</li>
+        <li>Outbound NAT is automatic: the internal networks leave the WAN as 192.168.1.201.</li>
+        <li>The home router NATs a second time; double NAT.</li>
+        <li>Traffic from the home network to the LAN is routed, not NATed.</li>
+        <li>No port forwarding anywhere; the home router opens no inbound port.</li>
       </ul>
-      <p class="where">OPNsense varsayılanı (Firewall → NAT → Outbound: Automatic)</p>
+      <p class="where">OPNsense default (Firewall → NAT → Outbound: Automatic)</p>
     </article>
     <article>
-      <h3>Route'lar ve alias'lar</h3>
+      <h3>Routes and aliases</h3>
       <ul>
         <li>HOME_LAN = 192.168.1.0/24</li>
-        <li>LAB_NETS = 10.10.0.0/16, üç segmentin özeti; tek route yeter.</li>
-        <li>İş istasyonu: 10.10.0.0/16 → 192.168.1.201, kalıcı.</li>
-        <li>pve1: lab'a route yok, bilinçli · ev router'ı: yok, ONT'de statik route menüsü yok.</li>
+        <li>LAB_NETS = 10.10.0.0/16, the summary of the three segments; one route is enough.</li>
+        <li>Workstation: 10.10.0.0/16 → 192.168.1.201, persistent.</li>
+        <li>pve1: no route to the lab, on purpose · home router: none, the ONT has no static route menu.</li>
       </ul>
       <p class="where">opnsense_aliases · terraform output home_router_static_route</p>
     </article>
@@ -789,8 +789,8 @@ td.warn { color: var(--bad); }
 </section>
 
 <footer class="foot">
-  <p>Kaynak: pve1 (<code>qm config</code>, <code>ip</code>, <code>storage.cfg</code>), OPNsense <code>config.xml</code> ve REST API, desktop (<code>ip</code>, <code>ss</code>, <code>resolvectl</code>), 3 Ekim 2026'da okundu.</p>
-  <p>Tanımlar repoda: <code>terraform/</code> VM'leri ve NIC'leri, <code>ansible/</code> köprüleri, köprülerdeki IPv6 ve misafir yalıtımını, firewall kurallarını, DHCP ve DNS'i tarif ediyor. Kurallar 3 Ekim 2026'da sadeleştirildi ve uygulandı; ardından koşan <code>--check</code> canlıyla kodu birebir buldu (changed=0). Desktop'tan ev ağına, firewall'a, DMZ ve LAB ağ geçitlerine ve internete; iş istasyonundan LAN'a erişim doğrulandı. İş istasyonundan DMZ ve LAB'e erişimin kapandığı da doğrulandı. DMZ'de iki makinenin birbirine ulaşamadığı, firewall'a ise ulaşabildiği vmbr2'ye bağlanan iki geçici test arayüzüyle doğrulandı. Aynı gün <code>terraform apply</code> VM 101'i (ubuntu-server) ve cloud image'ı sildi, VM 102'de firewall=0 yaptı; ardından <code>terraform plan</code> değişiklik bulmadı. 4 Ekim 2026'da ikinci NVMe <code>vmdata</code> (thick LVM) depolamasına dönüştürüldü: VM 102'nin <code>/home</code>'u, VM 9102'ye (<code>data-102</code>, hiç çalışmayan holder) ait 200 GB'lık diskte duruyor; VM 102 yeniden kurulsa da bu disk silinmez.</p>
+  <p>Source: pve1 (<code>qm config</code>, <code>ip</code>, <code>storage.cfg</code>), OPNsense <code>config.xml</code> and REST API, the desktop (<code>ip</code>, <code>ss</code>, <code>resolvectl</code>), read on 3 October 2026.</p>
+  <p>Defined in the repo (at the time): <code>terraform/</code> describes the VMs and their NICs, <code>ansible/</code> the bridges, the IPv6 and guest isolation on them, the firewall rules, DHCP and DNS. The rules were simplified and applied on 3 October 2026; the <code>--check</code> that followed found the live state identical to the code (changed=0). Access from the desktop to the home network, the firewall, the DMZ and LAB gateways and the internet, and from the workstation to the LAN, was verified. So was the workstation being shut out of the DMZ and the LAB. That two machines in the DMZ cannot reach each other but can reach the firewall was verified with two temporary test interfaces on vmbr2. The same day <code>terraform apply</code> removed VM 101 (ubuntu-server) and its cloud image and set firewall=0 on VM 102; <code>terraform plan</code> then found no changes. On 4 October 2026 the second NVMe became the <code>vmdata</code> storage (thick LVM): VM 102's <code>/home</code> is on a 200 GB disk owned by VM 9102 (<code>data-102</code>, a holder that never runs), so it survives VM 102 being rebuilt.</p>
 </footer>
 
 </div>
@@ -822,7 +822,7 @@ td.warn { color: var(--bad); }
   });
 
   var hash = (window.location.hash || '').replace(/^#/, '');
-  if (hash.indexOf('akis-') === 0) select(hash.slice(5));
+  if (hash.indexOf('flow-') === 0) select(hash.slice(5));
 })();
 </script>
 

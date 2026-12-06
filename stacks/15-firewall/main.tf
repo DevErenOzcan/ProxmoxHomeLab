@@ -18,7 +18,7 @@
 #
 # Only the VM is here. OPNsense's own configuration (interfaces, rules, DHCP,
 # DNS) is restored from its config.xml backup, until the network decisions
-# (docs/kararlar) bring it into code.
+# (docs/decisions) bring it into code.
 
 module "globals" {
   source = "../../modules/globals"

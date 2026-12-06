@@ -1,5 +1,5 @@
 # Routes by hostname to the apps on apps.network. TLS: internal certificates
-# until the public exposure is decided (docs/kararlar); then real ones.
+# until the public exposure is decided (docs/decisions); then real ones.
 {
 	admin 127.0.0.1:2019
 }

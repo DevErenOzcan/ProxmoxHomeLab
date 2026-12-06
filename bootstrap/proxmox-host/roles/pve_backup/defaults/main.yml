@@ -13,5 +13,5 @@ pve_backup_mode: snapshot
 pve_backup_compress: zstd
 pve_backup_prune: keep-daily=7,keep-weekly=4
 
-# tools/yedek-disari.sh, installed on the host as this command.
-pve_backup_export_command: /usr/local/sbin/yedek-disari
+# tools/export-backups.sh, installed on the host as this command.
+pve_backup_export_command: /usr/local/sbin/export-backups

@@ -1,74 +1,73 @@
 # ProxmoxHomeLab
 
-deverenozcan.com'un kendi donanımında barındırılan altyapısı: tek bir
-Proxmox dizüstü, üzerinde birkaç VM, **hepsi kod olarak**. Bir makine
-bozulduğunda elle hatırlanacak hiçbir adım olmamalı; bu repo, makineyi ve
-üzerindeki her VM'i sıfırdan yeniden kurmaya yeter.
+The self-hosted infrastructure behind deverenozcan.com: one Proxmox laptop, a
+few VMs on it, **all of it as code**. When a machine breaks there should be
+no step anyone has to remember; this repository is enough to rebuild the host
+and every VM on it from nothing.
 
-## Ne nerede
+## What is where
 
-| Dizin | Ne | Araç |
+| Directory | What | Tool |
 |---|---|---|
-| [`config/homelab.yml`](config/homelab.yml) | ortak bilgiler: ağlar, VM ID'leri ve adresleri, data diskleri | Ansible ve Terraform okur |
-| [`bootstrap/proxmox-host/`](bootstrap/proxmox-host/README.md) | Proxmox host'unun işletim sistemi: depolama, yedek, GPU passthrough, host firewall | Ansible |
-| [`modules/`](modules) | Terraform modülleri: `globals` (config'in Terraform hâli), `proxmox-vm` (her VM'in ortak kalıbı) | Terraform |
-| [`stacks/`](stacks) | VM'ler ve köprüler, her biri kendi state'iyle | Terraform |
-| [`images/`](images) | VM'lerin işletim sistemleri: bootc imajları | Containerfile, GitHub Actions |
-| [`tools/`](tools) | host'ta ya da denetleyicide elle çalıştırılan küçük komutlar | bash |
-| [`docs/`](docs) | ağ haritası, kararlar (ADR) | |
+| [`config/homelab.yml`](config/homelab.yml) | shared facts: networks, VM IDs and addresses, data disks | read by Ansible and Terraform |
+| [`bootstrap/proxmox-host/`](bootstrap/proxmox-host/README.md) | the Proxmox host's own OS: storage, backups, GPU passthrough, host firewall | Ansible |
+| [`modules/`](modules) | Terraform modules: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
+| [`stacks/`](stacks) | the VMs and bridges, each with its own state | Terraform |
+| [`images/`](images) | the VMs' operating systems: bootc images | Containerfile, GitHub Actions |
+| [`tools/`](tools) | small commands run by hand on the host or the controller | bash |
+| [`docs/`](docs) | the network map, decision records | |
 
-Kural: **Terraform'un yapabildiği her şey Terraform'da**, Ansible yalnızca
-host'un kendi işletim sistemi için (paketler, GRUB, vfio, LVM). VM'lerin
-içinde Ansible yok: her VM'in işletim sistemi git'te tanımlı bir bootc
-imajıdır ve `bootc upgrade` ile güncellenir.
+The rule: **whatever Terraform can do lives in Terraform**; Ansible only
+configures the host's own OS (packages, GRUB, vfio, LVM). There is no Ansible
+inside the VMs: each VM's OS is a bootc image defined in git and updated with
+`bootc upgrade`.
 
-Her stack ayrı bir Terraform state'idir. Desktop'ta yapılan bir değişiklik
-firewall'a dokunamaz; bir `terraform apply` yalnızca kendi dizinindekini
-değiştirir.
+Each stack is its own Terraform state. A change to the desktop cannot touch
+the firewall; a `terraform apply` changes only what is in its own directory.
 
 ```
 stacks/
-  10-network/   vmbr1-vmbr3 köprüleri
+  10-network/   bridges vmbr1-vmbr3
   15-firewall/  VM 100, OPNsense
-  20-desktop/   VM 102, iş istasyonu ve denetleyici
-  30-apps/      VM 110, uygulamalar (Podman + Quadlet)
-  90-dns/       (yer tutucu)
+  20-desktop/   VM 102, workstation and controller
+  30-apps/      VM 110, apps (Podman + Quadlet)
+  90-dns/       (placeholder)
 ```
 
-## Veri sınıfları
+## Data classes
 
-| Sınıf | Ne | Nerede | Kaybolursa |
+| Class | What | Where | If it is lost |
 |---|---|---|---|
-| 1 | git'ten yeniden üretilebilen her şey: host ayarı, VM'ler, OS imajları, uygulama tanımları | bu repo, ghcr.io | yeniden kur |
-| 2 | durum: home dizinleri, uygulama verileri | `vmdata`'daki data diskleri | **yedekten dön** |
-| 3 | Terraform state'i ve sırlar (Proxmox şifresi, token'lar) | yalnızca denetleyicide, git'te asla | elle yedeklenmeli |
+| 1 | everything rebuilt from git: host setup, VMs, OS images, app definitions | this repository, ghcr.io | rebuild it |
+| 2 | state: home directories, app data | data disks on `vmdata` | **restore from backup** |
+| 3 | Terraform state and secrets (Proxmox password, tokens) | only on the controller, never in git | needs a copy by hand |
 
-Sınıf 2 gece `backup` deposuna yedeklenir; `yedek-disari` en yeni yedekleri
-32 GB'lık export birimine kopyalar. Sınıf 3 için ayrı bir kopya senin
-sorumluluğunda: denetleyicinin home'u bir data diskinde olduğu için o da
-yedeklenir, ama state ve sırların **laptop dışında** bir kopyası olmalı.
+Class 2 is backed up nightly to the `backup` storage; `export-backups` copies
+the newest backups to the 32 GB export volume. Class 3 is your
+responsibility: the controller's home is on a data disk, so it is backed up
+too, but state and secrets also need a copy **off the laptop**.
 
-## Sıfırdan kurulum sırası
+## Building from nothing
 
 1. **Host:** [bootstrap/proxmox-host/README.md](bootstrap/proxmox-host/README.md):
-   Proxmox kurulumu, sonra `ansible-playbook site.yml`. Depolama, data
-   diskleri ve yedek işi burada oluşur.
-2. **Köprüler ve firewall:** `stacks/10-network`, sonra `stacks/15-firewall`
-   (OPNsense yapılandırması `config.xml` yedeğinden).
-3. **İmajlar:** GitHub Actions desktop ve apps imajlarını üretir; qcow2'leri
-   host'un `local:import/` dizinine konur (her stack'in README'si).
-4. **Desktop:** `stacks/20-desktop`. Bu VM denetleyicidir; bundan sonraki
-   her şey ondan çalışır.
+   install Proxmox, then `ansible-playbook site.yml`. Storage, data disks and
+   the backup job are created here.
+2. **Bridges and firewall:** `stacks/10-network`, then `stacks/15-firewall`
+   (OPNsense's configuration restored from its `config.xml` backup).
+3. **Images:** GitHub Actions builds the desktop and apps images; their
+   qcow2 disks go into the host's `local:import/` (each stack's README).
+4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything
+   after it runs from there.
 5. **Apps:** `stacks/30-apps`.
 
-İlk desktop'tan önce bir denetleyici yoktur: 1-4 arası adımlar başka bir
-Linux makinesinden (ya da host'un kendisinden) çalıştırılır.
+Before the first desktop there is no controller: steps 1-4 run from another
+Linux machine (or from the host itself).
 
-## Denetleyici
+## The controller
 
-Her şey desktop VM'den çalışır (`192.168.1.202`, ev ağında, firewall'un
-dışında). Repo onun home'unda, yani bir data diskinde durur: checkout,
-Terraform state'leri ve sırlar yeniden kurulan bir VM'de yerinde kalır.
+Everything runs from the desktop VM (`192.168.1.202`, on the home network,
+outside the firewall). The repository lives in its home, which is a data
+disk: the checkout, the Terraform states and the secrets survive a rebuilt VM.
 
 ```bash
 python3 -m venv .venv
@@ -77,18 +76,18 @@ python3 -m venv .venv
 ansible-galaxy collection install -r bootstrap/proxmox-host/requirements.yml
 ```
 
-Terraform, Proxmox'a `root@pam` olarak bağlanır (ham PCI ID ile passthrough
-API token'ıyla yapılamıyor). Şifre ortam değişkeninden gelir, dosyaya
-yazılmaz:
+Terraform connects to Proxmox as `root@pam` (passing a PCI device through by
+its raw ID is refused to API tokens). The password comes from the
+environment, never from a file:
 
 ```bash
 export PROXMOX_VE_USERNAME=root@pam
 read -rs PROXMOX_VE_PASSWORD && export PROXMOX_VE_PASSWORD
 ```
 
-## Alışkanlıklar
+## Habits
 
-- Önce bak: `ansible-playbook --check --diff`, `terraform plan`.
-- Sürümler sabit: `requirements.txt`, `.terraform.lock.hcl`, imaj digest'leri.
-- Yorumlar *neden*i anlatır; ne yapıldığı koddan okunur.
-- Git'te sır yok: `*.tfvars`, `*.tfstate`, `.env` yok sayılır.
+- Look first: `ansible-playbook --check --diff`, `terraform plan`.
+- Versions are pinned: `requirements.txt`, `.terraform.lock.hcl`, image digests.
+- Comments explain *why*; what is done can be read from the code.
+- No secrets in git: `*.tfvars`, `*.tfstate` and `.env` are ignored.

@@ -1,37 +1,38 @@
-# bootstrap/proxmox-host - Proxmox sunucusunun kendisi
+# bootstrap/proxmox-host - the Proxmox server itself
 
-`pve1`: Ryzen 7 5800H dizüstünde Proxmox VE 9. Ev ağında `192.168.1.200`,
-node adı `proxmox`. Bu dizin host'un işletim sistemini Ansible ile kurar.
-VM, köprü ya da VM diski oluşturmaz; onlar Terraform'un işidir
-([`stacks/`](../../stacks)). Tek istisna, hiçbir VM'e ait olmayan **data
-diskleri**dir: Terraform'un bunlar için bir kaynağı olmadığı için burada
-oluşturulur.
+`pve1`: Proxmox VE 9 on a Ryzen 7 5800H laptop, at `192.168.1.200` on the
+home network, node name `proxmox`. This directory configures the host's own
+operating system with Ansible. It creates no VMs, bridges or VM disks; those
+are Terraform's ([`stacks/`](../../stacks)). The one exception is the **data
+disks**, which belong to no VM: Terraform has no resource for them, so they
+are created here.
 
-| Dosya | Ne |
+| File | What |
 |---|---|
-| `site.yml` | playbook: aşağıdaki her şey, sırayla |
-| `host_vars/pve1.yml` | yalnızca bu makineye özgü ayarlar |
-| `../../config/homelab.yml` | Terraform ile ortak bilgiler: ağlar, VM ID'leri, data diskleri |
-| `inventory.yml` | denetleyicinin host'a nasıl ulaştığı: `root@192.168.1.200`, SSH |
-| `roles/` | her konu için bir rol (tablo aşağıda) |
-| `ansible.cfg`, `requirements.yml` | Ansible ayarları, rollerin ihtiyaç duyduğu collection'lar |
+| `site.yml` | the playbook: everything below, in order |
+| `host_vars/pve1.yml` | settings specific to this machine |
+| `../../config/homelab.yml` | facts shared with Terraform: networks, VM IDs, data disks |
+| `inventory.yml` | how the controller reaches the host: `root@192.168.1.200` over SSH |
+| `roles/` | one role per concern (table below) |
+| `ansible.cfg`, `requirements.yml` | Ansible settings, the collections the roles need |
 
-| Tag | Rol | Ne yapar |
+| Tag | Role | What it does |
 |---|---|---|
-| `base` | `pve_repos` | enterprise repolarını kapatır, no-subscription reposunu açar |
-| `base` | `base_packages` | dist-upgrade, derleme araçları, *çalışan* kernel'in header'ları |
-| `storage` | `pve_storage` | `local`'in içerik tipleri; Samsung'da `backup` ve `export` birimleri; Intel'de LVM-thin `vmdata`; data diskleri |
-| `backup` | `pve_backup` | gece yedek işi; `yedek-disari` komutu |
-| `network` | `guest_isolation` | host'un misafir köprülerinde IPv6'sı kapalı; DMZ ve LAB'de misafirler birbirini göremez |
-| `firewall` | `pve_firewall` | host'un firewall'u: GUI ve SSH yalnızca yöneten makinelere. **Varsayılan kapalı.** |
-| `gpu` | `gpu_passthrough` | IOMMU açık, iki GPU (ve Wi-Fi kartı) `vfio-pci`'ye bağlı |
-| `gpu` | `vendor_reset` | AMD iGPU'nun VM başlatmaları arasında sıfırlanabilmesi için DKMS modülü |
-| `gpu` | `pve_common` | iki GPU rolünün paylaştığı GRUB/initramfs handler'ları |
-| `laptop` | `laptop_lid` | kapak kapalıyken host çalışmaya devam eder |
+| `base` | `pve_repos` | turns the enterprise repositories off and the no-subscription one on |
+| `base` | `base_packages` | dist-upgrade, build tools, headers for the *running* kernel |
+| `storage` | `pve_storage` | `local`'s content types; `backup` and `export` volumes on the Samsung; LVM-thin `vmdata` on the Intel; the data disks |
+| `backup` | `pve_backup` | the nightly backup job; the `export-backups` command |
+| `network` | `guest_isolation` | no host IPv6 on the guest bridges; guests in the DMZ and LAB cannot see each other |
+| `firewall` | `pve_firewall` | the host's firewall: GUI and SSH only from the machines that manage it. **Off by default.** |
+| `gpu` | `gpu_passthrough` | IOMMU on, both GPUs (and the Wi-Fi card) bound to `vfio-pci` |
+| `gpu` | `vendor_reset` | the DKMS module that lets the AMD iGPU be reset between VM starts |
+| `gpu` | `pve_common` | the GRUB/initramfs handlers both GPU roles share |
+| `laptop` | `laptop_lid` | keeps the host running with the lid closed |
 
-## Çalıştırmak
+## Running it
 
-Bu dizinden, denetleyicide (desktop VM), reponun venv'i aktifken:
+From this directory, on the controller (the desktop VM), with the repo's
+venv active:
 
 ```bash
 ansible-playbook site.yml --check --diff
@@ -41,46 +42,46 @@ ansible-playbook site.yml --check --diff
 ansible-playbook site.yml
 ```
 
-Önce bak, sonra uygula: `--check --diff` hiçbir şeyi değiştirmez, neyin
-değişeceğini gösterir. Bir kısmı için `--tags`, ör. `--tags storage`.
+Look before you apply: `--check --diff` changes nothing and shows what would.
+Limit a run with `--tags`, e.g. `--tags storage`.
 
-**Bir çalıştırma host'u yeniden başlatabilir.** Yeni kernel, GRUB, kernel
-modülü ya da initramfs değişince son play bir dakika sonra reboot planlar;
-bütün VM'ler, **denetleyici de**, onunla kapanır. İstemiyorsan
-`-e pve_reboot_after_converge=false`.
+**A run can reboot the host.** A new kernel, GRUB, a kernel module or the
+initramfs makes the last play schedule a reboot one minute later; every VM
+goes down with it, **the controller included**. Add
+`-e pve_reboot_after_converge=false` to avoid that.
 
-## Disk düzeni
+## Disk layout
 
 ```
-Samsung 512 GB (sistem)                     Intel 660p 512 GB
+Samsung 512 GB (system)                     Intel 660p 512 GB
   pve VG                                      vmdata VG
     root     96 GB  /                           data  LVM-thin  -> "vmdata"
     swap      8 GB                                vm-9000-desktop-home      200 GB
     data     thin   -> "local-lvm"                vm-9000-desktop-postgres   50 GB
-                    OS diskleri, EFI, cloud-init  ...
+                    OS disks, EFI, cloud-init     ...
     backup  120 GB  /srv/backup -> "backup"
-    export   32 GB  bağlı değil, yedek-disari
+    export   32 GB  unmounted, export-backups
 ```
 
-- **OS diskleri** (`local-lvm`) imajdan üretilir, atılabilir ve yedeklenmez
-  (firewall'unki hariç, yapılandırması koda taşınana kadar).
-- **Data diskleri** (`vmdata`) kalıcıdır. `config/homelab.yml`'daki listeden
-  `vm-9000-<vm>-<ad>` adıyla oluşturulurlar. 9000 diye bir VM yoktur ve
-  olmamalıdır: Proxmox bir VM'i silerken yalnızca o VM'in ID'sini taşıyan
-  diskleri siler, dolayısıyla bu diskler hiçbir VM'le birlikte silinmez.
-  Ağaçta VM olarak görünmezler, yalnızca `vmdata` → *VM Disks* altında.
-- **Yedekler** (`backup`) Samsung'da, korudukları veri Intel'de. Bir NVMe
-  ölürse ikisinden biri gider, ikisi birden asla.
-- **Export** (`export`, 32 GB) yalnızca `yedek-disari` çalışırken bağlanır;
-  her VM'in en yeni yedeğini tutar.
+- **OS disks** (`local-lvm`) are built from images, disposable and not backed
+  up (except the firewall's, until its configuration is in code).
+- **Data disks** (`vmdata`) persist. They are created from the list in
+  `config/homelab.yml` as `vm-9000-<vm>-<name>`. There is no VM 9000, and
+  there must never be one: when Proxmox deletes a VM it deletes only the disks
+  carrying that VM's ID, so these are never deleted with any VM. They do not
+  show up as VMs in the tree, only under `vmdata` → *VM Disks*.
+- **Backups** (`backup`) are on the Samsung, the data they protect on the
+  Intel. If one NVMe dies, one of the two is lost, never both.
+- **Export** (`export`, 32 GB) is mounted only while `export-backups` runs;
+  it holds the newest backup of each VM.
 
-**Uyarı:** data diskini koruyan tutucu bir VM yok. `vmdata` → *VM Disks* →
-*Remove* ya da `pvesm free` bir data diskini tek adımda ve geri dönüşsüz
-siler. Bunun karşılığı yedeklerdir.
+**Warning:** no holder VM protects a data disk. `vmdata` → *VM Disks* →
+*Remove*, or `pvesm free`, deletes one in a single irreversible step. The
+backups are what covers that.
 
-### Data diski eklemek
+### Adding a data disk
 
-`config/homelab.yml` → `data_disks.disks` listesine bir satır ekle, sonra:
+Add a line to `config/homelab.yml` → `data_disks.disks`, then:
 
 ```bash
 ansible-playbook site.yml --tags storage --check --diff
@@ -90,13 +91,13 @@ ansible-playbook site.yml --tags storage --check --diff
 ansible-playbook site.yml --tags storage
 ```
 
-Sonra VM'in stack'inde `terraform plan` diski takılacak olarak gösterir.
+The VM's stack then shows the disk being attached in `terraform plan`.
 
-### Data diskini büyütmek
+### Growing a data disk
 
-Rol hiçbir diski büyütmez ya da küçültmez. Büyütmek için önce
-`config/homelab.yml`'da `size_gb`'yi artır, sonra diski VM'e takılıyken
-host'ta büyüt (yeni toplam boyut):
+The role never grows or shrinks a disk. To grow one, raise `size_gb` in
+`config/homelab.yml` first, then grow the disk on the host while it is
+attached (the new total size):
 
 ```bash
 lvextend -L 300G vmdata/vm-9000-desktop-home
@@ -106,93 +107,93 @@ lvextend -L 300G vmdata/vm-9000-desktop-home
 qm rescan --vmid 102
 ```
 
-Ardından VM içinde dosya sistemini büyüt (`resize2fs` / `xfs_growfs`).
-Terraform plan'ı yeni boyutla uyumlu olmalı, değişiklik göstermemeli.
+Then grow the filesystem inside the VM (`resize2fs` / `xfs_growfs`). The
+Terraform plan should match the new size and show no change.
 
-## Yedekler
+## Backups
 
-Gece 03:00'te `homelab-data` işi bütün VM'leri `backup` deposuna alır,
-**yalnızca `backup` bayrağı açık disklerle**: OS diskleri ve yeniden
-üretilebilir data diskleri (ör. `postgres`) dışarıda kalır. Tek istisna
-firewall'un OS diski: OPNsense'in yapılandırması henüz git'te değil. zstd sıkıştırma,
-snapshot modu (VM durmaz; guest agent dosya sistemlerini o an dondurur), 7
-günlük ve 4 haftalık saklama.
+At 03:00 every night the `homelab-data` job backs every VM up to the
+`backup` storage, **only with the disks whose `backup` flag is on**: OS disks
+and data that can be rebuilt (e.g. `postgres`) are left out. The one
+exception is the firewall's OS disk: OPNsense's configuration is not in git
+yet. zstd compression, snapshot mode (the VM keeps running; the guest agent
+freezes its filesystems for that moment), 7 daily and 4 weekly kept.
 
-Export birimine kopyalamak, host'ta:
+To copy onto the export volume, on the host:
 
 ```bash
-yedek-disari --dry-run
+export-backups --dry-run
 ```
 
 ```bash
-yedek-disari
+export-backups
 ```
 
-Her VM'in en yeni yedeği kopyalanır, eskileri silinir; sığmazsa hiçbir şey
-değişmez.
+The newest backup of each VM is copied and older ones are removed; if they
+do not fit, nothing changes.
 
-## Host'un firewall'u
+## The host's firewall
 
-`pve_firewall` rolü `/etc/pve/firewall/cluster.fw`'yu yazar: GUI (8006) ve
-SSH (22) yalnızca desktop'tan (`.202`) ve firewall VM'inin WAN'ından
-(`.201`, LAN buradan NAT'lanır). Ev ağındaki diğer her cihaz dışarıda kalır.
+The `pve_firewall` role writes `/etc/pve/firewall/cluster.fw`: the GUI (8006)
+and SSH (22) only from the desktop (`.202`) and the firewall VM's WAN (`.201`,
+which the LAN is NATed behind). Every other device on the home network is
+kept out.
 
-**Varsayılan kapalı** (`pve_firewall_enabled: false`). Yanlış bir adres
-denetleyiciyi host'tan kilitler; geri dönmenin tek yolu dizüstünün kendi
-klavyesi: `pve-firewall stop`. Açmadan önce:
+**Off by default** (`pve_firewall_enabled: false`). A wrong address locks the
+controller out of the host, and the only way back in is the laptop's own
+keyboard: `pve-firewall stop`. Before turning it on:
 
-1. Desktop'un adresinin gerçekten `192.168.1.202` olduğunu doğrula.
-2. Host'ta bir konsol (dizüstü ekranı) hazır olsun.
-3. `host_vars/pve1.yml`'da `pve_firewall_enabled: true`, sonra
+1. Confirm the desktop's address really is `192.168.1.202`.
+2. Have a console on the host (the laptop's screen) ready.
+3. Set `pve_firewall_enabled: true` in `host_vars/pve1.yml`, then
    `--tags firewall`.
-4. Desktop'tan `https://192.168.1.200:8006` ve SSH'ı dene; başka bir
-   cihazdan erişilemediğini doğrula.
+4. Try `https://192.168.1.200:8006` and SSH from the desktop; confirm another
+   device cannot reach them.
 
-Doğrulanmamış bir nokta: Proxmox'un yerleşik yönetim kuralları
-`local_network` takma adını kullanıyor; bu dosya onu host'un kendisine
-daraltıyor. Bunun kümede ek bir etkisi olmadığı (tek node) varsayılıyor,
-denenmedi.
+Not verified: Proxmox's built-in management rules use the `local_network`
+alias, which this file narrows to the host itself. That this has no other
+effect (single node, no cluster) is assumed, not tested.
 
-## Sıfırdan kurulum
+## Building it from nothing
 
 ### 1. Firmware
 
-Dizüstünün firmware ayarlarında CPU sanallaştırmasını (AMD SVM) ve IOMMU'yu
-aç. GPU passthrough ikisini de ister.
+In the laptop's firmware setup, turn on CPU virtualization (AMD SVM) and the
+IOMMU. GPU passthrough needs both.
 
-### 2. Proxmox VE kurulumu
+### 2. Installing Proxmox VE
 
-Proxmox VE 9 kurulumunu başlat:
+Boot the Proxmox VE 9 installer:
 
-| Soru | Cevap |
+| Prompt | Answer |
 |---|---|
-| Hedef disk | **Samsung 512 GB**, ext4 |
-| Gelişmiş: `swapsize` / `maxroot` | `8` / `96` |
-| Gelişmiş: `minfree` | `160`: `backup` ve `export` birimleri için boş bırakılır |
-| Hostname | `proxmox` - Terraform'un beklediği node adı |
-| Yönetim arayüzü | `nic0` (Realtek RTL8111), tek kablolu NIC |
+| Target disk | the **Samsung 512 GB**, ext4 |
+| Advanced: `swapsize` / `maxroot` | `8` / `96` |
+| Advanced: `minfree` | `160`: left free for the `backup` and `export` volumes |
+| Hostname | `proxmox` - the node name Terraform expects |
+| Management interface | `nic0` (Realtek RTL8111), the only wired NIC |
 | IP | `192.168.1.200/24` |
 | Gateway / DNS | `192.168.1.1` / `192.168.1.1` |
 
-**Intel 660p'yi kurulumun dışında tut.** `vmdata` olacak, ve yeniden
-kurulmuş bir host'ta üzerinde zaten data diskleri vardır.
+**Leave the Intel 660p out of the installer.** It becomes `vmdata`, and on a
+reinstalled host it already carries the data disks.
 
-### 3. Denetleyiciyi içeri al
+### 3. Let the controller in
 
 ```bash
 ssh-copy-id root@192.168.1.200
 ```
 
-### 4. Host'u kur
+### 4. Converge the host
 
 ```bash
 ansible-playbook site.yml --check --diff
 ```
 
-Taze kurulumda dry run çoğu görevi "changed" gösterir; `base_packages` ve
-`vendor_reset` hata yerine not basar (dry run repoları yazmaz). Sonra iki
-adımda, önce repolar ve paketler (vendor-reset'in DKMS derlemesi kernel
-header'larına ihtiyaç duyar):
+On a fresh install the dry run reports most tasks as changed, and
+`base_packages` and `vendor_reset` print notes instead of failing (a dry run
+never writes the repositories). Then in two steps, repositories and packages
+first (vendor-reset's DKMS build needs the kernel headers they bring):
 
 ```bash
 ansible-playbook site.yml --tags base
@@ -202,12 +203,12 @@ ansible-playbook site.yml --tags base
 ansible-playbook site.yml
 ```
 
-### 5. Intel diski
+### 5. The Intel disk
 
-Rol yalnızca **boş** ya da zaten `vmdata`'nın fiziksel birimi olan bir diski
-kullanır; başka bir şey varsa durur ve hiçbir şeyi silmez. Daha önce
-kullanılmış bir diski bilerek silmek gerekir. **Önce ne olduğuna bak**,
-yalnızca gidebilecekse sil:
+The role only uses a disk that is **blank** or already `vmdata`'s physical
+volume; anything else stops it, and it never wipes anything. A disk used
+before needs a deliberate wipe. **Look at what is on it first**, and wipe
+only if it can go:
 
 ```bash
 lsblk -f /dev/disk/by-id/nvme-INTEL_SSDPEKNW512GZL_PHKA215401EP512A
@@ -217,34 +218,36 @@ lsblk -f /dev/disk/by-id/nvme-INTEL_SSDPEKNW512GZL_PHKA215401EP512A
 wipefs -a /dev/disk/by-id/nvme-INTEL_SSDPEKNW512GZL_PHKA215401EP512A
 ```
 
-Sonra `--tags storage`.
+Then `--tags storage`.
 
-### 6. Kontrol
+### 6. Check it
 
 ```bash
 grep -o 'amd_iommu=on iommu=pt' /proc/cmdline
 lspci -nnk -s 01:00.0 | grep 'driver in use'      # vfio-pci
-dkms status -m vendor-reset                       # çalışan kernel için kurulu
-nft list table bridge guest_isolation             # vmbr2 ve vmbr3 için iki kural
+dkms status -m vendor-reset                       # installed for the running kernel
+nft list table bridge guest_isolation             # two rules, vmbr2 and vmbr3
 pvesm status                                      # local, local-lvm, backup, vmdata
-pvesm list vmdata                                 # data diskleri
-pvesh get /cluster/backup                         # homelab-data işi
+pvesm list vmdata                                 # the data disks
+pvesh get /cluster/backup                         # the homelab-data job
 ```
 
-İkinci bir `ansible-playbook site.yml` hiçbir şey değiştirmemeli (yeni paket
-çıktıysa dist-upgrade dışında).
+A second `ansible-playbook site.yml` should change nothing (apart from the
+dist-upgrade when new packages are out).
 
-## Bilmekte fayda var
+## Good to know
 
-- **`--check`'in söyleyemedikleri.** Dry run repoları yazmaz, paketler eksik
-  görünür; roller hata yerine not basar. Taze bir host'ta `vmdata` henüz
-  yokken data disklerinin listesi okunamaz, hepsi "oluşturulacak" görünür.
-- **Host'a giden metinler süs değildir.** Rollerin dosya başlıkları yazdıkları
-  dosyalara gider; GPU dosyalarında bir değişiklik yeni initramfs ve reboot
-  demektir. `ansible_managed`'ı da değiştirme.
-- **`proxmox-default-headers` yok.** PVE'nin varsayılan kernel'ini izler,
-  çalışanı değil.
-- **`vfio_virqfd` yok.** Kernel 6.2'de `vfio`'ya katıldı.
-- **Host'un `vmbr1`-`vmbr3`'te adresi yok, IPv6 link-local dahil.** Olsaydı
-  her misafir firewall'dan geçmeden host'un 22, 8006 ve 111'ine ulaşırdı.
-- **Facts yalnızca `ansible_facts` altında** (`inject_facts_as_vars` kapalı).
+- **What `--check` cannot tell you.** A dry run never writes the
+  repositories, so packages look missing; the roles print a note instead of
+  failing. On a fresh host, before `vmdata` exists, the data disks cannot be
+  listed, so all of them look about to be created.
+- **Strings that land on the host are not cosmetic.** The roles' file headers
+  go into the files they write; a change to a GPU file means a new initramfs
+  and a reboot. Do not change `ansible_managed` either.
+- **No `proxmox-default-headers`.** It follows PVE's default kernel, not the
+  running one.
+- **No `vfio_virqfd`.** It was folded into `vfio` in kernel 6.2.
+- **The host has no address on `vmbr1`-`vmbr3`, IPv6 link-local included.**
+  With one, every guest would reach the host's 22, 8006 and 111 without
+  crossing the firewall.
+- **Facts are only under `ansible_facts`** (`inject_facts_as_vars` is off).
