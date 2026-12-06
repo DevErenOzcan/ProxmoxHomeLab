@@ -61,6 +61,12 @@ variable "os_disk_size_gb" {
   default = 20
 }
 
+variable "os_disk_backup" {
+  description = "Back the OS disk up? Only for a VM whose OS holds state that is not in git yet (the firewall's config.xml)."
+  type        = bool
+  default     = false
+}
+
 variable "os_datastore" {
   description = "Where the OS disk, EFI disk and cloud-init drive live: the system NVMe's thin pool."
   type        = string
@@ -119,6 +125,18 @@ variable "cloud_init" {
     ssh_keys      = list(string)
   })
   default = null
+}
+
+variable "os_type" {
+  description = "Proxmox's guest OS type: l26 for Linux, other for FreeBSD (OPNsense)."
+  type        = string
+  default     = "l26"
+}
+
+variable "guest_agent" {
+  description = "Whether the guest runs qemu-guest-agent. Every bootc image here does; with it on and no agent, shutdowns from the host wait for a timeout."
+  type        = bool
+  default     = true
 }
 
 variable "started" {

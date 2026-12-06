@@ -62,7 +62,8 @@ Samsung 512 GB (sistem)                     Intel 660p 512 GB
     export   32 GB  bağlı değil, yedek-disari
 ```
 
-- **OS diskleri** (`local-lvm`) imajdan üretilir, atılabilir ve yedeklenmez.
+- **OS diskleri** (`local-lvm`) imajdan üretilir, atılabilir ve yedeklenmez
+  (firewall'unki hariç, yapılandırması koda taşınana kadar).
 - **Data diskleri** (`vmdata`) kalıcıdır. `config/homelab.yml`'daki listeden
   `vm-9000-<vm>-<ad>` adıyla oluşturulurlar. 9000 diye bir VM yoktur ve
   olmamalıdır: Proxmox bir VM'i silerken yalnızca o VM'in ID'sini taşıyan
@@ -112,7 +113,8 @@ Terraform plan'ı yeni boyutla uyumlu olmalı, değişiklik göstermemeli.
 
 Gece 03:00'te `homelab-data` işi bütün VM'leri `backup` deposuna alır,
 **yalnızca `backup` bayrağı açık disklerle**: OS diskleri ve yeniden
-üretilebilir data diskleri (ör. `postgres`) dışarıda kalır. zstd sıkıştırma,
+üretilebilir data diskleri (ör. `postgres`) dışarıda kalır. Tek istisna
+firewall'un OS diski: OPNsense'in yapılandırması henüz git'te değil. zstd sıkıştırma,
 snapshot modu (VM durmaz; guest agent dosya sistemlerini o an dondurur), 7
 günlük ve 4 haftalık saklama.
 

@@ -1,8 +1,9 @@
 ---
 # The nightly backup job. It takes every VM, but only the disks whose backup
-# flag is on: Terraform sets it off for OS disks (rebuilt from their images)
-# and from config/homelab.yml for each data disk. What lands on the backup
-# storage is the data, plus each VM's configuration.
+# flag is on: Terraform sets it off for OS disks (rebuilt from their images;
+# the firewall's is the exception) and from config/homelab.yml for each data
+# disk. What lands on the backup storage is the data, plus each VM's
+# configuration.
 pve_backup_job_id: homelab-data
 pve_backup_schedule: "03:00"
 pve_backup_storage: "{{ pve_storage_backup_id }}"

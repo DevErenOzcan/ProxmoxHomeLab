@@ -2,7 +2,7 @@
 # proxmox-vm - one VM the way every VM here is built
 # =============================================================================
 #   scsi0          the OS disk, imported from a bootc qcow2 on "local";
-#                  disposable, never backed up - the image is in git
+#                  disposable, not backed up - the image is in git
 #   scsi1, scsi2.. the VM's data disks from config/homelab.yml, attached by
 #                  path. They belong to no VM (vm-9000-...), so destroying
 #                  or replacing this one leaves them; the serial is the
@@ -50,7 +50,7 @@ resource "proxmox_virtual_environment_vm" "this" {
   }
 
   agent {
-    enabled = true
+    enabled = var.guest_agent
   }
 
   scsi_hardware = "virtio-scsi-single"
@@ -65,7 +65,7 @@ resource "proxmox_virtual_environment_vm" "this" {
     ssd          = true
     cache        = "none"
     aio          = "io_uring"
-    backup       = false
+    backup       = var.os_disk_backup
   }
 
   dynamic "disk" {
@@ -164,7 +164,7 @@ resource "proxmox_virtual_environment_vm" "this" {
   }
 
   operating_system {
-    type = "l26"
+    type = var.os_type
   }
 
   lifecycle {

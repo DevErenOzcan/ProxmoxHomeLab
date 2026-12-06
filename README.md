@@ -29,6 +29,7 @@ değiştirir.
 ```
 stacks/
   10-network/   vmbr1-vmbr3 köprüleri
+  15-firewall/  VM 100, OPNsense
   20-desktop/   VM 102, iş istasyonu ve denetleyici
   30-apps/      VM 110, uygulamalar (Podman + Quadlet)
   90-dns/       (yer tutucu)
@@ -52,7 +53,8 @@ yedeklenir, ama state ve sırların **laptop dışında** bir kopyası olmalı.
 1. **Host:** [bootstrap/proxmox-host/README.md](bootstrap/proxmox-host/README.md):
    Proxmox kurulumu, sonra `ansible-playbook site.yml`. Depolama, data
    diskleri ve yedek işi burada oluşur.
-2. **Köprüler:** `stacks/10-network`: `terraform apply`.
+2. **Köprüler ve firewall:** `stacks/10-network`, sonra `stacks/15-firewall`
+   (OPNsense yapılandırması `config.xml` yedeğinden).
 3. **İmajlar:** GitHub Actions desktop ve apps imajlarını üretir; qcow2'leri
    host'un `local:import/` dizinine konur (her stack'in README'si).
 4. **Desktop:** `stacks/20-desktop`. Bu VM denetleyicidir; bundan sonraki
