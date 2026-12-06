@@ -1,0 +1,27 @@
+#!/usr/bin/bash
+# home-init - give every login user a home on a fresh home disk.
+#
+# The users are created in the image's /var when the VM is installed, and
+# their home directories with them - underneath, where the home data disk
+# now hides them. On a new, empty home disk this creates each missing home
+# from /etc/skel; on a disk that already has them it changes nothing.
+# SELinux labels follow, since a new filesystem has none.
+set -euo pipefail
+
+created=false
+while IFS=: read -r user _ uid gid _ home _; do
+    (( uid >= 1000 && uid < 60000 )) || continue
+    [[ $home == /var/home/* || $home == /home/* ]] || continue
+    home=/var/home/${home##*/}
+    [[ -e $home ]] && continue
+    echo "creating $home for $user"
+    cp -a /etc/skel "$home"
+    chown -R "$uid:$gid" "$home"
+    chmod 0700 "$home"
+    created=true
+done < <(getent passwd)
+
+if $created || [[ ! -e /var/home/.selinux-labelled ]]; then
+    restorecon -R /var/home
+    touch /var/home/.selinux-labelled
+fi

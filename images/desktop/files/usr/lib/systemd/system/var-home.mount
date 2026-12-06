@@ -1,0 +1,16 @@
+# The "home" data disk is /var/home (= /home): settings, browser profiles,
+# checkouts, Terraform state. It outlives every OS image and every rebuild of
+# the VM. The OS never keeps homes of its own; home-init.service creates
+# them on a fresh disk.
+[Unit]
+Description=Home directories (data disk "home")
+Requires=data-disk-mkfs@home.service
+After=data-disk-mkfs@home.service
+
+[Mount]
+What=/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_home
+Where=/var/home
+Type=ext4
+
+[Install]
+WantedBy=local-fs.target
