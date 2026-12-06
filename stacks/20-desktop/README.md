@@ -46,5 +46,5 @@ If VM 102 already exists, from another state or made by hand, import it
 first:
 
 ```bash
-terraform import module.desktop.proxmox_virtual_environment_vm.this proxmox/102
+terraform import module.desktop.proxmox_virtual_environment_vm.this pve/102
 ```

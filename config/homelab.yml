@@ -9,7 +9,7 @@
 domain: deverenozcan.com
 
 proxmox:
-  node: proxmox
+  node: pve
   address: 192.168.1.200
   endpoint: https://192.168.1.200:8006/
 

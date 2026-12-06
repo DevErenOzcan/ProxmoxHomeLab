@@ -104,7 +104,7 @@ The existing firewall was built by hand. To manage it from this stack without
 rebuilding it:
 
 ```bash
-terraform import module.firewall.proxmox_virtual_environment_vm.this proxmox/100
+terraform import module.firewall.proxmox_virtual_environment_vm.this pve/100
 ```
 
 The plan then also shows the image download (harmless: the file is only

@@ -1,6 +1,6 @@
 ---
 # =============================================================================
-# pve1 - Proxmox VE 9 on a Ryzen 7 5800H laptop, 192.168.1.200, node "proxmox"
+# pve1 - Proxmox VE 9 on a Ryzen 7 5800H laptop, 192.168.1.200, node "pve"
 # =============================================================================
 # Everything specific to this machine. What is not set here is a role
 # default (roles/<role>/defaults/main.yml): change a value by adding it here,
