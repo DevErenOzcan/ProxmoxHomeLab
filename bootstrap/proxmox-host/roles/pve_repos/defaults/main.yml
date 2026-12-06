@@ -6,3 +6,12 @@ pve_repos_ceph_release: "ceph-squid"
 pve_repos_suite: "{{ ansible_facts['distribution_release'] }}"
 pve_repos_clear_legacy_sources_list: true
 pve_repos_keyring: /usr/share/keyrings/proxmox-archive-keyring.gpg
+
+# Packages APT must never install (Pin-Priority -1), by name pattern. The
+# opt-in 7.3 kernel: vendor-reset's DKMS build is only known to work on the
+# 7.0 series this host runs, and a kernel without it is only found at the
+# next reboot (docs/decisions/0010). Empty the list to lift the block.
+pve_repos_blocked_packages:
+  - "proxmox-kernel-7.3*"
+  - "proxmox-headers-7.3*"
+pve_repos_preferences_file: /etc/apt/preferences.d/homelab-blocked

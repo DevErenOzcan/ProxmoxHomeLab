@@ -5,8 +5,11 @@ The workstation and controller. Its OS comes from the
 only the VM's hardware:
 
 - q35 + OVMF, Secure Boot off, 8 cores, 12 GB RAM
-- the iGPU (primary display), the RTX 3050 Ti, the iGPU's audio functions and
-  8 USB ports passed through
+- the iGPU (primary display), the RTX 3050 Ti, the iGPU's other functions and
+  8 USB ports passed through, **function by function**: never `06:00` as
+  "All Functions", which takes the host's USB controllers and leaves the APU
+  dead until a host reboot
+  ([docs/decisions/0008](../../docs/decisions/0008-gpu-passthrough-per-function.md))
 - a 60 GB OS disk (`local-lvm`, not backed up), data disks `home` (200 GB,
   backed up) and `postgres` (50 GB, not backed up)
 - on the home network with a pinned MAC; the image's NetworkManager profile
@@ -23,6 +26,10 @@ terraform plan
 desktop:** the apply ends with the machine it runs on. If the plan shows VM
 102 "must be replaced" or a change that reboots it, apply it from another
 machine (or from the host).
+
+**Reboot the host before the iGPU goes to another VM** (e.g. a test desktop
+next to this one): it cannot be reset, and the next VM's amdgpu crashes on
+the state the last one left. Restarting VM 102 itself is fine.
 
 ## Building from nothing
 

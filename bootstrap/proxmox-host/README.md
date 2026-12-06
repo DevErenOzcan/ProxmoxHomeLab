@@ -18,14 +18,14 @@ are created here.
 
 | Tag | Role | What it does |
 |---|---|---|
-| `base` | `pve_repos` | turns the enterprise repositories off and the no-subscription one on |
+| `base` | `pve_repos` | turns the enterprise repositories off and the no-subscription one on; blocks the opt-in 7.3 kernel |
 | `base` | `base_packages` | dist-upgrade, build tools, headers for the *running* kernel |
 | `storage` | `pve_storage` | `local`'s content types; `backup` and `export` volumes on the Samsung; LVM-thin `vmdata` on the Intel; the data disks |
 | `backup` | `pve_backup` | the nightly backup job; the `export-backups` command |
 | `network` | `guest_isolation` | no host IPv6 on the guest bridges; guests in the DMZ and LAB cannot see each other |
 | `firewall` | `pve_firewall` | the host's firewall: GUI and SSH only from the machines that manage it. **Off by default.** |
 | `gpu` | `gpu_passthrough` | IOMMU on, both GPUs (and the Wi-Fi card) bound to `vfio-pci` |
-| `gpu` | `vendor_reset` | the DKMS module that lets the AMD iGPU be reset between VM starts |
+| `gpu` | `vendor_reset` | the DKMS module for resetting AMD GPUs between VM starts (it does not cover the Cezanne iGPU: see below) |
 | `gpu` | `pve_common` | the GRUB/initramfs handlers both GPU roles share |
 | `laptop` | `laptop_lid` | keeps the host running with the lid closed |
 
@@ -234,6 +234,25 @@ pvesh get /cluster/backup                         # the homelab-data job
 
 A second `ansible-playbook site.yml` should change nothing (apart from the
 dist-upgrade when new packages are out).
+
+## Versions
+
+Proxmox VE 9.2 (pve-manager 9.2.21) on the 7.0 kernel series, as of
+2026-12-06. Upgrading to 9.3 is low risk and comes with the usual run (its
+dist-upgrade). The opt-in 7.3 kernel is blocked by an APT pin
+(`pve_repos_blocked_packages`): vendor-reset's DKMS build is only known to
+work on 7.0 ([docs/decisions/0010](../../docs/decisions/0010-proxmox-version.md)).
+
+## GPU passthrough
+
+- The APU's `06:00` goes to the desktop **function by function**, never as
+  "All Functions": with every function in the VM, vfio resets the bridge
+  (`00:08.1`) and nothing on `06:00` answers again until the host reboots.
+  The USB controllers (`06:00.3`, `.4`) stay here; the desktop gets single
+  ports ([docs/decisions/0008](../../docs/decisions/0008-gpu-passthrough-per-function.md)).
+- **Reboot the host before the iGPU goes to another VM.** It cannot be reset
+  (vendor-reset does not cover Cezanne); a second VM finds it in the state
+  the first left. Restarting the same VM is fine.
 
 ## Good to know
 
