@@ -13,3 +13,6 @@ collections/
 .venv/
 .env
 .idea/
+
+# Terraform: each stack's lock file IS committed; modules have none
+modules/**/.terraform.lock.hcl

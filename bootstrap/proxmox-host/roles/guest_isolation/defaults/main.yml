@@ -1,0 +1,8 @@
+---
+# The guest bridges, from config/homelab.yml: every network but the home one.
+# On those marked isolated, guests may talk to the firewall's port only -
+# tap<firewall id>i<firewall_nic> - never to each other.
+guest_isolation_bridges: >-
+  {{ networks | dict2items | rejectattr('key', 'equalto', 'home')
+     | map(attribute='value') | list }}
+guest_isolation_firewall_id: "{{ vms.firewall.id }}"

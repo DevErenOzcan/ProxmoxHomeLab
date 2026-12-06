@@ -1,0 +1,17 @@
+---
+# The Proxmox firewall on the host itself: the GUI (8006) and SSH (22) only
+# from the machines that manage it, instead of from every device on the home
+# network.
+#
+# OFF by default, and it stays off until it has been tried by hand. A wrong
+# address here locks the controller out of the host, and the only way back in
+# is the laptop's own keyboard: `pve-firewall stop`. Before turning it on,
+# read README.md, "The host's firewall".
+pve_firewall_enabled: false
+
+# May reach the GUI and SSH. Everything else on the home network may not.
+pve_firewall_management:
+  - address: "{{ vms.desktop.address }}"
+    comment: desktop - the controller
+  - address: "{{ vms.firewall.address }}"
+    comment: firewall WAN - the LAN reaches the host through it (NAT)

@@ -1,0 +1,16 @@
+---
+# The nightly backup job. It takes every VM, but only the disks whose backup
+# flag is on: Terraform sets it off for OS disks (rebuilt from their images)
+# and from config/homelab.yml for each data disk. What lands on the backup
+# storage is the data, plus each VM's configuration.
+pve_backup_job_id: homelab-data
+pve_backup_schedule: "03:00"
+pve_backup_storage: "{{ pve_storage_backup_id }}"
+# snapshot: the VM keeps running; the guest agent freezes its filesystems for
+# the moment the backup starts, so each disk is consistent.
+pve_backup_mode: snapshot
+pve_backup_compress: zstd
+pve_backup_prune: keep-daily=7,keep-weekly=4
+
+# tools/yedek-disari.sh, installed on the host as this command.
+pve_backup_export_command: /usr/local/sbin/yedek-disari

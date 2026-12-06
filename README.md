@@ -1,86 +1,92 @@
 # ProxmoxHomeLab
 
-The Proxmox host and the desktop VM that manages it - as code.
+deverenozcan.com'un kendi donanımında barındırılan altyapısı: tek bir
+Proxmox dizüstü, üzerinde birkaç VM, **hepsi kod olarak**. Bir makine
+bozulduğunda elle hatırlanacak hiçbir adım olmamalı; bu repo, makineyi ve
+üzerindeki her VM'i sıfırdan yeniden kurmaya yeter.
 
-| Directory | Machine | Managed with |
+## Ne nerede
+
+| Dizin | Ne | Araç |
 |---|---|---|
-| [`host/`](host/README.md) | `pve1`: Proxmox VE 9 on a Ryzen 7 5800H laptop, `192.168.1.200` | Ansible |
-| [`ubuntu_desktop/`](ubuntu_desktop/README.md) | VM 102 `ubuntu-desktop`: the GPU workstation and the controller, `192.168.1.202` | Ansible (on itself) and Terraform |
+| [`config/homelab.yml`](config/homelab.yml) | ortak bilgiler: ağlar, VM ID'leri ve adresleri, data diskleri | Ansible ve Terraform okur |
+| [`bootstrap/proxmox-host/`](bootstrap/proxmox-host/README.md) | Proxmox host'unun işletim sistemi: depolama, yedek, GPU passthrough, host firewall | Ansible |
+| [`modules/`](modules) | Terraform modülleri: `globals` (config'in Terraform hâli), `proxmox-vm` (her VM'in ortak kalıbı) | Terraform |
+| [`stacks/`](stacks) | VM'ler ve köprüler, her biri kendi state'iyle | Terraform |
+| [`images/`](images) | VM'lerin işletim sistemleri: bootc imajları | Containerfile, GitHub Actions |
+| [`tools/`](tools) | host'ta ya da denetleyicide elle çalıştırılan küçük komutlar | bash |
+| [`docs/`](docs) | ağ haritası, kararlar (ADR) | |
 
-Everything that runs *on* the host besides the desktop - the OPNsense
-firewall, the Samba domain controller and the rest - lives in the
-**librenfra** repository. This one only prepares the host for them: storage,
-the bridges `vmbr1`-`vmbr3` the firewall routes, GPU passthrough.
+Kural: **Terraform'un yapabildiği her şey Terraform'da**, Ansible yalnızca
+host'un kendi işletim sistemi için (paketler, GRUB, vfio, LVM). VM'lerin
+içinde Ansible yok: her VM'in işletim sistemi git'te tanımlı bir bootc
+imajıdır ve `bootc upgrade` ile güncellenir.
 
-**Each directory stands on its own.** It has its own `ansible.cfg`,
-inventory, settings and roles, and every command for that machine runs from
-inside it. Nothing is shared between them.
-
-```
-host/                      cd host && ansible-playbook site.yml
-  site.yml                   the playbook
-  host_vars/pve1.yml         every setting for the machine
-  inventory.yml              how to reach it
-  roles/                     one role per concern
-  README.md                  what it does, how to build it from nothing
-
-ubuntu_desktop/            cd ubuntu_desktop && ansible-playbook site.yml
-  site.yml, host_vars/desktop.yml, inventory.yml, roles/, README.md
-  terraform/               cd ubuntu_desktop/terraform && terraform plan -var-file=secret.tfvars
-```
-
-## The controller
-
-Everything is run from the `ubuntu-desktop` VM, on the home network next to
-the host and outside the firewall. The repo is checked out in its `/home`,
-which is on a persistent data disk, so the checkout, the Terraform state and
-the secrets survive a rebuilt VM.
+Her stack ayrı bir Terraform state'idir. Desktop'ta yapılan bir değişiklik
+firewall'a dokunamaz; bir `terraform apply` yalnızca kendi dizinindekini
+değiştirir.
 
 ```
-ubuntu-desktop (192.168.1.202)
-  ansible-playbook ── SSH ─────▶ pve1 (192.168.1.200)    host/
-                   ── local ───▶ itself                   ubuntu_desktop/
-  terraform ──────── HTTPS ────▶ pve1:8006 (Proxmox API)  ubuntu_desktop/terraform/
+stacks/
+  10-network/   vmbr1-vmbr3 köprüleri
+  20-desktop/   VM 102, iş istasyonu ve denetleyici
+  30-apps/      VM 110, uygulamalar (Podman + Quadlet)
+  90-dns/       (yer tutucu)
 ```
 
-### Setting up the controller
+## Veri sınıfları
 
-Once, from the repo root on the desktop. Ansible is not installed system-wide:
-the repo has its own environment in `.venv`.
+| Sınıf | Ne | Nerede | Kaybolursa |
+|---|---|---|---|
+| 1 | git'ten yeniden üretilebilen her şey: host ayarı, VM'ler, OS imajları, uygulama tanımları | bu repo, ghcr.io | yeniden kur |
+| 2 | durum: home dizinleri, uygulama verileri | `vmdata`'daki data diskleri | **yedekten dön** |
+| 3 | Terraform state'i ve sırlar (Proxmox şifresi, token'lar) | yalnızca denetleyicide, git'te asla | elle yedeklenmeli |
+
+Sınıf 2 gece `backup` deposuna yedeklenir; `yedek-disari` en yeni yedekleri
+32 GB'lık export birimine kopyalar. Sınıf 3 için ayrı bir kopya senin
+sorumluluğunda: denetleyicinin home'u bir data diskinde olduğu için o da
+yedeklenir, ama state ve sırların **laptop dışında** bir kopyası olmalı.
+
+## Sıfırdan kurulum sırası
+
+1. **Host:** [bootstrap/proxmox-host/README.md](bootstrap/proxmox-host/README.md):
+   Proxmox kurulumu, sonra `ansible-playbook site.yml`. Depolama, data
+   diskleri ve yedek işi burada oluşur.
+2. **Köprüler:** `stacks/10-network`: `terraform apply`.
+3. **İmajlar:** GitHub Actions desktop ve apps imajlarını üretir; qcow2'leri
+   host'un `local:import/` dizinine konur (her stack'in README'si).
+4. **Desktop:** `stacks/20-desktop`. Bu VM denetleyicidir; bundan sonraki
+   her şey ondan çalışır.
+5. **Apps:** `stacks/30-apps`.
+
+İlk desktop'tan önce bir denetleyici yoktur: 1-4 arası adımlar başka bir
+Linux makinesinden (ya da host'un kendisinden) çalıştırılır.
+
+## Denetleyici
+
+Her şey desktop VM'den çalışır (`192.168.1.202`, ev ağında, firewall'un
+dışında). Repo onun home'unda, yani bir data diskinde durur: checkout,
+Terraform state'leri ve sırlar yeniden kurulan bir VM'de yerinde kalır.
 
 ```bash
-sudo apt install python3-venv
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+. .venv/bin/activate
+ansible-galaxy collection install -r bootstrap/proxmox-host/requirements.yml
 ```
 
-Activate it (`. .venv/bin/activate`) before running anything. Each directory
-lists the collections its roles need:
+Terraform, Proxmox'a `root@pam` olarak bağlanır (ham PCI ID ile passthrough
+API token'ıyla yapılamıyor). Şifre ortam değişkeninden gelir, dosyaya
+yazılmaz:
 
 ```bash
-ansible-galaxy collection install -r host/requirements.yml -r ubuntu_desktop/requirements.yml
+export PROXMOX_VE_USERNAME=root@pam
+read -rs PROXMOX_VE_PASSWORD && export PROXMOX_VE_PASSWORD
 ```
 
-Terraform comes with the desktop's own packages (`ubuntu_desktop`, tag
-`base`). The controller's SSH key, `~/.ssh/id_ed25519`, goes into root's
-`authorized_keys` on the host (`ssh-copy-id root@192.168.1.200`), and the
-host's root password into `ubuntu_desktop/terraform/secret.tfvars`.
+## Alışkanlıklar
 
-### Secrets
-
-Both stay on the controller and are git-ignored:
-
-| File | Holds |
-|---|---|
-| `ubuntu_desktop/terraform/secret.tfvars` | the host's root password, for the Proxmox API |
-| `ubuntu_desktop/terraform/terraform.tfstate` | what Terraform manages - not secret, but only here |
-
-Keep a copy of both, and of `~/.ssh/id_ed25519`, off the laptop: the data
-disk is persistent, not backed up.
-
-## Order, from nothing
-
-1. [host/README.md](host/README.md): install Proxmox VE and converge the host.
-2. [ubuntu_desktop/README.md](ubuntu_desktop/README.md): create the desktop
-   and make it the controller.
-3. librenfra: the firewall and everything behind it.
+- Önce bak: `ansible-playbook --check --diff`, `terraform plan`.
+- Sürümler sabit: `requirements.txt`, `.terraform.lock.hcl`, imaj digest'leri.
+- Yorumlar *neden*i anlatır; ne yapıldığı koddan okunur.
+- Git'te sır yok: `*.tfvars`, `*.tfstate`, `.env` yok sayılır.

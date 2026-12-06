@@ -1,0 +1,38 @@
+---
+# Content types of the "local" directory storage (/var/lib/vz). The installer
+# default is iso,vztmpl,backup; backups have their own storage here.
+pve_storage_local_id: local
+pve_storage_local_content:
+  - iso
+  - vztmpl
+  - import
+  - snippets
+
+# --- System disk: what the installer left free in its "pve" volume group -----
+# Two plain logical volumes carved from the free space, never from the thin
+# pool. The installer must leave room for them (README.md, "Proxmox VE
+# kurulumu": minfree).
+pve_storage_system_vg: pve
+
+# Where vzdump writes: an ext4 volume mounted as a "dir" storage for backups
+# only. No VM disk ever lives on it.
+pve_storage_backup_id: backup
+pve_storage_backup_lv: backup
+pve_storage_backup_size: 120g
+pve_storage_backup_path: /srv/backup
+
+# The copy-out volume: 32 GB, ext4, never mounted except while
+# tools/yedek-disari.sh copies the latest backups onto it.
+pve_storage_export_lv: export
+pve_storage_export_size: 32g
+pve_storage_export_label: pve-export
+
+# --- Data disk: one whole disk as an LVM-thin pool for the data disks --------
+# The disk must be blank or already this volume group's physical volume - see
+# tasks/main.yml. The storage ID and the volume group share the name; the data
+# disks themselves come from config/homelab.yml (data_disks).
+#   device: /dev/disk/by-id/nvme-...   a whole disk, by a stable name
+pve_storage_data_device: ""
+pve_storage_data_thinpool: data
+# Left free in the volume group for the pool's metadata to grow into.
+pve_storage_data_thinpool_size: 95%VG

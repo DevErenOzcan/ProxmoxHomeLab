@@ -1,0 +1,95 @@
+# =============================================================================
+# The homelab's shared facts - the single place they are written down.
+# =============================================================================
+# Read by Terraform (modules/globals, yamldecode) and by Ansible
+# (bootstrap/proxmox-host/site.yml, vars_files), so a bridge, an address or a
+# data disk is never written twice. Change it here, then run whichever side
+# uses it: --check --diff / terraform plan first.
+
+domain: deverenozcan.com
+
+proxmox:
+  node: proxmox
+  address: 192.168.1.200
+  endpoint: https://192.168.1.200:8006/
+
+# --- Networks ----------------------------------------------------------------
+# vmbr0 is the installer's bridge on the laptop's only NIC (nic0), on the home
+# network. vmbr1-3 have no port and the host has no address on them: the only
+# way in or out is the firewall VM, whose NIC number on each is firewall_nic.
+#
+# isolated: guests on the bridge may only talk to the firewall's port, never
+# to each other (an nftables bridge rule on the host - guest_isolation role).
+networks:
+  home:
+    bridge: vmbr0
+    cidr: 192.168.1.0/24
+    gateway: 192.168.1.1
+    firewall_nic: 0
+  lan:
+    bridge: vmbr1
+    cidr: 10.10.10.0/24
+    gateway: 10.10.10.1
+    firewall_nic: 1
+    isolated: false
+    comment: LAN 10.10.10.0/24 - trusted guests, gateway on the firewall
+  dmz:
+    bridge: vmbr2
+    cidr: 10.10.20.0/24
+    gateway: 10.10.20.1
+    firewall_nic: 2
+    isolated: true
+    comment: DMZ 10.10.20.0/24 - services meant to be published, gateway on the firewall
+  lab:
+    bridge: vmbr3
+    cidr: 10.10.30.0/24
+    gateway: 10.10.30.1
+    firewall_nic: 3
+    isolated: true
+    comment: LAB 10.10.30.0/24 - experiments and quarantine, gateway on the firewall
+
+# --- VMs ---------------------------------------------------------------------
+# IDs and addresses. 9000-9999 is reserved for data disks (below): no VM may
+# ever take an ID from that range, or Proxmox would treat the disks as its own
+# and delete them with it.
+vms:
+  firewall:
+    id: 100
+    name: fw
+    address: 192.168.1.201
+  desktop:
+    id: 102
+    name: desktop
+    address: 192.168.1.202
+  apps:
+    id: 110
+    name: apps
+    address: 10.10.20.10
+
+# --- Data disks --------------------------------------------------------------
+# Every disk that holds state lives here, independent of any VM. The host role
+# creates each one as vm-<owner_id>-<vm>-<name> on the data storage (no VM
+# <owner_id> exists - see above); Terraform attaches it to its VM by that path
+# and passes <name> as the disk's serial, which is how the guest finds and
+# mounts it (/var/mnt/<name>). Deleting or replacing a VM never deletes these.
+#
+#   vm       the key under vms: above
+#   name     the serial the guest sees: a-z, 0-9 and "-", at most 20 characters
+#   size_gb  the size; may only grow, and growing is a manual step
+#            (bootstrap/proxmox-host/README.md, "Data diskini büyütmek")
+#   backup   included in the nightly backup job; false for data that can be
+#            rebuilt from elsewhere
+data_disks:
+  storage: vmdata
+  owner_id: 9000
+  disks:
+    - vm: desktop
+      name: home
+      size_gb: 200
+      backup: true
+    # The read-only reference database, loaded from ~/data/init.sql.gz on the
+    # home disk; rebuilt from there, so never backed up.
+    - vm: desktop
+      name: postgres
+      size_gb: 50
+      backup: false
