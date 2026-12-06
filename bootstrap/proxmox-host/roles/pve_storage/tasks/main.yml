@@ -137,15 +137,24 @@
   loop_control:
     label: "{{ item.vm }}/{{ item.name }}"
 
+# pvesh, not pvesm list: pvesm has no --output-format (an unknown option is
+# rc 255, which failed_when below would hide - every disk then looked missing).
 - name: pve_storage | Read the data disks that exist
   ansible.builtin.command: >-
-    pvesm list {{ data_disks.storage }}
+    pvesh get /nodes/{{ proxmox.node }}/storage/{{ data_disks.storage }}/content
     --vmid {{ data_disks.owner_id }} --output-format json
   register: pve_storage_disks
   changed_when: false
   check_mode: false
   # The storage does not exist yet in a dry run on a fresh host.
   failed_when: false
+
+- name: pve_storage | The data disks could not be listed
+  ansible.builtin.fail:
+    msg: "pvesh could not list {{ data_disks.storage }}: {{ pve_storage_disks.stderr }}"
+  when:
+    - pve_storage_disks.rc != 0
+    - not ansible_check_mode
 
 # Owned by data_disks.owner_id, for which no VM exists: deleting any real VM
 # leaves these alone. Only ever created; growing one is a manual step.

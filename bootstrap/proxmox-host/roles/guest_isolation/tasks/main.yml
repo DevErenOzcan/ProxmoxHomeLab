@@ -9,16 +9,28 @@
 # only the host's own IPv6 on the bridge; guest frames are still switched.
 # The file is re-read by udev (99-systemd.rules runs systemd-sysctl for every
 # new net device), so the setting returns whenever a bridge is recreated.
-- name: guest_isolation | Keep the host off the guest bridges over IPv6
-  ansible.posix.sysctl:
-    name: "net.ipv6.conf.{{ item.bridge }}.disable_ipv6"
-    value: "1"
-    sysctl_file: /etc/sysctl.d/60-guest-bridges-no-ipv6.conf
-    sysctl_set: true
-    reload: false
+#
+# On a fresh host this runs before stacks/10-network has made the bridges:
+# then only the file is written, and udev applies it when Terraform creates
+# them. A bridge that exists gets the value right away.
+- name: guest_isolation | Which guest bridges exist yet
+  ansible.builtin.stat:
+    path: "/proc/sys/net/ipv6/conf/{{ item.bridge }}"
   loop: "{{ guest_isolation_bridges }}"
   loop_control:
     label: "{{ item.bridge }}"
+  register: guest_isolation_bridge_present
+
+- name: guest_isolation | Keep the host off the guest bridges over IPv6
+  ansible.posix.sysctl:
+    name: "net.ipv6.conf.{{ item.item.bridge }}.disable_ipv6"
+    value: "1"
+    sysctl_file: /etc/sysctl.d/60-guest-bridges-no-ipv6.conf
+    sysctl_set: "{{ item.stat.exists }}"
+    reload: false
+  loop: "{{ guest_isolation_bridge_present.results }}"
+  loop_control:
+    label: "{{ item.item.bridge }}"
 
 # Guests on an isolated bridge must not reach each other. That traffic never
 # leaves the bridge, so the firewall never sees it; a bridge-family nftables
