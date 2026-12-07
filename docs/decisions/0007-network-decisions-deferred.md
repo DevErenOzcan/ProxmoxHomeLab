@@ -14,7 +14,8 @@ neighbours unable to see each other. The rewrite added no inbound traffic.
    a port forward on the home router, or VPN only?
 2. **Mail:** SMTP (25) does not go through a tunnel, and home ISPs often
    block it. A port forward, or a relay outside?
-3. **Remote access:** WireGuard on OPNsense, or Tailscale?
+3. ~~**Remote access:** WireGuard on OPNsense, or Tailscale?~~ Decided in
+   [0011](0011-remote-access-wireguard.md): WireGuard on OPNsense.
 4. **Desktop → centos-podman:** the desktop is on the home network,
    centos-podman in the DMZ;
    today the firewall blocks the home network from entering the DMZ. SSH and
