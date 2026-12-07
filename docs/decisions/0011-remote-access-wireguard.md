@@ -1,7 +1,7 @@
 # 0011 - Remote access: WireGuard on the firewall
 
-**Status:** Accepted, 2026-12-07. Written, not yet applied: the first run
-waits for access to the home network.
+**Status:** Accepted, 2026-12-07; amended the same day (see *Amendment*).
+Written, not yet applied: the first run waits for access to the home network.
 
 ## Context
 
@@ -58,3 +58,21 @@ WireGuard on the firewall, as a road-warrior tunnel:
 - Not tried on a real OPNsense yet. The API calls and modules exist in the
   collection version pinned in `requirements.yml`; the first real run is
   `--check --diff` first, as always.
+
+## Amendment, 2026-12-07: only the 10.10.x segments
+
+The tunnel no longer reaches anything in `192.168.0.0/16`. A device in it
+reaches the firewall on its `10.10.x` addresses (`10.10.40.1`, the segment
+gateways) and the internal segments, `10.10.0.0/16`: LAN, DMZ and LAB. Not
+the home network, and not the firewall's WAN address.
+
+- VPN rules: a logged block to `HOME_NETS` (`192.168.0.0/16`) first, then the
+  firewall, then `LAB_NETS`, then block everything else.
+- The source NAT for VPN traffic to the home network is removed: nothing
+  leaves the WAN leg from the tunnel any more.
+- A device's `AllowedIPs` is `10.10.0.0/16`.
+- The Proxmox host (`192.168.1.200`) and the desktop (`192.168.1.202`) are
+  therefore **not** reachable through the tunnel. The host has no address on
+  a 10.10.x segment (vmbr1-3 have none, on purpose), so getting at it from
+  outside needs a separate decision: an exception for the host alone, or a
+  management address on a 10.10.x segment.

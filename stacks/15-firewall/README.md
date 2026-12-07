@@ -120,8 +120,10 @@ if the running firewall's hostname or interfaces differ from what
 A road-warrior tunnel into the home network from anywhere
 ([docs/decisions/0011](../../docs/decisions/0011-remote-access-wireguard.md)).
 The firewall listens on UDP `51820` on its WAN leg; a device in the tunnel
-(`10.10.40.0/24`) reaches the firewall, the home network (the Proxmox host,
-the desktop) and the LAN segment, not the DMZ or LAB. Settings:
+(`10.10.40.0/24`) reaches only the internal `10.10.x` segments (LAN, DMZ,
+LAB) and the firewall on its `10.10.x` addresses. Nothing in
+`192.168.0.0/16`: not the home network, so not the Proxmox host or the
+desktop either. Settings:
 `config/homelab.yml`, `remote_access.wireguard`. The instance, peers, rules
 and source NAT are written by the usual `opnsense/site.yml` run.
 
@@ -152,16 +154,16 @@ and source NAT are written by the usual `opnsense/site.yml` run.
    [Peer]
    PublicKey = <public_key from .generated/wireguard-server.json>
    Endpoint = <the home's public address>:51820
-   AllowedIPs = 192.168.1.200/32, 192.168.1.201/32, 192.168.1.202/32, 10.10.10.0/24
+   AllowedIPs = 10.10.0.0/16
    PersistentKeepalive = 25
    ```
 
-   `AllowedIPs` lists the three home machines one by one instead of the whole
-   `192.168.1.0/24`: most other networks (a hotel, a phone hotspot, an
-   office) use that range too, and the device would send its own local
-   traffic into the tunnel.
+   `AllowedIPs` is the internal segments only. Nothing in `192.168.x` goes
+   into the tunnel, so the device's own local network (a hotel, a hotspot)
+   keeps working, and the firewall would block it anyway.
 
-Then `ssh root@192.168.1.200` works from anywhere.
+Then the 10.10.x segments are reachable from anywhere, e.g.
+`ssh root@10.10.40.1` (the firewall) or a guest at `10.10.20.10`.
 
 ### Good to know
 
