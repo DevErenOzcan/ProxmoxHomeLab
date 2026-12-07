@@ -19,7 +19,7 @@ image is gone with the next image.
 | `files/usr/lib/systemd/system/var-mnt-postgres.mount` | data disk `postgres` → `/var/mnt/postgres` |
 | `files/usr/share/containers/systemd/postgres.container` | the read-only reference database (Quadlet) |
 | `files/etc/dconf/db/local.d/00-homelab` | GNOME defaults (Turkish keyboard, dark theme, RDP, ...) |
-| `files/etc/NetworkManager/system-connections/home-lan.nmconnection` | static IP bound to VM 102's MAC: `192.168.1.202` |
+| `files/etc/NetworkManager/system-connections/lan.nmconnection` | static IP in the LAN segment bound to VM 102's MAC: `10.10.10.11` |
 
 ## Disks
 

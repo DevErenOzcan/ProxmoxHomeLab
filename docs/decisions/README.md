@@ -17,3 +17,4 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0009](0009-firewall-automated-install.md) | The firewall is built from code, from the official image | Accepted |
 | [0010](0010-proxmox-version.md) | Proxmox VE: 9.2 now, 9.3 when convenient, no opt-in 7.3 kernel | Accepted |
 | [0011](0011-remote-access-wireguard.md) | Remote access: WireGuard on the firewall | Accepted |
+| [0012](0012-desktop-in-lan.md) | The desktop lives in the LAN segment | Accepted |
