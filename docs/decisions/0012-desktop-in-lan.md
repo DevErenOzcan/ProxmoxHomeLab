@@ -33,6 +33,7 @@ firewall (`10.10.10.1`).
 - Moving it is an outage of the controller itself: the NIC changes bridge
   and the new image sets the new address. Done from the host's console or
   another machine, not from the desktop (see stacks/20-desktop/README.md).
-- The home network reaches the desktop through the firewall's WAN rule 11
-  ("Home network may reach the LAN segment"); RDP and SSH to it from the
-  house keep working, at `10.10.10.11` with a route via `192.168.1.201`.
+- The home network does not reach the desktop, or anything else in a
+  10.10.x segment: of the homelab it reaches only the host and the
+  firewall. The LAN, the desktop with it, reaches the host through the
+  firewall. To get at the desktop from elsewhere, use the VPN.

@@ -98,6 +98,10 @@ opnsense_aliases:
 # nothing there can open a connection into LAN or the home network. Replies
 # ride the state of the connection they answer.
 #
+# Nothing on the home network opens a connection into a 10.10.x segment: of
+# the homelab it reaches only the host (directly, on vmbr0) and this firewall.
+# The LAN reaches the host the other way, through the firewall (NAT).
+#
 # WAN 10 and 12 keep the firewall reachable from the home network; config.xml
 # carries the same two from the first boot (sequence 5), so the API is
 # reachable before this role has run.
@@ -112,15 +116,6 @@ opnsense_rules:
     source_net: HOME_LAN
     destination_net: "(self)"
     destination_port: 443
-
-  # Only the LAN: nothing on the home network opens a connection into DMZ or LAB.
-  - description: "Home network may reach the LAN segment"
-    interface: "{{ opnsense_if.wan }}"
-    sequence: 11
-    action: pass
-    direction: in
-    source_net: HOME_LAN
-    destination_net: "{{ opnsense_segments.lan.cidr }}"
 
   - description: "Home LAN may reach this firewall over SSH"
     interface: "{{ opnsense_if.wan }}"
@@ -291,6 +286,7 @@ opnsense_rules:
 opnsense_unused_rules:
   - "VPN may reach the home network"
   - "VPN may reach the LAN segment"
+  - "Home network may reach the LAN segment"
 
 # --- source NAT -------------------------------------------------------------
 # The Proxmox host answers through the home router, which knows nothing of the
