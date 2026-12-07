@@ -43,18 +43,22 @@ locals {
 }
 
 # The nano image: a ready-installed disk (serial console, no installer),
-# decompressed by the host into local:import/. Its checksum is the one on the
-# official list; a mismatch fails the download.
+# decompressed by the host. Its checksum is the one on the official list; a
+# mismatch fails the download. It lands in local:iso/ as .img, not in
+# local:import/: Proxmox (9.3) decompresses a download only for ISO content
+# ("decompression not supported for import"). The module imports an iso
+# volume through the provider's file_id instead of import-from, which
+# refuses one.
 resource "proxmox_download_file" "nano" {
   node_name    = local.node
   datastore_id = "local"
-  content_type = "import"
+  content_type = "iso"
 
   url                     = "${var.opnsense_mirror}/${var.opnsense_version}/${local.image_name}"
   checksum                = var.opnsense_image_sha256
   checksum_algorithm      = "sha256"
   decompression_algorithm = "bz2"
-  file_name               = "opnsense-${var.opnsense_version}-nano.raw"
+  file_name               = "opnsense-${var.opnsense_version}-nano.img"
 
   # The image only matters when the VM is created; a new version is not a
   # reason to download again (or to replace the VM).

@@ -20,7 +20,7 @@ Built from nothing with no step at the console
 | Image | the official OPNsense nano image, SHA-256 checked | Terraform, `main.tf` |
 | VM | VM 100, four NICs with pinned MACs | Terraform, `main.tf` |
 | First boot | `config.xml` from `config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, management from the home network | [`tools/opnsense/render-config.py`](../../tools/opnsense/render-config.py), imported by [`import-config.py`](../../tools/opnsense/import-config.py) |
-| Configuration | aliases, rules, DNS, DHCP, guest agent | Ansible over the API, [`opnsense/`](opnsense) |
+| Configuration | aliases, rules, source NAT, WireGuard, DNS, DHCP, guest agent | Ansible over the API, [`opnsense/`](opnsense) |
 
 The version is pinned in `variables.tf` (`opnsense_version`,
 `opnsense_image_sha256`). It only matters when the VM is created; a running
@@ -28,11 +28,9 @@ firewall updates itself.
 
 ## Building from nothing
 
-**Not tried on Proxmox yet.** Every step was tried in QEMU against a clean
-26.7 nano image (interfaces, addresses, SSH key, API key, rules, DNS, DHCP and
-the guest agent all came up), but not with Terraform and `qm` on the host.
-Try it on a throwaway VM first (another VM ID, ~2 GB of RAM free on the
-host), never by replacing the running VM 100.
+Done for real on Proxmox 9.3.1 on 2026-12-07, after the host was
+reinstalled: every step below, in order, with no step at the console. The
+second Ansible run reported no change.
 
 Prerequisites: `stacks/10-network` applied; the controller's venv with
 `requirements.txt`, and `xorriso`.
@@ -55,11 +53,12 @@ Prerequisites: `stacks/10-network` applied; the controller's venv with
 
    ```bash
    terraform init
-   terraform apply -var first_boot=true
+   terraform apply -var first_boot=true -var guest_agent=false
    ```
 
-   The host downloads and checks the image itself
-   (`local:import/opnsense-<version>-nano.raw`).
+   The host downloads, checks and decompresses the image itself
+   (`local:iso/opnsense-<version>-nano.img`: Proxmox decompresses a download
+   only for ISO content, so it cannot go to `local:import/`).
 
 3. **The import.** On the host, OPNsense's importer is answered over the
    serial console; this starts the VM and waits for the login prompt
@@ -69,12 +68,13 @@ Prerequisites: `stacks/10-network` applied; the controller's venv with
    ssh root@192.168.1.200 python3 - 100 < tools/opnsense/import-config.py
    ```
 
+   It returns at the boot banner (`*** fw.deverenozcan.com: OPNsense ...`).
    The console log stays on the host in `/root/opnsense-import-100.log`.
 
 4. **Take the CD out** (and the ISO off the host):
 
    ```bash
-   terraform apply
+   terraform apply -var guest_agent=false
    ```
 
 5. **Rules, DNS, DHCP, guest agent**, from `opnsense/`:
@@ -86,8 +86,9 @@ Prerequisites: `stacks/10-network` applied; the controller's venv with
    ansible-playbook site.yml
    ```
 
-6. **Guest agent on in Proxmox:** `terraform apply -var guest_agent=true`
-   (or set it in a `terraform.tfvars`).
+6. **Guest agent on in Proxmox:** a plain `terraform apply` (the default is
+   on). Proxmox restarts the VM to add the agent's port; the plugin is
+   already enabled and starts with it (`qm agent 100 ping`).
 
 ### If the importer path fails: restore through the web interface
 
@@ -113,6 +114,69 @@ key on the running firewall: create one under System > Access > Users and put
 it in `.generated/api.env`. Its baseline check stops before writing anything
 if the running firewall's hostname or interfaces differ from what
 `render-config.py` would set.
+
+## Remote access (WireGuard)
+
+A road-warrior tunnel into the home network from anywhere
+([docs/decisions/0011](../../docs/decisions/0011-remote-access-wireguard.md)).
+The firewall listens on UDP `51820` on its WAN leg; a device in the tunnel
+(`10.10.40.0/24`) reaches the firewall, the home network (the Proxmox host,
+the desktop) and the LAN segment, not the DMZ or LAB. Settings:
+`config/homelab.yml`, `remote_access.wireguard`. The instance, peers, rules
+and source NAT are written by the usual `opnsense/site.yml` run.
+
+### Once, outside this repository
+
+1. **Is the line reachable at all?** Compare the WAN address on the home
+   router's status page with what `curl -4 ifconfig.me` says from home. If
+   they differ, or the router's is in `100.64.0.0/10`, the ISP uses CGNAT and
+   no port forward will ever arrive: ask the ISP for a public IPv4 address.
+2. **Port forward** on the home router: UDP `51820` to `192.168.1.201`.
+
+### Adding a device
+
+1. On the device, make its key pair. The WireGuard app does it (*Add empty
+   tunnel*); on Linux `wg genkey | tee private.key | wg pubkey`. The private
+   key stays there.
+2. Put its **public** key in `config/homelab.yml` under
+   `remote_access.wireguard.peers`, with a free address, and run
+   `opnsense/site.yml` (`--check --diff` first). A peer with an empty
+   `public_key` is skipped.
+3. The device's tunnel:
+
+   ```ini
+   [Interface]
+   PrivateKey = <the device's own private key>
+   Address = 10.10.40.2/32
+
+   [Peer]
+   PublicKey = <public_key from .generated/wireguard-server.json>
+   Endpoint = <the home's public address>:51820
+   AllowedIPs = 192.168.1.200/32, 192.168.1.201/32, 192.168.1.202/32, 10.10.10.0/24
+   PersistentKeepalive = 25
+   ```
+
+   `AllowedIPs` lists the three home machines one by one instead of the whole
+   `192.168.1.0/24`: most other networks (a hotel, a phone hotspot, an
+   office) use that range too, and the device would send its own local
+   traffic into the tunnel.
+
+Then `ssh root@192.168.1.200` works from anywhere.
+
+### Good to know
+
+- The instance's key pair is in `.generated/wireguard-server.json` on the
+  controller (git-ignored), made the first time the role creates the
+  instance. Keep a copy with `api.env`: with it, a rebuilt firewall gets the
+  same key and no device has to change.
+- The first `--check` run before the instance exists can stop at the VPN
+  rules: the `wireguard` interface group only appears with the instance. Run
+  it for real once, then `--check` again.
+- When VM 100 is down, there is no way in.
+- The public address can change; until a DDNS name exists, update the
+  device's `Endpoint` by hand.
+- A company network may block outgoing UDP, and a managed laptop may not let
+  you install or turn on a tunnel without an administrator.
 
 ## Good to know
 

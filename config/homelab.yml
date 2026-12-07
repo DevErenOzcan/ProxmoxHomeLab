@@ -52,6 +52,28 @@ networks:
     dhcp: { from: 10.10.30.100, to: 10.10.30.199 }
     comment: LAB 10.10.30.0/24 - experiments and quarantine, gateway on the firewall
 
+# --- Remote access -----------------------------------------------------------
+# WireGuard on the firewall (docs/decisions/0011): a road-warrior tunnel into
+# the home network and the LAN segment from anywhere. Not a bridge, so not
+# under networks: above; the tunnel exists only inside OPNsense.
+#
+# The home router forwards UDP <port> to the firewall's WAN address
+# (vms.firewall.address); that one step is outside this repository.
+#
+# peers: one entry per device. public_key is the device's own WireGuard
+# public key (never its private key; that stays on the device). A peer with
+# an empty public_key is skipped, so a device can be listed before its key
+# exists. address must be inside cidr and unique.
+remote_access:
+  wireguard:
+    port: 51820
+    cidr: 10.10.40.0/24
+    address: 10.10.40.1
+    peers:
+      - name: work-laptop
+        address: 10.10.40.2
+        public_key: ""
+
 # --- VMs ---------------------------------------------------------------------
 # IDs and addresses. 9000-9999 is reserved for data disks (below): no VM may
 # ever take an ID from that range, or Proxmox would treat the disks as its own

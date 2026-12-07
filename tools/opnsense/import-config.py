@@ -87,5 +87,8 @@ for _ in range(20):
 else:
     sys.exit(f"{dev} never became readable; console log: {logpath}")
 
-expect([r"login: ?$"], 1500)
+# The boot banner ends the boot. A login prompt follows only if the serial
+# port is the console, which the nano image is but the imported config.xml
+# need not keep (on Proxmox 9.3 the serial port went quiet after the banner).
+expect([r"^\*\*\* .+: OPNsense .+\*\*\*$", r"login: ?$"], 1500)
 print(f"VM {vmid} is up with the imported configuration; console log: {logpath}")

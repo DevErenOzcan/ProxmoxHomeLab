@@ -7,9 +7,11 @@
 #      and addressing, gateways, hostname, services, all from config.xml at the
 #      first boot - and stop before changing anything if it differs from the
 #      baseline in defaults/main.yml
-#   3. write aliases before the rules that reference them, then the rules
-#      (new and renamed ones before unused ones are removed), DNS, the Dnsmasq
-#      settings, DHCP pools and reservations, and the guest agent
+#   3. write aliases before the rules that reference them, then the
+#      WireGuard instance and its peers (the rules name its interface group),
+#      the rules (new and renamed ones before unused ones are removed), source
+#      NAT, DNS, the Dnsmasq settings, DHCP pools and reservations, and the
+#      guest agent
 #
 # --check is a real dry run: step 2 is reads only, and the ansibleguy modules
 # compare without writing in check mode, so every "changed" in a --check run
@@ -48,12 +50,28 @@
     ansibleguy.opnsense.unbound_forward: *opnsense_api
     ansibleguy.opnsense.dnsmasq_range: *opnsense_api
     ansibleguy.opnsense.dnsmasq_host: *opnsense_api
+    ansibleguy.opnsense.wireguard_general: *opnsense_api
+    ansibleguy.opnsense.wireguard_server: *opnsense_api
+    ansibleguy.opnsense.wireguard_peer: *opnsense_api
+    ansibleguy.opnsense.nat_source: *opnsense_api
     ansible.builtin.uri:
       url_username: "{{ opnsense_api_key }}"
       url_password: "{{ opnsense_api_secret }}"
       force_basic_auth: true
       validate_certs: "{{ opnsense_ssl_verify | bool }}"
       return_content: true
+  vars:
+    # A rule or NAT rule with a feature: is written only while that feature is
+    # on (defaults/main.yml).
+    opnsense_features: "{{ ['wireguard'] if opnsense_wg_enabled | bool else [] }}"
+    opnsense_rules_active: >-
+      {{ opnsense_rules | selectattr('feature', 'undefined') | list
+         + opnsense_rules | selectattr('feature', 'defined')
+           | selectattr('feature', 'in', opnsense_features) | list }}
+    opnsense_snat_active: >-
+      {{ opnsense_snat_rules | selectattr('feature', 'undefined') | list
+         + opnsense_snat_rules | selectattr('feature', 'defined')
+           | selectattr('feature', 'in', opnsense_features) | list }}
   block:
 
     - name: opnsense_config | Firewall is reachable
@@ -110,8 +128,8 @@
              | map(attribute='identifier', default='')
              | reject('equalto', '') | sort | list }}
         opnsense_missing_ifaces: >-
-          {{ opnsense_rules | map(attribute='interface') | unique | sort | list
-             | difference(opnsense_assigned_ifaces) }}
+          {{ opnsense_rules_active | map(attribute='interface') | unique | sort | list
+             | difference(opnsense_assigned_ifaces) | difference(opnsense_if_groups) }}
       ansible.builtin.assert:
         that: opnsense_missing_ifaces | length == 0
         success_msg: "Interfaces present: {{ opnsense_assigned_ifaces | join(', ') }}"
@@ -210,6 +228,105 @@
       loop_control:
         label: "{{ item.name }}"
 
+    # ---- WireGuard -----------------------------------------------------------
+    # Before the rules: they name the "wireguard" interface group, which
+    # OPNsense only has once an instance exists.
+    - name: opnsense_config | WireGuard
+      when: opnsense_wg_enabled | bool
+      block:
+
+        - name: opnsense_config | Is the instance's key pair on the controller
+          ansible.builtin.stat:
+            path: "{{ opnsense_wg_keyfile }}"
+          register: opnsense_wg_keyfile_stat
+          check_mode: false
+
+        - name: opnsense_config | Read the WireGuard instances
+          ansible.builtin.uri:
+            url: "https://{{ opnsense_host }}:{{ opnsense_port }}/api/wireguard/server/search_server"
+            method: GET
+          register: opnsense_wg_servers
+          changed_when: false
+          check_mode: false
+
+        # Only for a new instance and no saved key: an instance that already
+        # runs keeps its key (the module reuses it when none is given), and a
+        # saved key is what a rebuilt firewall must come back with.
+        - name: opnsense_config | New key pair from the firewall's generator
+          ansible.builtin.uri:
+            url: "https://{{ opnsense_host }}:{{ opnsense_port }}/api/wireguard/server/key_pair"
+            method: GET
+          register: opnsense_wg_new_key
+          changed_when: false
+          check_mode: false
+          no_log: true
+          when:
+            - not opnsense_wg_keyfile_stat.stat.exists
+            - opnsense_wg_instance not in
+              ((opnsense_wg_servers.content | from_json).rows | default([]) | map(attribute='name'))
+
+        - name: opnsense_config | Save the key pair next to api.env
+          ansible.builtin.copy:
+            dest: "{{ opnsense_wg_keyfile }}"
+            content: >-
+              {{ {'private_key': (opnsense_wg_new_key.content | from_json).privkey,
+                  'public_key': (opnsense_wg_new_key.content | from_json).pubkey}
+                 | to_nice_json }}
+            mode: "0600"
+          no_log: true
+          when: opnsense_wg_new_key is not skipped
+
+        - name: opnsense_config | Load the saved key pair
+          ansible.builtin.set_fact:
+            opnsense_wg_key: "{{ lookup('file', opnsense_wg_keyfile) | from_json }}"
+          no_log: true
+          when: opnsense_wg_keyfile_stat.stat.exists
+
+        # Straight from the response: in a dry run the file above is not written.
+        - name: opnsense_config | Use the new key pair
+          ansible.builtin.set_fact:
+            opnsense_wg_key:
+              private_key: "{{ (opnsense_wg_new_key.content | from_json).privkey }}"
+              public_key: "{{ (opnsense_wg_new_key.content | from_json).pubkey }}"
+          no_log: true
+          when: opnsense_wg_new_key is not skipped
+
+        - name: opnsense_config | WireGuard enabled
+          ansibleguy.opnsense.wireguard_general:
+            enabled: true
+
+        # Peers before the instance: the instance links them by name.
+        - name: opnsense_config | WireGuard peers
+          ansibleguy.opnsense.wireguard_peer:
+            name: "{{ item.name }}"
+            public_key: "{{ item.public_key }}"
+            allowed_ips: ["{{ item.address }}/32"]
+            state: present
+          loop: "{{ opnsense_wg_peers }}"
+          loop_control:
+            label: "{{ item.name }} {{ item.address }}"
+
+        - name: opnsense_config | WireGuard instance
+          ansibleguy.opnsense.wireguard_server:
+            name: "{{ opnsense_wg_instance }}"
+            port: "{{ opnsense_wg.port }}"
+            allowed_ips: ["{{ opnsense_wg.address }}/{{ opnsense_wg.cidr.split('/')[1] }}"]
+            private_key: "{{ opnsense_wg_key.private_key | default(omit) }}"
+            public_key: "{{ opnsense_wg_key.public_key | default(omit) }}"
+            # Not in a dry run: a peer that run only pretended to add does not
+            # exist, and linking it would fail.
+            peers: "{{ omit if ansible_check_mode else opnsense_wg_peers | map(attribute='name') | list }}"
+            link_peers: "{{ not ansible_check_mode }}"
+            state: present
+
+        - name: opnsense_config | Devices still without a public key
+          ansible.builtin.debug:
+            msg: >-
+              Not added yet, no public_key in config/homelab.yml:
+              {{ opnsense_wg.peers | rejectattr('public_key', 'truthy')
+                 | map(attribute='name') | join(', ') }}
+          when: opnsense_wg.peers | rejectattr('public_key', 'truthy') | list | length > 0
+
     - name: opnsense_config | Firewall rules
       ansibleguy.opnsense.rule:
         action: "{{ item.action | default('pass') }}"
@@ -227,7 +344,7 @@
         match_fields: ['description']
         enabled: true
         state: present
-      loop: "{{ opnsense_rules }}"
+      loop: "{{ opnsense_rules_active }}"
       loop_control:
         label: "{{ item.interface }} {{ item.sequence }} {{ item.action }} - {{ item.description }}"
 
@@ -241,6 +358,21 @@
       loop: "{{ opnsense_unused_rules }}"
       loop_control:
         label: "{{ item }}"
+
+    - name: opnsense_config | Source NAT
+      ansibleguy.opnsense.nat_source:
+        description: "{{ item.description }}"
+        sequence: "{{ item.sequence }}"
+        interface: "{{ item.interface }}"
+        source_net: "{{ item.source_net }}"
+        destination_net: "{{ item.destination_net }}"
+        target: "{{ item.target }}"
+        match_fields: ['description']
+        enabled: true
+        state: present
+      loop: "{{ opnsense_snat_active }}"
+      loop_control:
+        label: "{{ item.interface }} {{ item.sequence }} - {{ item.description }}"
 
     - name: opnsense_config | Unbound forwarders
       ansibleguy.opnsense.unbound_forward:

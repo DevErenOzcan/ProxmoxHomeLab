@@ -11,9 +11,10 @@ variable "admin_user" {
 }
 
 variable "ssh_keys" {
-  description = "Public keys that may log in as admin_user: the controller's."
+  description = "Public keys that may log in as admin_user: the controllers' - the desktop (VM 102, made on 2026-12-07 after the rebuild) and WSL on the laptop."
   type        = list(string)
   default = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJrgb4sc8ZVmeUkPyP/I4a2aZ7U4khSq4ePA7ivv5+qV controller-ubuntu-desktop",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE3tkdP2XhAU3CUX1Iy4urEpnm4tgCJrJwLYapdhHtVA controller-desktop",
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMCdb2x7BVEHm0qXNTy2RiEHRV+osCiw7DS5eBQD+yXE ansible-wsl",
   ]
 }

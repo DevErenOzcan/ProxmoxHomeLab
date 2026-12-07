@@ -2,6 +2,7 @@
 # Install once into the controller:
 #   ansible-galaxy collection install -r requirements.yml
 collections:
-  # alias, rule, unbound_forward, dnsmasq_range, dnsmasq_host
+  # alias, rule, unbound_forward, dnsmasq_range, dnsmasq_host, wireguard_*,
+  # nat_source
   - name: ansibleguy.opnsense
     version: ">=1.2.0"

@@ -12,10 +12,30 @@
       GUI and SSH are still open to the whole home network.
   when: not pve_firewall_enabled | bool
 
-# No mode: /etc/pve (pmxcfs) sets its own and refuses chmod. unsafe_writes
-# falls back to writing in place if it refuses the atomic rename too.
-- name: pve_firewall | Datacenter firewall rules  # noqa: risky-file-permissions
+# Rendered outside /etc/pve first: pmxcfs refuses the template module's
+# atomic rename and chmod with EPERM (seen on PVE 9.3), which unsafe_writes
+# does not fall back from. A plain cp into it works; it only runs when the
+# file differs, so a converged host reports no change.
+- name: pve_firewall | Render the datacenter firewall rules
   ansible.builtin.template:
     src: cluster.fw.j2
-    dest: /etc/pve/firewall/cluster.fw
-    unsafe_writes: true
+    dest: /var/lib/homelab-cluster.fw
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: pve_firewall | Datacenter firewall rules
+  ansible.builtin.shell: |
+    set -e
+    mkdir -p /etc/pve/firewall
+    if cmp -s /var/lib/homelab-cluster.fw /etc/pve/firewall/cluster.fw; then
+      echo unchanged
+    else
+      cp /var/lib/homelab-cluster.fw /etc/pve/firewall/cluster.fw
+      echo written
+    fi
+  register: pve_firewall_written
+  changed_when: "'written' in pve_firewall_written.stdout"
+  # A dry run renders nothing new; whether the file would change is in the
+  # template task's diff above.
+  when: not ansible_check_mode

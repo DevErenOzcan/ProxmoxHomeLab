@@ -14,6 +14,11 @@
 [Unit]
 Description=Reference database (read-only PostgreSQL)
 RequiresMountsFor=/var/mnt/postgres /var/home
+# Nothing to serve on a blank system (a new or wiped postgres disk, and no
+# dump in ~/data yet): skipped, not failed. It starts once either is there;
+# after copying the dump in: sudo systemctl start postgres
+ConditionPathExists=|/var/mnt/postgres/data/PG_VERSION
+ConditionPathExistsGlob=|/var/home/ubuntu/data/*.sql.gz
 
 [Container]
 # Pinned major version: a new major cannot read an old data directory; it
@@ -32,6 +37,9 @@ HealthInterval=30s
 HealthStartPeriod=4h
 
 [Service]
+# Podman refuses to bind-mount a directory that does not exist: a freshly
+# formatted disk has no data/ yet, nor after the "load it again" steps.
+ExecStartPre=/usr/bin/mkdir -p /var/mnt/postgres/data
 Restart=on-failure
 
 [Install]
