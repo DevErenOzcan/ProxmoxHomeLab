@@ -135,15 +135,16 @@ do not fit, nothing changes.
 ## The host's firewall
 
 The `pve_firewall` role writes `/etc/pve/firewall/cluster.fw`: the GUI (8006)
-and SSH (22) only from the desktop (`.202`) and the firewall VM's WAN (`.201`,
-which the LAN is NATed behind). Every other device on the home network is
-kept out.
+and SSH (22) only from the firewall VM's WAN (`.201`), which the LAN segment
+(the desktop with it) and the VPN are NATed behind. Every device on the home
+network is kept out.
 
 **Off by default** (`pve_firewall_enabled: false`). A wrong address locks the
 controller out of the host, and the only way back in is the laptop's own
 keyboard: `pve-firewall stop`. Before turning it on:
 
-1. Confirm the desktop's address really is `192.168.1.202`.
+1. Confirm the desktop reaches the host as `192.168.1.201` (`ss -tn` on the
+   host while an SSH session from the desktop is open).
 2. Have a console on the host (the laptop's screen) ready.
 3. Set `pve_firewall_enabled: true` in `host_vars/pve1.yml`, then
    `--tags firewall`.

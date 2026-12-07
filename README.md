@@ -68,8 +68,10 @@ Linux machine (or from the host itself).
 
 ## The controller
 
-Everything runs from the desktop VM (`192.168.1.202`, on the home network,
-outside the firewall). The repository lives in its home, which is a data
+Everything runs from the desktop VM (`10.10.10.11`, in the LAN segment,
+behind the firewall; [0012](docs/decisions/0012-desktop-in-lan.md)). It
+reaches the host and the firewall's API through the firewall, so a change
+that stops VM 100 cuts the controller off: apply those from the host. The repository lives in its home, which is a data
 disk: the checkout, the Terraform states and the secrets survive a rebuilt VM.
 
 ```bash

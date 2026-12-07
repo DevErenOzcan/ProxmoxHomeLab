@@ -44,11 +44,11 @@ module "desktop" {
     module.globals.data_disks["desktop/postgres"],
   ]
 
-  # On the home network, outside the firewall, so it reaches the host and the
-  # firewall directly. The MAC is pinned: the image's network profile matches
-  # it to set 192.168.1.202.
+  # In the LAN segment, behind the firewall (docs/decisions/0012); it reaches
+  # the host as the firewall's WAN address. The MAC is pinned: the image's
+  # network profile matches it to set 10.10.10.11.
   networks = [
-    { bridge = module.globals.networks.home.bridge, mac_address = "BC:24:11:B8:0E:F8" },
+    { bridge = module.globals.networks.lan.bridge, mac_address = "BC:24:11:B8:0E:F8" },
   ]
 
   # Function by function, never 06:00 as "All Functions" (docs/decisions/0008):
