@@ -44,7 +44,9 @@ backed up. Container data worth keeping goes into the home via a bind mount
 `127.0.0.1:5432` only, every transaction read-only
 (`default_transaction_read_only=on`). On first start with an empty data
 directory it loads the `*.sql.gz` files in `~/data` (6 GB, may take over an
-hour), and never reads them again.
+hour), and never reads them again. On a blank system (no dump in `~/data`
+and an empty disk) it is skipped; copy the dump in and
+`sudo systemctl start postgres`.
 
 ```bash
 systemctl status postgres
