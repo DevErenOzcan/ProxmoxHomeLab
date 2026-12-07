@@ -374,6 +374,15 @@
       loop_control:
         label: "{{ item.interface }} {{ item.sequence }} - {{ item.description }}"
 
+    - name: opnsense_config | Remove unused source NAT rules
+      ansibleguy.opnsense.nat_source:
+        description: "{{ item }}"
+        match_fields: ['description']
+        state: absent
+      loop: "{{ opnsense_unused_snat_rules }}"
+      loop_control:
+        label: "{{ item }}"
+
     - name: opnsense_config | Unbound forwarders
       ansibleguy.opnsense.unbound_forward:
         domain: ""

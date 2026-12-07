@@ -70,6 +70,18 @@ opnsense_aliases:
     type: network
     content: ["{{ opnsense_lab_supernet }}"]
     description: "Every internal segment, summarised"
+  - name: HOME_NETS
+    type: network
+    content: ["192.168.0.0/16"]
+    description: "Every 192.168 network; the VPN must not reach any of them"
+  - name: PVE_HOST
+    type: host
+    content: ["{{ proxmox.address }}"]
+    description: "The Proxmox host"
+  - name: PVE_MGMT_PORTS
+    type: port
+    content: ["22", "8006"]
+    description: "The Proxmox host's SSH and web UI"
   - name: VPN_NET
     type: network
     content: ["{{ opnsense_wg.cidr }}"]
@@ -219,34 +231,48 @@ opnsense_rules:
     destination_net: any
 
   # ---- VPN (WireGuard group) ------------------------------------------------
-  # The same reach as the home network itself: the firewall, the home network
-  # (the Proxmox host, the desktop) and the LAN segment. Not the DMZ or LAB,
-  # which the home network cannot reach either (docs/decisions/0007, 4).
-  - description: "VPN may reach this firewall"
+  # Only the internal 10.10.x segments: LAN, DMZ, LAB and the tunnel itself.
+  # Nothing in 192.168.0.0/16 - not the home network, not the firewall's own
+  # WAN address - with one exception: SSH and the web UI of the Proxmox host,
+  # which has no 10.10.x address. The firewall stays reachable on its 10.10.x
+  # addresses (10.10.40.1 in the tunnel, the segment gateways).
+  - description: "VPN may reach the Proxmox host's SSH and web UI"
+    interface: wireguard
+    sequence: 5
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: VPN_NET
+    destination_net: PVE_HOST
+    destination_port: PVE_MGMT_PORTS
+    feature: wireguard
+
+  - description: "VPN must not reach the home network"
     interface: wireguard
     sequence: 10
+    action: block
+    direction: in
+    source_net: VPN_NET
+    destination_net: HOME_NETS
+    log: true
+    feature: wireguard
+
+  - description: "VPN may reach this firewall"
+    interface: wireguard
+    sequence: 20
     action: pass
     direction: in
     source_net: VPN_NET
     destination_net: "(self)"
     feature: wireguard
 
-  - description: "VPN may reach the home network"
-    interface: wireguard
-    sequence: 20
-    action: pass
-    direction: in
-    source_net: VPN_NET
-    destination_net: HOME_LAN
-    feature: wireguard
-
-  - description: "VPN may reach the LAN segment"
+  - description: "VPN may reach the internal segments"
     interface: wireguard
     sequence: 30
     action: pass
     direction: in
     source_net: VPN_NET
-    destination_net: "{{ opnsense_segments.lan.cidr }}"
+    destination_net: LAB_NETS
     feature: wireguard
 
   - description: "VPN may reach nothing else"
@@ -262,21 +288,29 @@ opnsense_rules:
 # Rules to delete from the firewall, by description. To rename a rule, change
 # its description above and list the old one here: the new rule is written
 # first, the old one removed after it. Empty once nothing is pending.
-opnsense_unused_rules: []
+opnsense_unused_rules:
+  - "VPN may reach the home network"
+  - "VPN may reach the LAN segment"
 
 # --- source NAT -------------------------------------------------------------
-# The home network's devices answer through the home router, which knows
-# nothing of the tunnel: VPN traffic to them leaves the WAN leg as the
-# firewall's own address, so the answers come back to it. The LAN segment
-# needs none of this, its gateway is the firewall.
+# The Proxmox host answers through the home router, which knows nothing of the
+# tunnel: VPN traffic to it leaves the WAN leg as the firewall's own address,
+# so the answers come back to it (and the host's firewall already lets that
+# address in). The 10.10.x segments need none of this, their gateway is the
+# firewall.
 opnsense_snat_rules:
-  - description: "VPN to the home network, as the firewall's WAN address"
+  - description: "VPN to the Proxmox host, as the firewall's WAN address"
     interface: "{{ opnsense_if.wan }}"
     sequence: 100
     source_net: VPN_NET
-    destination_net: HOME_LAN
+    destination_net: PVE_HOST
     target: "{{ vms.firewall.address }}"
     feature: wireguard
+
+# Source NAT rules to delete from the firewall, by description. Empty once
+# nothing is pending.
+opnsense_unused_snat_rules:
+  - "VPN to the home network, as the firewall's WAN address"
 
 # --- DNS --------------------------------------------------------------------
 # The segments cannot ask the home router directly. Unbound on the firewall
