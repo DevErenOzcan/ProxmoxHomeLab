@@ -35,9 +35,30 @@ opnsense_if:
   dmz: opt1
   lab: opt2
 
+# Interface groups OPNsense makes by itself; rules may name them, but they are
+# never "assigned", so the role does not look for them among the NICs.
+# wireguard: every WireGuard instance, present once one exists.
+opnsense_if_groups:
+  - wireguard
+
 # The guest segments, with their DHCP pool when they have one.
 opnsense_segments: >-
   {{ networks | dict2items | rejectattr('key', 'equalto', 'home') | items2dict }}
+
+# --- remote access: WireGuard -------------------------------------------------
+# config/homelab.yml, remote_access.wireguard (docs/decisions/0011). Off with
+# opnsense_wg_enabled: false; the rules that name it are dropped with it.
+opnsense_wg: "{{ remote_access.wireguard }}"
+opnsense_wg_enabled: true
+opnsense_wg_instance: homelab
+# Only peers with a public key; the rest wait for their device's key.
+opnsense_wg_peers: >-
+  {{ opnsense_wg.peers | selectattr('public_key', 'truthy') | list }}
+# The instance's key pair, on the controller next to api.env. Made from the
+# firewall's own generator the first time the instance is created, so a
+# rebuilt firewall gets the same key and no device has to be touched. Keep a
+# copy with the other secrets.
+opnsense_wg_keyfile: "{{ playbook_dir }}/../.generated/wireguard-server.json"
 
 # --- aliases ----------------------------------------------------------------
 opnsense_aliases:
@@ -49,11 +70,16 @@ opnsense_aliases:
     type: network
     content: ["{{ opnsense_lab_supernet }}"]
     description: "Every internal segment, summarised"
+  - name: VPN_NET
+    type: network
+    content: ["{{ opnsense_wg.cidr }}"]
+    description: "WireGuard road-warrior tunnel (remote access)"
 
 # --- firewall rules ---------------------------------------------------------
 # The rules the firewall had when its configuration moved into code; what is
-# still to be decided (exposure, remote access, desktop -> DMZ, DMZ egress) is
-# in docs/decisions/0007 and changes them here.
+# still to be decided (exposure, desktop -> DMZ, DMZ egress) is in
+# docs/decisions/0007 and changes them here. Remote access (WAN 20, VPN) is
+# docs/decisions/0011.
 #
 # Order is 'sequence'. The policy is asymmetric on purpose: LAN is trusted and
 # talks to everything; DMZ and LAB may reach the internet and nothing else, so
@@ -93,6 +119,18 @@ opnsense_rules:
     source_net: HOME_LAN
     destination_net: "(self)"
     destination_port: 22
+
+  # The home router forwards this port here from the internet: any source.
+  - description: "Internet may reach the WireGuard endpoint"
+    interface: "{{ opnsense_if.wan }}"
+    sequence: 20
+    action: pass
+    direction: in
+    protocol: UDP
+    source_net: any
+    destination_net: "(self)"
+    destination_port: "{{ opnsense_wg.port }}"
+    feature: wireguard
 
   # ---- LAN -----------------------------------------------------------------
   # Not logged: it matches every LAN connection.
@@ -180,10 +218,65 @@ opnsense_rules:
     source_net: "{{ opnsense_segments.lab.cidr }}"
     destination_net: any
 
+  # ---- VPN (WireGuard group) ------------------------------------------------
+  # The same reach as the home network itself: the firewall, the home network
+  # (the Proxmox host, the desktop) and the LAN segment. Not the DMZ or LAB,
+  # which the home network cannot reach either (docs/decisions/0007, 4).
+  - description: "VPN may reach this firewall"
+    interface: wireguard
+    sequence: 10
+    action: pass
+    direction: in
+    source_net: VPN_NET
+    destination_net: "(self)"
+    feature: wireguard
+
+  - description: "VPN may reach the home network"
+    interface: wireguard
+    sequence: 20
+    action: pass
+    direction: in
+    source_net: VPN_NET
+    destination_net: HOME_LAN
+    feature: wireguard
+
+  - description: "VPN may reach the LAN segment"
+    interface: wireguard
+    sequence: 30
+    action: pass
+    direction: in
+    source_net: VPN_NET
+    destination_net: "{{ opnsense_segments.lan.cidr }}"
+    feature: wireguard
+
+  - description: "VPN may reach nothing else"
+    interface: wireguard
+    sequence: 40
+    action: block
+    direction: in
+    source_net: VPN_NET
+    destination_net: any
+    log: true
+    feature: wireguard
+
 # Rules to delete from the firewall, by description. To rename a rule, change
 # its description above and list the old one here: the new rule is written
 # first, the old one removed after it. Empty once nothing is pending.
 opnsense_unused_rules: []
+
+# --- source NAT -------------------------------------------------------------
+# The home network's devices answer through the home router, which knows
+# nothing of the tunnel: VPN traffic to them leaves the WAN leg as the
+# firewall's own address, so the answers come back to it. The LAN segment
+# needs none of this, its gateway is the firewall.
+opnsense_snat_rules:
+  - description: "VPN to the home network, as the firewall's WAN address"
+    interface: "{{ opnsense_if.wan }}"
+    sequence: 100
+    source_net: VPN_NET
+    destination_net: HOME_LAN
+    target: "{{ vms.firewall.address }}"
+    feature: wireguard
 
 # --- DNS --------------------------------------------------------------------
 # The segments cannot ask the home router directly. Unbound on the firewall
