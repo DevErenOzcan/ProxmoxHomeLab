@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The VM's only zone. HTTP(S) from anywhere (Caddy); SSH only from the LAN
-     and the controller (config/homelab.yml). Published container ports are
+     segment, where the controller (the desktop) is too. Published container ports are
      handled by Podman's own nftables rules: only Caddy publishes any. -->
 <zone>
   <short>Public</short>
@@ -9,11 +9,6 @@
   <service name="dhcpv6-client"/>
   <rule family="ipv4">
     <source address="10.10.10.0/24"/>
-    <service name="ssh"/>
-    <accept/>
-  </rule>
-  <rule family="ipv4">
-    <source address="192.168.1.202"/>
     <service name="ssh"/>
     <accept/>
   </rule>

@@ -85,10 +85,11 @@ vms:
     id: 100
     name: fw
     address: 192.168.1.201
+  # In the LAN segment, behind the firewall (docs/decisions/0012).
   desktop:
     id: 102
     name: desktop
-    address: 192.168.1.202
+    address: 10.10.10.11
   # CentOS Stream + Podman: where the apps run.
   centos-podman:
     id: 110

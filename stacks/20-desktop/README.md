@@ -12,8 +12,10 @@ only the VM's hardware:
   ([docs/decisions/0008](../../docs/decisions/0008-gpu-passthrough-per-function.md))
 - a 60 GB OS disk (`local-lvm`, not backed up), data disks `home` (200 GB,
   backed up) and `postgres` (50 GB, not backed up)
-- on the home network with a pinned MAC; the image's NetworkManager profile
-  sets the IP (`192.168.1.202`)
+- in the LAN segment (`vmbr1`) with a pinned MAC; the image's
+  NetworkManager profile sets the IP (`10.10.10.11`). Its gateway is the
+  firewall: with VM 100 down, the desktop has no network
+  ([docs/decisions/0012](../../docs/decisions/0012-desktop-in-lan.md))
 
 ## Running it
 

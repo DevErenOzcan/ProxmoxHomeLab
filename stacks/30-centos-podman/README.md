@@ -26,10 +26,8 @@ terraform plan
    (the images workflow, `qcow2: true`).
 2. `terraform apply`.
 
-## Known gap
+## SSH from the desktop
 
-The desktop is on the home network, centos-podman in the DMZ; today the
-firewall blocks the home network from entering the DMZ. SSH from the desktop
-to centos-podman needs a firewall rule, to be settled with the network
-decisions
-([docs/decisions](../../docs/decisions)).
+The desktop is in the LAN segment, which may reach the DMZ, and the VM's
+firewalld lets SSH in from `10.10.10.0/24`
+([docs/decisions/0012](../../docs/decisions/0012-desktop-in-lan.md)).
