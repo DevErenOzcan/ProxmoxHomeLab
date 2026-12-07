@@ -76,5 +76,6 @@ the home network, and not the firewall's WAN address.
   one exception, rather than giving it a management address on a segment.
 - Source NAT on the WAN leg now covers the host alone.
 - A device's `AllowedIPs` is `10.10.0.0/16, 192.168.1.200/32`.
-- The desktop (`192.168.1.202`) and the rest of the home network are not
-  reachable through the tunnel.
+- The rest of the home network is not reachable through the tunnel. The
+  desktop is in the LAN segment since [0012](0012-desktop-in-lan.md), so it
+  is, at `10.10.10.11`.

@@ -123,7 +123,8 @@ The firewall listens on UDP `51820` on its WAN leg; a device in the tunnel
 (`10.10.40.0/24`) reaches only the internal `10.10.x` segments (LAN, DMZ,
 LAB) and the firewall on its `10.10.x` addresses. Of `192.168.0.0/16` only
 the Proxmox host's SSH and web UI (`192.168.1.200`, TCP 22 and 8006); the
-rest of the home network, the desktop included, is blocked. Settings:
+rest of the home network is blocked. The desktop is in the LAN segment
+(`10.10.10.11`), so it is reachable. Settings:
 `config/homelab.yml`, `remote_access.wireguard`. The instance, peers, rules
 and source NAT are written by the usual `opnsense/site.yml` run.
 
