@@ -61,18 +61,20 @@ WireGuard on the firewall, as a road-warrior tunnel:
 
 ## Amendment, 2026-12-07: only the 10.10.x segments
 
-The tunnel no longer reaches anything in `192.168.0.0/16`. A device in it
+The tunnel no longer reaches the home network (`192.168.0.0/16`), except
+the Proxmox host's SSH and web UI. A device in it
 reaches the firewall on its `10.10.x` addresses (`10.10.40.1`, the segment
 gateways) and the internal segments, `10.10.0.0/16`: LAN, DMZ and LAB. Not
 the home network, and not the firewall's WAN address.
 
-- VPN rules: a logged block to `HOME_NETS` (`192.168.0.0/16`) first, then the
-  firewall, then `LAB_NETS`, then block everything else.
-- The source NAT for VPN traffic to the home network is removed: nothing
-  leaves the WAN leg from the tunnel any more.
-- A device's `AllowedIPs` is `10.10.0.0/16`.
-- The Proxmox host (`192.168.1.200`) and the desktop (`192.168.1.202`) are
-  therefore **not** reachable through the tunnel. The host has no address on
-  a 10.10.x segment (vmbr1-3 have none, on purpose), so getting at it from
-  outside needs a separate decision: an exception for the host alone, or a
-  management address on a 10.10.x segment.
+- VPN rules: TCP 22 and 8006 to the Proxmox host (`PVE_HOST`,
+  `192.168.1.200`) first, then a logged block to `HOME_NETS`
+  (`192.168.0.0/16`), then the firewall, then `LAB_NETS`, then block
+  everything else.
+- The host has no address on a 10.10.x segment (vmbr1-3 have none, on
+  purpose), and remote SSH to it was the reason for the tunnel; so it is the
+  one exception, rather than giving it a management address on a segment.
+- Source NAT on the WAN leg now covers the host alone.
+- A device's `AllowedIPs` is `10.10.0.0/16, 192.168.1.200/32`.
+- The desktop (`192.168.1.202`) and the rest of the home network are not
+  reachable through the tunnel.

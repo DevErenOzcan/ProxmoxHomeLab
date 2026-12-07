@@ -54,7 +54,8 @@ networks:
 
 # --- Remote access -----------------------------------------------------------
 # WireGuard on the firewall (docs/decisions/0011): a road-warrior tunnel into
-# the internal 10.10.x segments from anywhere; never into 192.168.x. Not a bridge, so not
+# the internal 10.10.x segments from anywhere; of 192.168.x only the Proxmox
+# host's SSH and web UI. Not a bridge, so not
 # under networks: above; the tunnel exists only inside OPNsense.
 #
 # The home router forwards UDP <port> to the firewall's WAN address
