@@ -136,8 +136,9 @@ do not fit, nothing changes.
 
 The `pve_firewall` role writes `/etc/pve/firewall/cluster.fw`: the GUI (8006)
 and SSH (22) only from the firewall VM's WAN (`.201`), which the LAN segment
-(the desktop with it) and the VPN are NATed behind. Every device on the home
-network is kept out.
+is NATed behind; the firewall lets only the desktop through to the host
+([docs/decisions/0013](../../docs/decisions/0013-host-only-from-desktop.md)).
+Every device on the home network is kept out.
 
 **Off by default** (`pve_firewall_enabled: false`). A wrong address locks the
 controller out of the host, and the only way back in is the laptop's own
