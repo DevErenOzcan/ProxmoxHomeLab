@@ -20,7 +20,7 @@ Built from nothing with no step at the console
 | Image | the official OPNsense nano image, SHA-256 checked | Terraform, `main.tf` |
 | VM | VM 100, four NICs with pinned MACs | Terraform, `main.tf` |
 | First boot | `config.xml` from `config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, management from the home network | [`tools/opnsense/render-config.py`](../../tools/opnsense/render-config.py), imported by [`import-config.py`](../../tools/opnsense/import-config.py) |
-| Configuration | aliases, rules, source NAT, WireGuard, DNS, DHCP, guest agent | Ansible over the API, [`opnsense/`](opnsense) |
+| Configuration | aliases, rules, source NAT, WireGuard, DNS, DHCP, guest agent | Ansible over the API, [`opnsense/`](opnsense), applied by [CI/CD](#cicd) |
 
 The version is pinned in `variables.tf` (`opnsense_version`,
 `opnsense_image_sha256`). It only matters when the VM is created; a running
@@ -114,6 +114,53 @@ key on the running firewall: create one under System > Access > Users and put
 it in `.generated/api.env`. Its baseline check stops before writing anything
 if the running firewall's hostname or interfaces differ from what
 `render-config.py` would set.
+
+## CI/CD
+
+[`.github/workflows/firewall.yml`](../../.github/workflows/firewall.yml)
+applies `opnsense/` from git. A pull request that touches it (or
+`config/homelab.yml`) gets `site.yml --check --diff` in its checks; a merge to
+`main` runs the same check, then `site.yml` for real. Nothing changes the
+firewall by hand any more: change the code, read the diff in the PR, merge.
+
+The API is on the home network, so the jobs run on a self-hosted runner on
+the controller (the desktop), which reaches the firewall through the LAN. The
+API key and the WireGuard key pair stay in the controller's `.generated/`; the
+runner links it into its checkout, and nothing secret goes to GitHub.
+
+### Setting it up, once
+
+1. **The runner**, on the desktop as `ubuntu`: Settings > Actions > Runners >
+   *New self-hosted runner* (Linux x64) gives the download and a token; then
+
+   ```bash
+   cd ~/actions-runner
+   ./config.sh --url https://github.com/DevErenOzcan/ProxmoxHomeLab \
+     --token <token> --name desktop --labels homelab --unattended
+   echo "FIREWALL_GENERATED_DIR=$HOME/ProxmoxHomeLab/stacks/15-firewall/.generated" >> .env
+   sudo ./svc.sh install ubuntu && sudo ./svc.sh start
+   ```
+
+   `FIREWALL_GENERATED_DIR` is wherever `api.env` and
+   `wireguard-server.json` already are.
+2. **Approval before apply** (optional, recommended): Settings >
+   Environments > `firewall` > *Required reviewers*. Without it a merge
+   applies straight away.
+3. **Forks never reach the runner.** The repository is public, and a
+   self-hosted runner runs whatever a workflow tells it to. The workflow
+   skips pull requests from forks; in addition keep Settings > Actions >
+   General > *Fork pull request workflows* on "Require approval for all
+   external contributors", and never approve one that touches `.github/`.
+
+### Good to know
+
+- Until the runner exists, the `firewall` checks wait in the queue; the
+  `validate` workflow still runs on GitHub's runners.
+- One run at a time (`concurrency: firewall`); a run is never cancelled
+  halfway.
+- A change that cuts the controller off from the firewall API ends its own
+  run. The role is idempotent: fix it from the host or the firewall's
+  console, then re-run the workflow (*Run workflow* on `main`).
 
 ## Remote access (WireGuard)
 

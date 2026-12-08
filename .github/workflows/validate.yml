@@ -53,4 +53,4 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck tools/*.sh tools/opnsense/*.sh images/common/files/usr/libexec/*
+      - run: shellcheck .github/scripts/*.sh tools/*.sh tools/opnsense/*.sh images/common/files/usr/libexec/*
