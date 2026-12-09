@@ -279,8 +279,6 @@ tr.gone .newrule { text-decoration: none; color: var(--bad); }
 <header>
   <p class="eyebrow">ProxmoxHomeLab · network documentation · December 2026</p>
   <h1>Homelab network map</h1>
-  <p class="proposal"><strong>Proposed model, 9 December 2026 · not applied yet.</strong> Drawn from <code>docs/homelab-topology.drawio</code>. The code on <code>main</code> still has vmbr1 LAN, vmbr2 DMZ, vmbr3 LAB and the VPN on 10.10.40.0/24; "What changes in the code" lists the gap. Items still to decide are marked <span class="q">open</span>.</p>
-  <p class="lede">One laptop server, one physical NIC (nic0) on the home network. The Proxmox host and OPNsense's WAN leg sit on the home network; behind OPNsense the supernet 10.10.0.0/16 holds the management network, the LAN, the DMZ and the VPN. <b>The host and the firewall are the only machines in both blocks</b>, and the band where they meet is the management network 10.10.1.0/24 on vmbr1. <b>Only the desktop reaches the host from the lab</b>, over MGMT; a VPN device reaches the desktop and goes on from there.</p>
   <ul class="stats">
     <li>Home 192.168.1.0/24 · vmbr0 · nic0</li>
     <li>MGMT 10.10.1.0/24 · vmbr1</li>
