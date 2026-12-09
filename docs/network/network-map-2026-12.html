@@ -22,11 +22,12 @@
   <div class="sec-head">
     <div>
       <h2 id="h-topo">Topology and traffic flows</h2>
-      <p>Pick a flow: its path is drawn on the diagram with numbered hops, and the steps and the rule that decides each one are listed under it. Green is allowed, red is stopped where the red cross is.</p>
+      <p>Pick a flow: its path is drawn on the diagram with numbered hops, and the steps and the rule that decides each one are listed beside it. Green is allowed, red is stopped where the red cross is.</p>
     </div>
   </div>
   <div class="flowgroups" id="flowpicker" role="group" aria-label="Traffic flows"></div>
 
+  <div class="map-body">
   <figure class="diagram" style="margin-top:14px">
     <div class="scroll">
       <svg class="topo" id="topo" viewBox="0 0 1200 900" role="img" aria-label="Home network 192.168.1.0/24 with the internet, the home router, home devices and the work-laptop at home. Inside it the Proxmox host 192.168.1.200 and OPNsense WAN 192.168.1.201 sit in a hatched band, the management network 10.10.1.0/24 on vmbr1, where the host is 10.10.1.2 and OPNsense 10.10.1.1. Below, the supernet 10.10.0.0/16: LAN 10.10.10.0/24 on vmbr2 with the desktop 10.10.10.11, DMZ 10.10.20.0/24 on vmbr3 with centos-podman 10.10.20.10, and VPN 10.10.30.0/24 on wg0 with the work-laptop 10.10.30.2.">
@@ -143,6 +144,7 @@
   </figure>
 
   <div class="hops" id="hops" aria-live="polite"></div>
+  </div>
 </section>
 
 <section aria-labelledby="h-nets">
