@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelab Network Map · access model</title>
+<meta name="claude:search" content="An interactive network diagram of a Proxmox homelab: home network, management band, LAN, DMZ and WireGuard VPN behind an OPNsense firewall. Click a traffic flow to see its path drawn on the diagram with numbered hops, then read the reachability matrix, proposed firewall rules, code changes and open decisions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root {
+  /* Layout: network documentation sheet. The topology drawing is the hero, with a flow picker above it and numbered hops under it; reachability matrix, rule sheets, inventory and services follow. Segment colors follow patch-cable jackets: graphite home, blue LAN, orange DMZ, purple LAB. */
+  --bg: #f1f3f2;
+  --panel: #fbfcfc;
+  --panel-2: #e7ebe9;
+  --fg: #132019;
+  --muted: #58665f;
+  --line: #cad3ce;
+  --wan: #4e5d56;
+  --lan: #1b5dcc;
+  --dmz: #b55400;
+  --lab: #7240bc;
+  --ok: #1a7a3a;
+  --bad: #c0272d;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1311; --panel: #131b18; --panel-2: #1b2521; --fg: #e1e9e5; --muted: #91a199; --line: #2a3631;
+    --wan: #a0b3ab; --lan: #6ea1ff; --dmz: #ff9a45; --lab: #ba95ff; --ok: #55c97c; --bad: #ff6d70;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1311; --panel: #131b18; --panel-2: #1b2521; --fg: #e1e9e5; --muted: #91a199; --line: #2a3631;
+  --wan: #a0b3ab; --lan: #6ea1ff; --dmz: #ff9a45; --lab: #ba95ff; --ok: #55c97c; --bad: #ff6d70;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+/* Browsers honour the hidden attribute on HTML elements only; the flow layers
+   are SVG <g> elements, so without this rule every flow shows at once. */
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.sheet { max-width: 1240px; margin-inline: auto; padding-inline: clamp(16px, 3vw, 32px); padding-block: 28px 64px; display: grid; gap: 48px; }
+.sheet > * { min-width: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+
+/* header */
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(36px, 5.2vw, 54px); line-height: 1; letter-spacing: 0.005em; margin: 8px 0 12px; text-wrap: balance; }
+.lede { max-width: 70ch; margin: 0; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.stats li { font-family: var(--font-mono); font-size: 12.5px; border: 1px solid var(--line); background: var(--panel); padding: 5px 10px; border-radius: 4px; }
+.stats li.crit { border-color: var(--bad); color: var(--bad); }
+
+h2 { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.1; letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 14px; }
+.sec-head p { margin: 4px 0 0; color: var(--muted); max-width: 72ch; font-size: 14px; }
+
+/* flow picker */
+.flows { display: flex; flex-wrap: wrap; gap: 6px; }
+.flowbtn { font: 500 13px/1.2 var(--font-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.flowbtn:hover { border-color: var(--fg); }
+.flowbtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.flowbtn:focus-visible { outline: 2px solid var(--lan); outline-offset: 2px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.ok { background: var(--ok); }
+.dot.bad { background: var(--bad); }
+
+/* diagram */
+.diagram { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.diagram .scroll { overflow-x: auto; }
+.topo { display: block; width: 100%; min-width: 980px; height: auto; }
+.diagram figcaption { border-top: 1px solid var(--line); padding: 12px 16px 14px; display: grid; gap: 10px; font-size: 13.5px; color: var(--muted); }
+.diagram figcaption p { margin: 0; max-width: 100ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend svg { height: 14px; width: auto; flex: none; }
+
+.topo text { font-family: var(--font-body); font-size: 12px; fill: var(--fg); }
+.topo .tt { font-size: 13.5px; font-weight: 600; }
+.topo .ts { font-size: 11.5px; }
+.topo .tm { font-family: var(--font-mono); font-size: 12px; }
+.topo .tms { font-family: var(--font-mono); font-size: 11px; }
+.topo .th { font-family: var(--font-display); font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
+.topo .tseg { font-family: var(--font-display); font-size: 15.5px; font-weight: 600; letter-spacing: 0.02em; }
+.topo .mu { fill: var(--muted); }
+.topo .bd { fill: var(--bad); }
+.topo .c-wan { fill: var(--wan); }
+.topo .c-lan { fill: var(--lan); }
+.topo .c-dmz { fill: var(--dmz); }
+.topo .c-lab { fill: var(--lab); }
+.topo .box { fill: var(--panel); stroke: var(--fg); stroke-opacity: 0.45; stroke-width: 1.2; }
+.topo .box-soft { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.2; }
+.topo .fw { fill: var(--panel); stroke: var(--fg); stroke-width: 1.8; }
+.topo .host { fill: color-mix(in srgb, var(--wan) 5%, var(--panel)); stroke: var(--wan); stroke-width: 1.6; }
+.topo .zone { stroke-width: 1.2; }
+.topo .z-lan { fill: color-mix(in srgb, var(--lan) 7%, transparent); stroke: color-mix(in srgb, var(--lan) 45%, transparent); }
+.topo .z-dmz { fill: color-mix(in srgb, var(--dmz) 7%, transparent); stroke: color-mix(in srgb, var(--dmz) 45%, transparent); }
+.topo .z-lab { fill: color-mix(in srgb, var(--lab) 7%, transparent); stroke: color-mix(in srgb, var(--lab) 45%, transparent); }
+.topo .planned, .topo .empty { fill: var(--panel); stroke-width: 1.3; stroke-dasharray: 5 4; }
+.topo .planned { stroke: var(--dmz); }
+.topo .empty { stroke: color-mix(in srgb, var(--lab) 60%, transparent); fill: none; }
+.topo .ln { stroke: var(--fg); stroke-opacity: 0.5; stroke-width: 1.4; fill: none; }
+.topo .ln-wan { stroke: var(--wan); stroke-width: 2; }
+.topo .ln-lan { stroke: var(--lan); stroke-width: 2; }
+.topo .ln-dmz { stroke: var(--dmz); stroke-width: 2; }
+.topo .ln-lab { stroke: var(--lab); stroke-width: 2; }
+.topo .dashed { stroke-dasharray: 5 4; }
+.topo .bus { stroke: var(--wan); stroke-width: 5; stroke-linecap: round; }
+.topo .br { stroke-width: 5; stroke-linecap: round; }
+.topo .br-wan { stroke: var(--wan); }
+.topo .br-lan { stroke: var(--lan); }
+.topo .br-dmz { stroke: var(--dmz); }
+.topo .br-lab { stroke: var(--lab); }
+.topo .port { fill: var(--panel); stroke-width: 1.6; }
+.topo .p-wan { stroke: var(--wan); }
+.topo .p-lan { stroke: var(--lan); }
+.topo .p-dmz { stroke: var(--dmz); }
+.topo .p-lab { stroke: var(--lab); }
+.topo .p-off { stroke: var(--muted); stroke-dasharray: 2 2; }
+.topo .core { fill: var(--panel-2); stroke: var(--fg); stroke-width: 1.4; }
+.topo .fp-halo { fill: none; stroke: var(--panel); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.topo .fp { fill: none; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 9 7; animation: flow 1.1s linear infinite; }
+.topo .fp.ok { stroke: var(--ok); }
+.topo .fp.bad { stroke: var(--bad); }
+.topo .mk-ok { fill: var(--ok); }
+.topo .mk-bad { fill: var(--bad); }
+.topo .badge circle { stroke: var(--panel); stroke-width: 2; }
+.topo .badge.ok circle { fill: var(--ok); }
+.topo .badge.bad circle { fill: var(--bad); }
+.topo .badge text { fill: var(--bg); font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+.topo .xmark { stroke: var(--bad); stroke-width: 3.4; stroke-linecap: round; fill: none; }
+.map[data-active="dns"] .svc-unbound { fill: var(--ok); font-weight: 600; }
+@keyframes flow { to { stroke-dashoffset: -16; } }
+@media (prefers-reduced-motion: reduce) { .topo .fp { animation: none; } }
+
+/* legend swatches (outside the main drawing) */
+.s-wan { stroke: var(--wan); } .s-lan { stroke: var(--lan); } .s-dmz { stroke: var(--dmz); } .s-lab { stroke: var(--lab); }
+.s-ok { stroke: var(--ok); } .s-bad { stroke: var(--bad); } .s-mu { stroke: var(--muted); } .s-fg { stroke: var(--fg); }
+.f-panel { fill: var(--panel); } .f-panel2 { fill: var(--panel-2); } .f-ok { fill: var(--ok); } .f-bg { fill: var(--bg); }
+
+/* hop panel */
+.hops { margin-top: 14px; }
+.hop { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 16px 32px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 20px; }
+.hop h3 { font-family: var(--font-display); font-size: 23px; font-weight: 600; line-height: 1.15; margin: 8px 0 6px; text-wrap: balance; }
+.hop .sum { margin: 0; color: var(--muted); font-size: 14px; }
+.hop ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: hop; }
+.hop li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; }
+.hop li::before { counter-increment: hop; content: counter(hop); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 11.5px/1 var(--font-mono); color: var(--bg); background: var(--ok); margin-top: 1px; }
+.hop.bad li::before { background: var(--bad); }
+.hop .note { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 10px; }
+.verdict { display: inline-block; font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; border: 1px solid currentColor; }
+.verdict.ok { color: var(--ok); }
+.verdict.bad { color: var(--bad); }
+@media (max-width: 760px) { .hop { grid-template-columns: minmax(0, 1fr); } }
+
+/* tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; background: var(--panel-2); white-space: nowrap; }
+tbody tr:last-child > * { border-bottom: 0; }
+.sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; margin-right: 8px; vertical-align: -1px; flex: none; }
+.sw-wan { background: var(--wan); } .sw-lan { background: var(--lan); } .sw-dmz { background: var(--dmz); } .sw-lab { background: var(--lab); }
+
+.matrix { min-width: 980px; }
+.matrix th[scope="row"] { font-weight: 600; white-space: nowrap; }
+.matrix td { min-width: 112px; }
+.cell { display: grid; gap: 2px; }
+.cell b { font-weight: 600; font-size: 13.5px; }
+.cell span { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.c-allow b, .c-cond b { color: var(--ok); }
+.c-deny b { color: var(--bad); }
+.c-na b { color: var(--muted); font-weight: 400; }
+.tnote { margin: 10px 2px 0; font-size: 13.5px; color: var(--muted); max-width: 100ch; }
+
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); gap: 18px; }
+.rulecard { min-width: 0; }
+.rulecard h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-family: var(--font-display); font-size: 21px; font-weight: 600; margin: 0 0 8px; }
+.rulecard h3 small { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-weight: 400; }
+.rt { min-width: 500px; }
+.rt td.seq { font-family: var(--font-mono); font-variant-numeric: tabular-nums; width: 46px; }
+.act { font-family: var(--font-mono); font-size: 11.5px; padding: 2px 7px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+.act.pass { color: var(--ok); }
+.act.block { color: var(--bad); }
+tr.implicit > td { color: var(--muted); font-style: italic; background: var(--panel-2); }
+tr.dead > td .act { opacity: 0.6; }
+td.warn { color: var(--bad); }
+.rt td:nth-child(3), .rt td:nth-child(4), .rt td:nth-child(5) { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
+
+.inv { min-width: 960px; }
+.inv td:nth-child(2), .inv td:nth-child(3), .inv td:nth-child(4) { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
+.inv td:last-child { font-size: 12.5px; color: var(--muted); }
+.routes { margin-top: 16px; }
+.routes td:nth-child(2), .routes td:nth-child(3), .routes td:nth-child(4) { white-space: normal; }
+
+.svc { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: 16px; }
+.svc article { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 18px; display: grid; gap: 10px; align-content: start; }
+.svc h3 { font-family: var(--font-display); font-size: 21px; font-weight: 600; margin: 0; }
+.svc ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.svc .where { margin: 0; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+
+.foot { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; max-width: 110ch; }
+.foot p { margin: 0 0 6px; }
+
+/* VPN segment, open questions, rule changes */
+:root { --vpn: #0d7c84; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --vpn: #4fd0d8; } }
+:root[data-theme="dark"] { --vpn: #4fd0d8; }
+.topo .c-vpn { fill: var(--vpn); }
+.topo .ln-vpn { stroke: var(--vpn); stroke-width: 2; }
+.topo .vpnbox { stroke: var(--vpn); stroke-opacity: 1; }
+.topo .nicport { stroke-width: 2; }
+.topo .labnet { fill: color-mix(in srgb, var(--lan) 5%, var(--panel)); stroke: var(--lan); stroke-width: 1.4; stroke-opacity: .6; }
+.topo .homebox { fill: color-mix(in srgb, var(--wan) 9%, var(--panel)); stroke: var(--wan); stroke-width: 1.4; }
+.topo .c-ok { fill: var(--ok); }
+.topo .c-bad { fill: var(--bad); }
+.topo .guest { stroke: var(--lan); }
+.s-vpn { stroke: var(--vpn); }
+.sw-vpn { background: var(--vpn); }
+.q { display: inline-block; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a5a00; background: #fff3cd; border: 1px solid #e8c766; border-radius: 3px; padding: 0 4px; line-height: 1.5; vertical-align: 1px; }
+.newrule { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--lan); margin-right: 4px; }
+tr.new > td { background: color-mix(in srgb, var(--lan) 7%, transparent); }
+tr.gone > td { color: var(--muted); text-decoration: line-through; }
+tr.gone .newrule { text-decoration: none; color: var(--bad); }
+.proposal { background: color-mix(in srgb, var(--lan) 9%, var(--panel)); color: var(--fg); border: 1px solid color-mix(in srgb, var(--lan) 40%, transparent); padding: 12px 16px; margin: 12px; border-radius: 6px; font-family: var(--font-body); font-size: 14px; }
+/* --- December 2026 model: MGMT overlap band, VPN on wg0, no LAB --- */
+:root { --mgmt: #1a8a45; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mgmt: #4cd486; } }
+:root[data-theme="dark"] { --mgmt: #4cd486; }
+.topo .c-mgmt { fill: var(--mgmt); }
+.topo .ln-mgmt { stroke: var(--mgmt); stroke-width: 2.6; fill: none; }
+.topo .ln-vpn { fill: none; }
+.topo .ln-wan, .topo .ln-lan, .topo .ln-dmz { fill: none; }
+.topo .homezone { fill: color-mix(in srgb, var(--wan) 9%, var(--panel)); stroke: var(--wan); stroke-width: 1.4; }
+.topo .supernet { fill: color-mix(in srgb, var(--lan) 4%, var(--panel)); stroke: var(--lan); stroke-width: 1.4; stroke-opacity: .7; }
+.topo .overlap { fill: url(#hatch); stroke: var(--mgmt); stroke-width: 2; stroke-dasharray: 9 5; }
+.topo .hatch-line { stroke: var(--mgmt); stroke-opacity: .28; stroke-width: 2; }
+.topo .ovl-tag { fill: var(--panel); stroke: var(--mgmt); stroke-width: 1.4; }
+.topo .z-vpn { fill: color-mix(in srgb, var(--vpn) 7%, transparent); stroke: var(--vpn); stroke-width: 1.6; stroke-dasharray: 7 4; }
+.topo .z-lan, .topo .z-dmz { stroke-width: 1.8; }
+.topo .z-lan { stroke: var(--lan); } .topo .z-dmz { stroke: var(--dmz); }
+.topo .inet { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.4; }
+.topo .vpndev { fill: var(--panel); stroke: var(--vpn); stroke-width: 1.6; }
+.topo .node { cursor: default; }
+.topo .lit { stroke: var(--ok) !important; stroke-width: 3 !important; stroke-opacity: 1 !important; }
+.topo .lit-bad { stroke: var(--bad) !important; stroke-width: 3 !important; stroke-opacity: 1 !important; }
+.topo .fplabel { font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+.topo .fplabel-bg { fill: var(--panel); stroke: var(--line); }
+.sw-mgmt { background: var(--mgmt); }
+.s-mgmt { stroke: var(--mgmt); }
+.flowgroups { display: grid; gap: 10px; }
+.flowgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.flowgroup > span { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); min-width: 120px; }
+.hop .proto { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+.hop li b.rule { font-family: var(--font-mono); font-size: 12.5px; }
+.changes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+.changes article { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.changes h3 { font-family: var(--font-display); font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+.changes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.changes .where { font-family: var(--font-mono); font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+.decide { display: grid; gap: 12px; }
+.decide article { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid #e8c766; border-radius: 10px; padding: 14px 18px; }
+.decide h3 { font-family: var(--font-display); font-size: 20px; font-weight: 600; margin: 0 0 6px; }
+.decide p { margin: 0 0 6px; font-size: 14px; max-width: 95ch; }
+.decide .rec { font-size: 13.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="sheet">
+
+<header>
+  <p class="eyebrow">ProxmoxHomeLab · network documentation · December 2026</p>
+  <h1>Homelab network map</h1>
+  <p class="proposal"><strong>Proposed model, 9 December 2026 · not applied yet.</strong> Drawn from <code>docs/homelab-topology.drawio</code>. The code on <code>main</code> still has vmbr1 LAN, vmbr2 DMZ, vmbr3 LAB and the VPN on 10.10.40.0/24; "What changes in the code" lists the gap. Items still to decide are marked <span class="q">open</span>.</p>
+  <p class="lede">One laptop server, one physical NIC (nic0) on the home network. The Proxmox host and OPNsense's WAN leg sit on the home network; behind OPNsense the supernet 10.10.0.0/16 holds the management network, the LAN, the DMZ and the VPN. <b>The host and the firewall are the only machines in both blocks</b>, and the band where they meet is the management network 10.10.1.0/24 on vmbr1. <b>Only the desktop reaches the host from the lab</b>, over MGMT; a VPN device reaches the desktop and goes on from there.</p>
+  <ul class="stats">
+    <li>Home 192.168.1.0/24 · vmbr0 · nic0</li>
+    <li>MGMT 10.10.1.0/24 · vmbr1</li>
+    <li>LAN 10.10.10.0/24 · vmbr2</li>
+    <li>DMZ 10.10.20.0/24 · vmbr3</li>
+    <li>VPN 10.10.30.0/24 · wg0</li>
+    <li class="crit">Firewall down = the lab is cut off; the host stays reachable from the home network</li>
+  </ul>
+</header>
+
+<section class="map" id="map" aria-labelledby="h-topo">
+  <div class="sec-head">
+    <div>
+      <h2 id="h-topo">Topology and traffic flows</h2>
+      <p>Pick a flow: its path is drawn on the diagram with numbered hops, and the steps and the rule that decides each one are listed under it. Green is allowed, red is stopped where the red cross is.</p>
+    </div>
+  </div>
+  <div class="flowgroups" id="flowpicker" role="group" aria-label="Traffic flows"></div>
+
+  <figure class="diagram" style="margin-top:14px">
+    <div class="scroll">
+      <svg class="topo" id="topo" viewBox="0 0 1200 900" role="img" aria-label="Home network 192.168.1.0/24 with the internet, the home router, home devices and the work-laptop at home. Inside it the Proxmox host 192.168.1.200 and OPNsense WAN 192.168.1.201 sit in a hatched band, the management network 10.10.1.0/24 on vmbr1, where the host is 10.10.1.2 and OPNsense 10.10.1.1. Below, the supernet 10.10.0.0/16: LAN 10.10.10.0/24 on vmbr2 with the desktop 10.10.10.11, DMZ 10.10.20.0/24 on vmbr3 with centos-podman 10.10.20.10, and VPN 10.10.30.0/24 on wg0 with the work-laptop 10.10.30.2.">
+        <defs>
+          <pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="12" height="12" fill="none"/>
+            <line class="hatch-line" x1="0" y1="0" x2="0" y2="12"/>
+          </pattern>
+          <marker id="ah-ok" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path class="mk-ok" d="M0,0 L10,5 L0,10 Z"/></marker>
+          <marker id="ah-bad" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path class="mk-bad" d="M0,0 L10,5 L0,10 Z"/></marker>
+        </defs>
+
+        <!-- address blocks: supernet first, home on top of it, MGMT band where they overlap -->
+        <rect class="supernet" x="40" y="380" width="1120" height="510" rx="14"/>
+        <rect class="homezone" x="40" y="150" width="1120" height="440" rx="14"/>
+        <rect class="overlap" x="40" y="380" width="1120" height="210"/>
+
+        <!-- segments -->
+        <rect class="zone z-lan" data-node="zlan" x="56" y="670" width="354" height="190" rx="8"/>
+        <rect class="zone z-dmz" data-node="zdmz" x="422" y="670" width="354" height="190" rx="8"/>
+        <rect class="z-vpn" data-node="zvpn" x="788" y="670" width="354" height="190" rx="8"/>
+
+        <!-- links -->
+        <line class="ln-wan" x1="600" y1="100" x2="600" y2="168"/>
+        <line class="ln-vpn dashed" x1="685" y1="65" x2="892" y2="65"/>
+        <path class="ln-wan" d="M490,208 H160 V266"/>
+        <path class="ln-wan" d="M710,208 H1005 V266"/>
+        <path class="ln-wan" d="M545,248 V343 H337 V437"/>
+        <path class="ln-wan" d="M655,248 V340 H690 V414"/>
+        <path class="ln-mgmt" d="M640,512 H396"/>
+        <path class="ln-lan" d="M660,552 V630 H233 V670"/>
+        <path class="ln-dmz" d="M680,552 V650 H599 V670"/>
+        <path class="ln-vpn dashed" d="M700,552 V630 H965 V670"/>
+
+        <!-- boxes -->
+        <ellipse class="inet" data-node="inet" cx="600" cy="65" rx="85" ry="35"/>
+        <rect class="vpndev" data-node="vpn" x="892" y="15" width="250" height="100" rx="8"/>
+        <rect class="box" data-node="router" x="490" y="168" width="220" height="80" rx="8"/>
+        <rect class="box" data-node="homedev" x="70" y="266" width="180" height="92" rx="8"/>
+        <rect class="vpndev" data-node="lapHome" x="870" y="266" width="270" height="100" rx="8"/>
+        <rect class="box" data-node="host" x="160" y="437" width="236" height="150" rx="8"/>
+        <rect class="fw" data-node="fw" x="520" y="414" width="348" height="160" rx="10"/>
+        <circle class="core" data-node="pf" cx="680" cy="512" r="40"/>
+        <rect class="box" data-node="desk" x="133" y="742" width="200" height="92" rx="8"/>
+        <rect class="box" data-node="podman" x="474" y="742" width="250" height="92" rx="8"/>
+        <rect class="vpndev" data-node="vtun" x="865" y="742" width="200" height="92" rx="8"/>
+
+        <g id="flowlayer"></g>
+
+        <!-- block labels -->
+        <text class="th" x="56" y="176">Home network · 192.168.1.0/24</text>
+        <rect class="ovl-tag" x="50" y="389" width="486" height="22" rx="4"/>
+        <text class="tms c-mgmt" x="60" y="404">MGMT · 10.10.1.0/24 · vmbr1 · where 192.168.1.0/24 and 10.10.0.0/16 meet</text>
+        <text class="th" x="56" y="622">Supernet · 10.10.0.0/16</text>
+        <text class="tms mu" x="404" y="336" text-anchor="end">vmbr0 · nic0</text>
+
+        <!-- box labels -->
+        <text class="tt" x="600" y="70" text-anchor="middle">Internet</text>
+        <text class="tt c-vpn" x="1017" y="48" text-anchor="middle">work-laptop · away</text>
+        <text class="tm" x="1017" y="68" text-anchor="middle">public IP: anywhere</text>
+        <text class="ts mu" x="1017" y="88" text-anchor="middle">tunnel → UDP 51820</text>
+
+        <text class="tt" x="600" y="196" text-anchor="middle">Home router</text>
+        <text class="tm" x="600" y="214" text-anchor="middle">192.168.1.1</text>
+        <text class="ts mu" x="600" y="232" text-anchor="middle">WAN: public IP (ISP)</text>
+
+        <text class="tt" x="160" y="306" text-anchor="middle">Other home devices</text>
+        <text class="tm" x="160" y="325" text-anchor="middle">192.168.1.x · DHCP</text>
+
+        <text class="tt c-vpn" x="1005" y="309" text-anchor="middle">work-laptop · at home</text>
+        <text class="tm c-vpn" x="1005" y="328" text-anchor="middle">192.168.1.x</text>
+
+        <text class="tt" x="278" y="494" text-anchor="middle">Proxmox host</text>
+        <text class="tm" x="278" y="514" text-anchor="middle">192.168.1.200</text>
+        <text class="tm c-mgmt" x="278" y="533" text-anchor="middle">MGMT 10.10.1.2</text>
+
+        <text class="tt" x="694" y="436" text-anchor="middle">VM 100 · OPNsense Firewall</text>
+        <text class="tm" x="694" y="455" text-anchor="middle">WAN 192.168.1.201</text>
+        <text class="tms" x="680" y="516" text-anchor="middle">pf</text>
+        <text class="tms" x="740" y="488"><tspan class="c-mgmt" font-weight="600">MGMT</tspan> 10.10.1.1</text>
+        <text class="tms" x="740" y="505"><tspan class="c-lan" font-weight="600">LAN</tspan> 10.10.10.1</text>
+        <text class="tms" x="740" y="522"><tspan class="c-dmz" font-weight="600">DMZ</tspan> 10.10.20.1</text>
+        <text class="tms" x="740" y="539"><tspan class="c-vpn" font-weight="600">VPN</tspan> 10.10.30.1</text>
+        <text class="ts c-mgmt" x="458" y="532" text-anchor="middle">vmbr1 · MGMT</text>
+
+        <text class="tseg c-lan" x="70" y="694">LAN · 10.10.10.0/24</text>
+        <text class="ts mu" x="70" y="711">vmbr2 · gw 10.10.10.1</text>
+        <text class="tseg c-dmz" x="436" y="694">DMZ · 10.10.20.0/24</text>
+        <text class="ts mu" x="436" y="711">vmbr3 · gw 10.10.20.1 · isolated</text>
+        <text class="tseg c-vpn" x="802" y="694">VPN · 10.10.30.0/24</text>
+        <text class="ts mu" x="802" y="711">wg0 tunnel · gw 10.10.30.1 · no bridge</text>
+
+        <text class="tt" x="233" y="783" text-anchor="middle">VM 102 · desktop</text>
+        <text class="tm" x="233" y="802" text-anchor="middle">10.10.10.11</text>
+        <text class="tt" x="599" y="783" text-anchor="middle">VM 110 · centos-podman</text>
+        <text class="tm" x="599" y="802" text-anchor="middle">10.10.20.10</text>
+        <text class="tt c-vpn" x="965" y="783" text-anchor="middle">work-laptop · away</text>
+        <text class="tm" x="965" y="802" text-anchor="middle">10.10.30.2</text>
+
+      </svg>
+    </div>
+    <figcaption>
+      <ul class="legend">
+        <li><svg viewBox="0 0 34 10"><line class="s-wan" x1="0" y1="5" x2="34" y2="5" stroke-width="2"/></svg>Home network, vmbr0</li>
+        <li><svg viewBox="0 0 34 10"><line class="s-mgmt" x1="0" y1="5" x2="34" y2="5" stroke-width="2.6"/></svg>MGMT, vmbr1</li>
+        <li><svg viewBox="0 0 34 10"><line class="s-lan" x1="0" y1="5" x2="34" y2="5" stroke-width="2"/></svg>LAN, vmbr2</li>
+        <li><svg viewBox="0 0 34 10"><line class="s-dmz" x1="0" y1="5" x2="34" y2="5" stroke-width="2"/></svg>DMZ, vmbr3</li>
+        <li><svg viewBox="0 0 34 10"><line class="s-vpn" x1="0" y1="5" x2="34" y2="5" stroke-width="2" stroke-dasharray="5 4"/></svg>VPN, WireGuard tunnel (wg0)</li>
+        <li><svg viewBox="0 0 34 10"><line class="s-ok" x1="0" y1="5" x2="34" y2="5" stroke-width="3" stroke-dasharray="7 5"/></svg>Selected flow, allowed</li>
+        <li><svg viewBox="0 0 34 10"><line class="s-bad" x1="0" y1="5" x2="34" y2="5" stroke-width="3" stroke-dasharray="7 5"/></svg>Selected flow, blocked</li>
+      </ul>
+      <p>Boxes show the addresses each device takes. The physical cable is one: nic0 to the home router. vmbr0 carries 192.168.1.200 (host) and 192.168.1.201 (OPNsense WAN); vmbr1–3 have no port and live inside the laptop; wg0 exists only inside OPNsense.</p>
+    </figcaption>
+  </figure>
+
+  <div class="hops" id="hops" aria-live="polite"></div>
+</section>
+
+<section aria-labelledby="h-nets">
+  <div class="sec-head"><div><h2 id="h-nets">Networks</h2><p>Every address block, where it lives and who holds an address in it.</p></div></div>
+  <div class="tablewrap">
+    <table class="inv">
+      <thead><tr><th scope="col">Network</th><th scope="col">Block</th><th scope="col">Carrier</th><th scope="col">Gateway</th><th scope="col">Members</th><th scope="col">Notes</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sw sw-wan"></span>Home network</td><td>192.168.1.0/24</td><td>router · nic0 · vmbr0</td><td>192.168.1.1</td><td>router, home devices, host .200, OPNsense WAN .201</td><td>Not ours to firewall: the router is the switch</td></tr>
+        <tr><td><span class="sw sw-mgmt"></span>MGMT</td><td>10.10.1.0/24</td><td>vmbr1 (no port)</td><td>10.10.1.1</td><td>OPNsense .1, host .2</td><td>The overlap band; only the desktop gets in</td></tr>
+        <tr><td><span class="sw sw-lan"></span>LAN</td><td>10.10.10.0/24</td><td>vmbr2 (no port)</td><td>10.10.10.1</td><td>desktop .11</td><td>DHCP .100–.245 for future guests</td></tr>
+        <tr><td><span class="sw sw-dmz"></span>DMZ</td><td>10.10.20.0/24</td><td>vmbr3 (no port)</td><td>10.10.20.1</td><td>centos-podman .10</td><td>Isolated bridge: guests cannot see each other</td></tr>
+        <tr><td><span class="sw sw-vpn"></span>VPN</td><td>10.10.30.0/24</td><td>wg0 on OPNsense</td><td>10.10.30.1</td><td>work-laptop .2</td><td>UDP 51820 forwarded by the router to .201</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="h-matrix">
+  <div class="sec-head"><div><h2 id="h-matrix">Who reaches whom</h2><p>Rows are where a connection starts, columns where it goes. Replies to an allowed connection always come back.</p></div></div>
+  <div class="tablewrap">
+    <table class="matrix">
+      <thead><tr><th scope="col">Source ↓ · destination →</th><th scope="col">Internet</th><th scope="col">Home network</th><th scope="col">Proxmox host</th><th scope="col">OPNsense GUI</th><th scope="col">Desktop</th><th scope="col">DMZ</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Home device · laptop at home</th>
+          <td class="c-allow"><div class="cell"><b>Yes</b><span>router</span></div></td>
+          <td class="c-allow"><div class="cell"><b>Yes</b><span>same switch</span></div></td>
+          <td class="c-cond"><div class="cell"><b>Yes · .200</b><span>direct · <span class="q">open</span> 1</span></div></td>
+          <td class="c-cond"><div class="cell"><b>Yes · .201</b><span>WAN 20 · <span class="q">open</span> 2</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>WAN default</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>WAN default</span></div></td></tr>
+        <tr><th scope="row">work-laptop on VPN</th>
+          <td class="c-na"><div class="cell"><b>Own line</b><span>split tunnel</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>VPN 20</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>VPN 20 · via desktop</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>VPN 20</span></div></td>
+          <td class="c-allow"><div class="cell"><b>SSH · RDP</b><span>VPN 10</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>VPN 20 · <span class="q">open</span> 3</span></div></td></tr>
+        <tr><th scope="row">Desktop</th>
+          <td class="c-allow"><div class="cell"><b>Yes</b><span>LAN 50 · NAT .201</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>LAN 30</span></div></td>
+          <td class="c-allow"><div class="cell"><b>Yes · 10.10.1.2</b><span>LAN 10 · SSH, :8006</span></div></td>
+          <td class="c-allow"><div class="cell"><b>Yes · 10.10.10.1</b><span>LAN 5</span></div></td>
+          <td class="c-na"><div class="cell"><b>—</b><span></span></div></td>
+          <td class="c-allow"><div class="cell"><b>22 · 80 · 443</b><span>LAN 40</span></div></td></tr>
+        <tr><th scope="row">centos-podman (DMZ)</th>
+          <td class="c-allow"><div class="cell"><b>Yes</b><span>DMZ 30 · NAT .201</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>DMZ 20</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>DMZ 20</span></div></td>
+          <td class="c-allow"><div class="cell"><b>DNS only</b><span>DMZ 10</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>DMZ 20</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>bridge isolation</span></div></td></tr>
+        <tr><th scope="row">Proxmox host</th>
+          <td class="c-allow"><div class="cell"><b>Yes</b><span>router, not the firewall</span></div></td>
+          <td class="c-allow"><div class="cell"><b>Yes</b><span>vmbr0</span></div></td>
+          <td class="c-na"><div class="cell"><b>—</b><span></span></div></td>
+          <td class="c-cond"><div class="cell"><b>Yes · .201</b><span>WAN 20 (home block)</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>MGMT 10</span></div></td>
+          <td class="c-deny"><div class="cell"><b>No</b><span>MGMT 10</span></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tnote">The host's default gateway stays the home router, so its updates and the home network's access to it do not depend on OPNsense. Its route 10.10.0.0/16 via 10.10.1.1 is only for answering the desktop over MGMT.</p>
+</section>
+
+<section aria-labelledby="h-rules">
+  <div class="sec-head"><div><h2 id="h-rules">Firewall rules, proposed</h2><p>OPNsense evaluates each interface's rules top to bottom, first match wins, on the interface where a packet comes in. Rules marked <span class="newrule">New</span> are new in this model.</p></div></div>
+  <div class="rules">
+    <div class="rulecard">
+      <h3><span class="sw sw-wan"></span>WAN <small>vtnet0 · 192.168.1.201</small></h3>
+      <div class="tablewrap"><table class="rt">
+        <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>any</td><td>WAN address</td><td>UDP 51820</td><td>WireGuard in</td></tr>
+          <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>HOME_LAN</td><td>WAN address</td><td>443, 22</td><td>GUI from home · <span class="q">open</span> 2</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny: nothing from home into the supernet</td></tr>
+        </tbody></table></div>
+    </div>
+    <div class="rulecard">
+      <h3><span class="sw sw-mgmt"></span>MGMT <small>vtnet1 · 10.10.1.1 · <span class="newrule">New</span></small></h3>
+      <div class="tablewrap"><table class="rt">
+        <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr class="new"><td class="seq">10</td><td><span class="act block">block</span></td><td>MGMT_NET</td><td>any</td><td>all</td><td><span class="newrule">New</span> The host starts nothing into the lab; replies still pass</td></tr>
+        </tbody></table></div>
+    </div>
+    <div class="rulecard">
+      <h3><span class="sw sw-lan"></span>LAN <small>vtnet2 · 10.10.10.1</small></h3>
+      <div class="tablewrap"><table class="rt">
+        <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td class="seq">5</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>LAN address</td><td>443, 22</td><td>Firewall GUI from the desktop</td></tr>
+          <tr class="new"><td class="seq">10</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>MGMT_HOST</td><td>22, 8006</td><td><span class="newrule">New</span> The only way into the host from the lab</td></tr>
+          <tr class="new"><td class="seq">20</td><td><span class="act block">block</span></td><td>LAN_NET</td><td>MGMT_NET</td><td>all</td><td><span class="newrule">New</span> Any other LAN guest, logged</td></tr>
+          <tr><td class="seq">30</td><td><span class="act block">block</span></td><td>LAN_NET</td><td>HOME_LAN</td><td>all</td><td>Home network and the old way to .200, logged</td></tr>
+          <tr><td class="seq">40</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>DMZ_NET</td><td>22, 80, 443</td><td>Manage and test the DMZ</td></tr>
+          <tr><td class="seq">50</td><td><span class="act pass">pass</span></td><td>LAN_NET</td><td>! RFC1918</td><td>all</td><td>Internet</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny</td></tr>
+        </tbody></table></div>
+    </div>
+    <div class="rulecard">
+      <h3><span class="sw sw-dmz"></span>DMZ <small>vtnet3 · 10.10.20.1</small></h3>
+      <div class="tablewrap"><table class="rt">
+        <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>DMZ_NET</td><td>DMZ address</td><td>53</td><td>DNS from the gateway</td></tr>
+          <tr><td class="seq">20</td><td><span class="act block">block</span></td><td>DMZ_NET</td><td>RFC1918</td><td>all</td><td>Home, MGMT, LAN, VPN, logged</td></tr>
+          <tr><td class="seq">30</td><td><span class="act pass">pass</span></td><td>DMZ_NET</td><td>any</td><td>all</td><td>Internet</td></tr>
+        </tbody></table></div>
+    </div>
+    <div class="rulecard">
+      <h3><span class="sw sw-vpn"></span>VPN <small>wg0 · 10.10.30.1</small></h3>
+      <div class="tablewrap"><table class="rt">
+        <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr class="new"><td class="seq">10</td><td><span class="act pass">pass</span></td><td>VPN_NET</td><td>DESKTOP</td><td>22, 3389</td><td><span class="newrule">New</span> SSH and RDP to the desktop</td></tr>
+          <tr class="new"><td class="seq">20</td><td><span class="act block">block</span></td><td>VPN_NET</td><td>any</td><td>all</td><td><span class="newrule">New</span> Host, MGMT, home, DMZ, GUI: through the desktop only · <span class="q">open</span> 3</td></tr>
+        </tbody></table></div>
+    </div>
+    <div class="rulecard">
+      <h3><span class="sw sw-wan"></span>Proxmox host <small>pve_firewall · <span class="q">open</span> 4</small></h3>
+      <div class="tablewrap"><table class="rt">
+        <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr class="new"><td class="seq">10</td><td><span class="act pass">pass</span></td><td>10.10.10.11</td><td>10.10.1.2</td><td>22, 8006</td><td><span class="newrule">New</span> The desktop, seen by its own address (no NAT)</td></tr>
+          <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>192.168.1.0/24</td><td>192.168.1.200</td><td>22, 8006</td><td>Home network · break-glass · <span class="q">open</span> 1</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>host</td><td>all</td><td>Default drop</td></tr>
+        </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-changes">
+  <div class="sec-head"><div><h2 id="h-changes">What changes in the code</h2><p>From <code>main</code> to this model, in one change with a maintenance window: renumbering the bridges moves every guest's NIC and OPNsense's interface order.</p></div></div>
+  <div class="changes">
+    <article><h3>Proxmox bridges</h3><ul>
+      <li>vmbr1 becomes MGMT, host address 10.10.1.2/24, no port</li>
+      <li>vmbr2 becomes LAN, vmbr3 becomes DMZ (today vmbr1 and vmbr2)</li>
+      <li>Today's LAB bridge and 10.10.30.0/24 as LAB are removed</li>
+      <li>Host route 10.10.0.0/16 via 10.10.1.1; default gateway stays 192.168.1.1</li></ul>
+      <p class="where">stacks/10-network · bootstrap/proxmox-host</p></article>
+    <article><h3>Guests</h3><ul>
+      <li>VM 100 NICs: net0 vmbr0 (WAN), net1 vmbr1 (MGMT), net2 vmbr2 (LAN), net3 vmbr3 (DMZ)</li>
+      <li>VM 102 desktop moves to vmbr2, VM 110 centos-podman to vmbr3</li></ul>
+      <p class="where">stacks/15-firewall/main.tf · guest stacks</p></article>
+    <article><h3>OPNsense</h3><ul>
+      <li>Interfaces reassigned to the new vtnet order; MGMT 10.10.1.1/24 added</li>
+      <li>WireGuard moves to 10.10.30.0/24, peer work-laptop 10.10.30.2</li>
+      <li>Aliases MGMT_NET, MGMT_HOST added; LAB rules, DHCP and alias entries removed</li>
+      <li>Rules as above</li></ul>
+      <p class="where">stacks/15-firewall/opnsense · config/homelab.yml</p></article>
+    <article><h3>Outside the repo</h3><ul>
+      <li>work-laptop WireGuard config: Address 10.10.30.2; AllowedIPs 10.10.0.0/16 stays</li>
+      <li>Router port forward UDP 51820 → 192.168.1.201 stays</li></ul>
+      <p class="where">laptop · home router</p></article>
+  </div>
+</section>
+
+<section aria-labelledby="h-decide">
+  <div class="sec-head"><div><h2 id="h-decide">To decide</h2><p>Marked <span class="q">open</span> above. Each has a recommendation.</p></div></div>
+  <div class="decide">
+    <article><h3>1 · Home network → host (192.168.1.200)</h3><p>Every home device reaches the host directly on vmbr0; no OPNsense rule sees it. Only pve_firewall could narrow it.</p><p class="rec">Recommendation: keep it. It is the way into the host when OPNsense is down; narrow it to one home device later if wanted.</p></article>
+    <article><h3>2 · OPNsense GUI from the home network</h3><p>WAN 20 lets any home device open the GUI on 192.168.1.201.</p><p class="rec">Recommendation: drop WAN 20 once the desktop path works, and keep the GUI on LAN 5 only.</p></article>
+    <article><h3>3 · How far the VPN reaches</h3><p>Today's proposal: the desktop only (SSH, RDP). The DMZ apps would be reached by going through the desktop.</p><p class="rec">Recommendation: desktop only, add DMZ :443 later if needed.</p></article>
+    <article><h3>4 · Turn on pve_firewall</h3><p>Off today. On, it repeats "only the desktop" on the host itself, by its real address, now that MGMT has no NAT.</p><p class="rec">Recommendation: turn it on in the same change, with rule 20 so the home network keeps its way in.</p></article>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>Source of the drawing: <code>docs/homelab-topology.drawio</code>. Addresses and MACs from the repository; the nic0 MAC is not verified live.</p>
+</footer>
+</main>
+<script>
+(function () {
+  // Points are in the SVG's own coordinates (viewBox 0 0 1200 900), along the drawn links.
+  const DESK_UP  = [[233,742],[233,670],[233,630],[660,630],[660,552],[660,512]];
+  const DMZ_UP   = [[599,742],[599,670],[599,650],[680,650],[680,552],[680,512]];
+  const TO_LAN   = [[660,512],[660,552],[660,630],[233,630],[233,670],[233,742]];
+  const TO_DMZ   = [[680,512],[680,552],[680,650],[599,650],[599,670],[599,742]];
+  const TO_HOST  = [[660,512],[396,512]];
+  const WAN_OUT  = [[690,512],[690,414],[690,340],[655,340],[655,248],[655,208],[600,208],[600,168],[600,100]];
+  const VPN_IN   = [[892,65],[600,65],[600,168],[600,208],[655,208],[655,248],[655,340],[690,340],[690,414],[690,512]];
+  const LAP_IN   = [[1005,266],[1005,208],[710,208],[600,208]];
+  const R_TO_HOST= [[545,208],[545,248],[545,343],[337,343],[337,437]];
+  const LAP_WAN  = [[1005,266],[1005,208],[710,208],[655,208],[655,248],[655,340],[690,340],[690,414],[690,474]];
+  const cat = (...a) => a.flat();
+
+  const FLOWS = [
+    { group: 'Management', id: 'desktop-host', ok: true, name: 'Desktop → Proxmox host',
+      pts: cat(DESK_UP, TO_HOST), nodes: ['desk','pf','host'],
+      steps: [[233,700],[660,600],[660,512],[430,512]],
+      proto: 'TCP 22 (SSH, Ansible) · TCP 8006 (API, web UI) · to 10.10.1.2',
+      sum: 'The one way into the host from the lab, over the management network. No NAT: the host sees 10.10.10.11.',
+      hops: [
+        'Desktop 10.10.10.11 sends to its gateway 10.10.10.1 on vmbr2: 10.10.1.2 is not on the LAN.',
+        'OPNsense, LAN rule 10: <b class="rule">DESKTOP → MGMT_HOST · 22, 8006 · pass</b>. Any other LAN guest hits rule 20 and is blocked.',
+        'pf routes it out of MGMT 10.10.1.1 onto vmbr1, unchanged: source stays 10.10.10.11.',
+        'Host 10.10.1.2 answers after its own check (pve_firewall rule 10). The reply goes back via the host\'s route 10.10.0.0/16 → 10.10.1.1.'
+      ],
+      note: 'From the VPN this is the second half: SSH or RDP to the desktop first, then this.' },
+
+    { group: 'Management', id: 'desktop-oldhost', ok: false, name: 'Desktop → host at 192.168.1.200',
+      pts: DESK_UP, nodes: ['desk','pf'], block: [680,512],
+      steps: [[233,700],[660,600]],
+      proto: 'any · to 192.168.1.200',
+      sum: 'The old route, through the WAN and NAT, is closed so that MGMT is the only way.',
+      hops: [
+        'Desktop sends to 10.10.10.1: 192.168.1.200 is not on the LAN.',
+        'OPNsense, LAN rule 30: <b class="rule">LAN_NET → HOME_LAN · block, logged</b>. Nothing from the LAN reaches the home network, the host\'s .200 included.'
+      ] },
+
+    { group: 'Management', id: 'dmz-host', ok: false, name: 'DMZ → Proxmox host',
+      pts: DMZ_UP, nodes: ['podman','pf'], block: [680,512],
+      steps: [[599,700],[680,600]],
+      proto: 'any · to 10.10.1.2 or 192.168.1.200',
+      sum: 'A guest that faces the internet never gets near the host.',
+      hops: [
+        'centos-podman 10.10.20.10 sends to its gateway 10.10.20.1 on vmbr3.',
+        'OPNsense, DMZ rule 20: <b class="rule">DMZ_NET → RFC1918 · block, logged</b>. MGMT, home, LAN and VPN are all private ranges.'
+      ] },
+
+    { group: 'Remote (VPN)', id: 'vpn-desktop', ok: true, name: 'VPN laptop → desktop',
+      pts: cat(VPN_IN, [[660,512]], TO_LAN), nodes: ['vpn','vtun','inet','router','fw','pf','desk'],
+      steps: [[760,65],[600,140],[690,380],[690,512],[233,700]],
+      proto: 'Tunnel: UDP 51820 · inside it TCP 22 (SSH), TCP 3389 (RDP) to 10.10.10.11',
+      sum: 'From anywhere to the desktop, then on to the host from there.',
+      hops: [
+        'The laptop, on any internet connection, sends encrypted WireGuard packets to the home\'s public IP, UDP 51820. AllowedIPs 10.10.0.0/16: only lab traffic goes into the tunnel.',
+        'Home router: port forward UDP 51820 → 192.168.1.201, over nic0 and vmbr0 to OPNsense\'s WAN.',
+        'OPNsense, WAN rule 10: <b class="rule">any → WAN address · UDP 51820 · pass</b>.',
+        'wg0 decrypts it: the packet is now 10.10.30.2 → 10.10.10.11. VPN rule 10: <b class="rule">VPN_NET → DESKTOP · 22, 3389 · pass</b>.',
+        'Out of LAN 10.10.10.1 onto vmbr2, to the desktop.'
+      ],
+      note: 'The laptop\'s tunnel address 10.10.30.2 is drawn in the VPN box; physically the packets came through the router and the WAN.' },
+
+    { group: 'Remote (VPN)', id: 'vpn-host', ok: false, name: 'VPN laptop → Proxmox host',
+      pts: VPN_IN, nodes: ['vpn','vtun','inet','router','fw','pf'], block: [690,512],
+      steps: [[760,65],[600,140],[690,380],[690,480]],
+      proto: 'any · to 10.10.1.2 or 192.168.1.200',
+      sum: 'Not directly: from the VPN the host is reached through the desktop.',
+      hops: [
+        'The laptop sends through the tunnel to the home\'s public IP, UDP 51820.',
+        'Home router forwards it to 192.168.1.201.',
+        'WAN rule 10 lets the tunnel in.',
+        'wg0 decrypts it; VPN rule 20: <b class="rule">VPN_NET → any · block, logged</b>. Only the desktop (rule 10) is open.'
+      ],
+      note: 'Instead: <code>ssh -J ubuntu@10.10.10.11 root@10.10.1.2</code>, or RDP to the desktop and its browser on https://10.10.1.2:8006.' },
+
+    { group: 'Home network', id: 'home-host', ok: true, name: 'Laptop at home → host',
+      pts: cat(LAP_IN, R_TO_HOST), nodes: ['lapHome','router','host'],
+      steps: [[1005,236],[545,300]],
+      proto: 'TCP 22, 8006 · to 192.168.1.200',
+      sum: 'At home the laptop is a home device: it reaches the host directly, without OPNsense. Same for any other home device.',
+      hops: [
+        'Over Wi-Fi or a cable into the home router, which is the home network\'s switch.',
+        'Router → nic0 → vmbr0 → host 192.168.1.200. No firewall rule on the way; only pve_firewall rule 20 on the host.'
+      ],
+      note: 'This is also the way in when OPNsense is down. See "To decide", 1.' },
+
+    { group: 'Home network', id: 'home-lab', ok: false, name: 'Home network → LAN, DMZ, MGMT',
+      pts: LAP_WAN, nodes: ['lapHome','router','fw'], block: [690,440],
+      steps: [[1005,236],[655,300]],
+      proto: 'any · to 10.10.0.0/16',
+      sum: 'The supernet is closed to the home network.',
+      hops: [
+        'A home device has no route to 10.10.0.0/16; even with one pointing at 192.168.1.201, it ends here.',
+        'OPNsense WAN: no rule passes it, <b class="rule">default deny</b>. Only UDP 51820 and the GUI (rule 20) are open on WAN.'
+      ] },
+
+    { group: 'Home network', id: 'host-internet', ok: true, name: 'Proxmox host → internet',
+      pts: [[337,437],[337,343],[545,343],[545,248],[545,208],[600,208],[600,168],[600,100]], nodes: ['host','router','inet'],
+      steps: [[337,400],[600,140]],
+      proto: 'package updates, NTP, DNS · from 192.168.1.200',
+      sum: 'The host does not depend on OPNsense for its own updates.',
+      hops: [
+        'Host 192.168.1.200 uses its default gateway, the home router 192.168.1.1, over vmbr0 and nic0.',
+        'Router NAT to the public IP, out to the internet.'
+      ] },
+
+    { group: 'Internet and DMZ', id: 'desktop-internet', ok: true, name: 'Desktop → internet',
+      pts: cat(DESK_UP, [[690,512]], WAN_OUT), nodes: ['desk','pf','fw','router','inet'],
+      steps: [[233,700],[660,600],[690,380],[600,140]],
+      proto: 'any · to a public address',
+      sum: 'Out through two NATs: OPNsense, then the home router.',
+      hops: [
+        'Desktop sends to 10.10.10.1.',
+        'LAN rule 50: <b class="rule">LAN_NET → ! RFC1918 · pass</b>.',
+        'Outbound NAT to 192.168.1.201, out of WAN over vmbr0 and nic0.',
+        'Home router NAT to the public IP, out to the internet.'
+      ] },
+
+    { group: 'Internet and DMZ', id: 'desktop-dmz', ok: true, name: 'Desktop → DMZ',
+      pts: cat(DESK_UP, [[680,512]], TO_DMZ), nodes: ['desk','pf','podman'],
+      steps: [[233,700],[660,600],[599,700]],
+      proto: 'TCP 22, 80, 443 · to 10.10.20.10',
+      sum: 'Managing and testing the DMZ apps from the desktop.',
+      hops: [
+        'Desktop sends to 10.10.10.1.',
+        'LAN rule 40: <b class="rule">DESKTOP → DMZ_NET · 22, 80, 443 · pass</b>.',
+        'Out of DMZ 10.10.20.1 onto vmbr3, to centos-podman.'
+      ] },
+
+    { group: 'Internet and DMZ', id: 'dmz-internet', ok: true, name: 'DMZ → internet',
+      pts: cat(DMZ_UP, [[690,512]], WAN_OUT), nodes: ['podman','pf','fw','router','inet'],
+      steps: [[599,700],[680,600],[690,380],[600,140]],
+      proto: 'any · to a public address',
+      sum: 'The DMZ may go out, never in.',
+      hops: [
+        'centos-podman sends to 10.10.20.1.',
+        'DMZ rule 30: <b class="rule">DMZ_NET → any · pass</b> (private ranges already stopped by rule 20).',
+        'Outbound NAT to 192.168.1.201, out of WAN.',
+        'Home router NAT to the public IP.'
+      ] }
+  ];
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const layer = document.getElementById('flowlayer');
+  const picker = document.getElementById('flowpicker');
+  const hopsEl = document.getElementById('hops');
+  const topo = document.getElementById('topo');
+  const el = (n, a) => { const e = document.createElementNS(svgNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const esc = s => s;
+
+  // picker
+  const groups = {};
+  FLOWS.forEach(f => { (groups[f.group] = groups[f.group] || []).push(f); });
+  Object.keys(groups).forEach(g => {
+    const row = document.createElement('div'); row.className = 'flowgroup';
+    const lab = document.createElement('span'); lab.textContent = g; row.appendChild(lab);
+    groups[g].forEach(f => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'flowbtn'; b.dataset.flow = f.id;
+      b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = '<span class="dot ' + (f.ok ? 'ok' : 'bad') + '"></span>' + f.name + (f.ok ? '' : ' (blocked)');
+      b.addEventListener('click', () => show(f.id));
+      row.appendChild(b);
+    });
+    picker.appendChild(row);
+  });
+
+  function show(id) {
+    const f = FLOWS.find(x => x.id === id) || FLOWS[0];
+    picker.querySelectorAll('.flowbtn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.flow === f.id)));
+    topo.querySelectorAll('.lit, .lit-bad').forEach(n => n.classList.remove('lit', 'lit-bad'));
+    f.nodes.forEach(n => { const s = topo.querySelector('[data-node="' + n + '"]'); if (s) s.classList.add(f.ok ? 'lit' : 'lit-bad'); });
+    layer.textContent = '';
+    const d = 'M' + f.pts.map(p => p.join(',')).join(' L');
+    layer.appendChild(el('path', { class: 'fp-halo', d }));
+    layer.appendChild(el('path', { class: 'fp ' + (f.ok ? 'ok' : 'bad'), d, 'marker-end': f.ok ? 'url(#ah-ok)' : '' }));
+    if (f.block) {
+      const [x, y] = f.block, r = 11;
+      layer.appendChild(el('circle', { cx: x, cy: y, r: 17, fill: 'var(--panel)', stroke: 'var(--bad)', 'stroke-width': 2 }));
+      layer.appendChild(el('path', { class: 'xmark', d: `M${x-r+3},${y-r+3} L${x+r-3},${y+r-3} M${x+r-3},${y-r+3} L${x-r+3},${y+r-3}` }));
+    }
+    f.steps.forEach((p, i) => {
+      const g = el('g', { class: 'badge ' + (f.ok ? 'ok' : 'bad') });
+      g.appendChild(el('circle', { cx: p[0], cy: p[1], r: 11 }));
+      const t = el('text', { x: p[0], y: p[1] + 4, 'text-anchor': 'middle' }); t.textContent = i + 1;
+      g.appendChild(t); layer.appendChild(g);
+    });
+    hopsEl.innerHTML =
+      '<div class="hop' + (f.ok ? '' : ' bad') + '"><div>' +
+      '<span class="verdict ' + (f.ok ? 'ok' : 'bad') + '">' + (f.ok ? 'Allowed' : 'Blocked') + '</span>' +
+      '<h3>' + f.name + '</h3><p class="sum">' + f.sum + '</p><p class="proto">' + f.proto + '</p></div>' +
+      '<div><ol>' + f.hops.map(h => '<li><span>' + h + '</span></li>').join('') + '</ol>' +
+      (f.note ? '<p class="note">' + f.note + '</p>' : '') + '</div></div>';
+  }
+  show('desktop-host');
+})();
+</script>
+</body>
+</html>
