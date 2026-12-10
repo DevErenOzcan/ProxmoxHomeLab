@@ -1,14 +1,15 @@
 # =============================================================================
-# 10-network - the guest bridges vmbr1-vmbr3
+# 10-network - the bridges behind the firewall: vmbr1 MGMT, vmbr2 LAN, vmbr3 DMZ
 # =============================================================================
-# The internal segments behind the firewall VM: no physical port, and no host
-# address, IPv4 or IPv6 - the only way in or out is through the firewall.
-# vmbr0, the home network on nic0, is the installer's and stays out of
-# Terraform: a mistake there cuts the host off.
+# No physical port: the only way in or out is through the firewall VM. The
+# host has one address here, on MGMT (networks.mgmt.host_address), and none
+# on LAN or DMZ. vmbr0, the home network on nic0, is the installer's and
+# stays out of Terraform: a mistake there cuts the host off.
 #
-# What the bridges cannot say about themselves - the host's IPv6 off on
-# them, guests isolated from each other in the DMZ and LAB - is the host's
-# Ansible (bootstrap/proxmox-host, guest_isolation), from the same
+# What the bridges cannot say about themselves - the host's route to the
+# 10.10.x segments through the firewall, the host's IPv6 off on them, guests
+# isolated from each other in the DMZ - is the host's Ansible
+# (bootstrap/proxmox-host, guest_isolation and mgmt_route), from the same
 # config/homelab.yml.
 #
 # Applied before any VM stack: every VM's NIC names one of these.
@@ -30,6 +31,8 @@ resource "proxmox_network_linux_bridge" "guest" {
   name      = each.value.bridge
   comment   = each.value.comment
   autostart = true
-  # No ports, no address: the firewall VM's NIC is the segment's gateway.
-  ports = []
+  # No ports: the firewall VM's NIC is the segment's gateway. An address
+  # only where the host is a member (MGMT).
+  ports   = []
+  address = try("${each.value.host_address}/${split("/", each.value.cidr)[1]}", null)
 }

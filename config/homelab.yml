@@ -14,12 +14,19 @@ proxmox:
   endpoint: https://192.168.1.200:8006/
 
 # --- Networks ----------------------------------------------------------------
-# vmbr0 is the installer's bridge on the laptop's only NIC (nic0), on the home
-# network. vmbr1-3 have no port and the host has no address on them: the only
-# way in or out is the firewall VM, whose NIC number on each is firewall_nic.
+# docs/network/network-map-2026-12.html draws this.
 #
+# vmbr0 is the installer's bridge on the laptop's only NIC (nic0), on the home
+# network. vmbr1-3 have no port: the only way in or out is the firewall VM,
+# whose NIC number on each is firewall_nic. The host has an address on MGMT
+# only (host_address), with a route to every 10.10.x segment through the
+# firewall (host_routes); its default gateway stays the home router.
+#
+# if:       OPNsense's own name for the segment (render-config.py assigns it,
+#           the firewall's rules name it). wan, lan and optN are fixed by
+#           OPNsense; opt2 was LAB and is not reused.
 # isolated: guests on the bridge may only talk to the firewall's port, never
-# to each other (an nftables bridge rule on the host - guest_isolation role).
+#           to each other (an nftables bridge rule on the host - guest_isolation role).
 # dhcp:     the pool the firewall hands out on the segment; none without it
 #           (stacks/15-firewall/opnsense).
 networks:
@@ -28,35 +35,40 @@ networks:
     cidr: 192.168.1.0/24
     gateway: 192.168.1.1
     firewall_nic: 0
-  lan:
+    if: wan
+  mgmt:
     bridge: vmbr1
+    cidr: 10.10.1.0/24
+    gateway: 10.10.1.1
+    firewall_nic: 1
+    if: opt3
+    isolated: false
+    host_address: 10.10.1.2
+    host_routes: [10.10.0.0/16]
+    comment: MGMT 10.10.1.0/24 - the host and the firewall, where the home network and the lab meet
+  lan:
+    bridge: vmbr2
     cidr: 10.10.10.0/24
     gateway: 10.10.10.1
-    firewall_nic: 1
+    firewall_nic: 2
+    if: lan
     isolated: false
     dhcp: { from: 10.10.10.100, to: 10.10.10.245 }
-    comment: LAN 10.10.10.0/24 - trusted guests, gateway on the firewall
+    comment: LAN 10.10.10.0/24 - the desktop, gateway on the firewall
   dmz:
-    bridge: vmbr2
+    bridge: vmbr3
     cidr: 10.10.20.0/24
     gateway: 10.10.20.1
-    firewall_nic: 2
-    isolated: true
-    comment: DMZ 10.10.20.0/24 - services meant to be published, gateway on the firewall
-  lab:
-    bridge: vmbr3
-    cidr: 10.10.30.0/24
-    gateway: 10.10.30.1
     firewall_nic: 3
+    if: opt1
     isolated: true
-    dhcp: { from: 10.10.30.100, to: 10.10.30.199 }
-    comment: LAB 10.10.30.0/24 - experiments and quarantine, gateway on the firewall
+    comment: DMZ 10.10.20.0/24 - the apps; nothing in, nothing out but DNS
 
 # --- Remote access -----------------------------------------------------------
-# WireGuard on the firewall (docs/decisions/0011): a road-warrior tunnel into
-# the internal 10.10.x segments from anywhere; of 192.168.x only the Proxmox
-# host's SSH and web UI. Not a bridge, so not
-# under networks: above; the tunnel exists only inside OPNsense.
+# WireGuard on the firewall (docs/decisions/0013): a full tunnel. A device in
+# it reaches the desktop (SSH, RDP) and, through home, the internet - nothing
+# else in the lab or at home. Not a bridge, so not under networks: above; the
+# tunnel exists only inside OPNsense.
 #
 # The home router forwards UDP <port> to the firewall's WAN address
 # (vms.firewall.address); that one step is outside this repository.
@@ -68,11 +80,11 @@ networks:
 remote_access:
   wireguard:
     port: 51820
-    cidr: 10.10.40.0/24
-    address: 10.10.40.1
+    cidr: 10.10.30.0/24
+    address: 10.10.30.1
     peers:
       - name: work-laptop
-        address: 10.10.40.2
+        address: 10.10.30.2
         public_key: ""
 
 # --- VMs ---------------------------------------------------------------------

@@ -8,9 +8,9 @@
 #   base      package repositories, dist-upgrade, packages, kernel headers
 #   storage   local's content types, backup/export volumes, vmdata, data disks
 #   backup    the nightly backup job and the export-backups command
-#   network   the host's IPv6 off on the guest bridges, guest isolation
-#             (the bridges themselves are Terraform's: stacks/10-network)
-#   firewall  the host firewall (written, off until enabled - README.md)
+#   network   the host's route into the lab over MGMT, its IPv6 off on the
+#             guest bridges, guest isolation (the bridges themselves are
+#             Terraform's: stacks/10-network)
 #   gpu       IOMMU, vfio-pci, vendor-reset (takes effect after a reboot)
 #   laptop    keep running with the lid closed
 #
@@ -44,15 +44,10 @@
   hosts: proxmox
   vars_files: *shared
   roles:
+    - role: mgmt_route
+      tags: [network]
     - role: guest_isolation
       tags: [network]
-
-- name: Host firewall
-  hosts: proxmox
-  vars_files: *shared
-  roles:
-    - role: pve_firewall
-      tags: [firewall]
 
 # One play on purpose: both roles notify the initramfs handler in pve_common,
 # and within one play it runs once.

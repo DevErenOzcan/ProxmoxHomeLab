@@ -8,9 +8,13 @@ gateway.
 | NIC | Bridge | Segment | OPNsense | Address |
 |---|---|---|---|---|
 | net0 | vmbr0 | WAN | `wan`, vtnet0 | 192.168.1.201 |
-| net1 | vmbr1 | LAN | `lan`, vtnet1 | 10.10.10.1 |
-| net2 | vmbr2 | DMZ | `opt1`, vtnet2 | 10.10.20.1 |
-| net3 | vmbr3 | LAB | `opt2`, vtnet3 | 10.10.30.1 |
+| net1 | vmbr1 | MGMT | `opt3`, vtnet1 | 10.10.1.1 |
+| net2 | vmbr2 | LAN | `lan`, vtnet2 | 10.10.10.1 |
+| net3 | vmbr3 | DMZ | `opt1`, vtnet3 | 10.10.20.1 |
+
+`opt2` was LAB until December 2026 and is not reused. The rules are the ones
+in [docs/network/network-map-2026-12.html](../../docs/network/network-map-2026-12.html)
+([docs/decisions/0013](../../docs/decisions/0013-network-model-2026-12.md)).
 
 Built from nothing with no step at the console
 ([docs/decisions/0009](../../docs/decisions/0009-firewall-automated-install.md)):
@@ -19,7 +23,7 @@ Built from nothing with no step at the console
 |---|---|---|
 | Image | the official OPNsense nano image, SHA-256 checked | Terraform, `main.tf` |
 | VM | VM 100, four NICs with pinned MACs | Terraform, `main.tf` |
-| First boot | `config.xml` from `config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, management from the home network | [`tools/opnsense/render-config.py`](../../tools/opnsense/render-config.py), imported by [`import-config.py`](../../tools/opnsense/import-config.py) |
+| First boot | `config.xml` from `config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, anti-lockout off, management from the home network | [`tools/opnsense/render-config.py`](../../tools/opnsense/render-config.py), imported by [`import-config.py`](../../tools/opnsense/import-config.py) |
 | Configuration | aliases, rules, source NAT, WireGuard, DNS, DHCP, guest agent | Ansible over the API, [`opnsense/`](opnsense) |
 
 The version is pinned in `variables.tf` (`opnsense_version`,
@@ -117,13 +121,13 @@ if the running firewall's hostname or interfaces differ from what
 
 ## Remote access (WireGuard)
 
-A road-warrior tunnel into the home network from anywhere
-([docs/decisions/0011](../../docs/decisions/0011-remote-access-wireguard.md)).
+A full tunnel home from anywhere
+([docs/decisions/0013](../../docs/decisions/0013-network-model-2026-12.md)).
 The firewall listens on UDP `51820` on its WAN leg; a device in the tunnel
-(`10.10.40.0/24`) reaches only the internal `10.10.x` segments (LAN, DMZ,
-LAB) and the firewall on its `10.10.x` addresses. Of `192.168.0.0/16` only
-the Proxmox host's SSH and web UI (`192.168.1.200`, TCP 22 and 8006); the
-rest of the home network, the desktop included, is blocked. Settings:
+(`10.10.30.0/24`) reaches the desktop (`10.10.10.11`, SSH and RDP) and the
+internet, which sees the home's public address. Nothing else: not the host,
+not the firewall, not the DMZ, not the home network; the DMZ apps are reached
+from the desktop. Settings:
 `config/homelab.yml`, `remote_access.wireguard`. The instance, peers, rules
 and source NAT are written by the usual `opnsense/site.yml` run.
 
@@ -149,21 +153,21 @@ and source NAT are written by the usual `opnsense/site.yml` run.
    ```ini
    [Interface]
    PrivateKey = <the device's own private key>
-   Address = 10.10.40.2/32
+   Address = 10.10.30.2/32
+   DNS = 1.1.1.1
 
    [Peer]
    PublicKey = <public_key from .generated/wireguard-server.json>
    Endpoint = <the home's public address>:51820
-   AllowedIPs = 10.10.0.0/16, 192.168.1.200/32
+   AllowedIPs = 0.0.0.0/0
    PersistentKeepalive = 25
    ```
 
-   `AllowedIPs` is the internal segments and the host alone, not the whole
-   `192.168.1.0/24`: the device's own local network (a hotel, a hotspot)
-   often uses that range too and keeps working.
+   A public DNS server: the firewall's own resolver is not open to the
+   tunnel. Speed is bounded by the home connection's upload.
 
-Then `ssh root@192.168.1.200`, `https://192.168.1.200:8006` and the 10.10.x
-segments work from anywhere.
+Then `ssh` and RDP to `10.10.10.11` work from anywhere; from the desktop, the
+host (`10.10.1.2`), the firewall and the DMZ.
 
 ### Good to know
 

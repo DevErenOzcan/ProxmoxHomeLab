@@ -1,7 +1,8 @@
 # 0011 - Remote access: WireGuard on the firewall
 
-**Status:** Accepted, 2026-12-07; amended the same day (see *Amendment*).
-Written, not yet applied: the first run waits for access to the home network.
+**Status:** Superseded by [0013](0013-network-model-2026-12.md), 2026-12-10:
+WireGuard on OPNsense stays; the tunnel is now full and reaches only the
+desktop. Accepted 2026-12-07; amended the same day (see *Amendment*).
 
 ## Context
 

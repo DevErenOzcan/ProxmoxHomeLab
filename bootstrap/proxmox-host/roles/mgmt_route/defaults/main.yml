@@ -1,0 +1,7 @@
+---
+# The host's routes into the lab, from config/homelab.yml: every network with
+# host_address (MGMT), each of its host_routes through that network's gateway
+# (the firewall). The default gateway stays the home router.
+mgmt_route_networks: >-
+  {{ networks | dict2items | selectattr('value.host_address', 'defined')
+     | map(attribute='value') | list }}

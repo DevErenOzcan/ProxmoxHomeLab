@@ -25,10 +25,6 @@
 # By /dev/disk/by-id, never nvme0n1/nvme1n1: those names can swap between boots.
 pve_storage_data_device: /dev/disk/by-id/nvme-INTEL_SSDPEKNW512GZL_PHKA215401EP512A
 
-# --- Host firewall -----------------------------------------------------------
-# Off until tried by hand: README.md, "The host's firewall".
-pve_firewall_enabled: false
-
 # --- GPU passthrough ---------------------------------------------------------
 # Bound to vfio-pci here; which VM gets which function is Terraform's
 # (stacks/20-desktop). 06:00.3/.4, the USB controllers, are not in this list:

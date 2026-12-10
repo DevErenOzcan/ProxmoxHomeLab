@@ -6,10 +6,10 @@
 # segment's gateway. Every packet between the home network and the lab
 # crosses it.
 #
-#   net0  vmbr0  WAN   192.168.1.201
-#   net1  vmbr1  LAN   10.10.10.1
-#   net2  vmbr2  DMZ   10.10.20.1
-#   net3  vmbr3  LAB   10.10.30.1
+#   net0  vmbr0  WAN   192.168.1.201   wan
+#   net1  vmbr1  MGMT  10.10.1.1       opt3
+#   net2  vmbr2  LAN   10.10.10.1      lan
+#   net3  vmbr3  DMZ   10.10.20.1      opt1
 #
 # OPNsense numbers its interfaces (vtnet0-3) by slot, so the order above is
 # what its configuration depends on. The MACs are pinned; the host's guest
@@ -86,7 +86,7 @@ module "firewall" {
   vm_id       = local.vm.id
   name        = local.vm.name
   node        = local.node
-  description = "OPNsense ${var.opnsense_version} firewall: WAN on the home network, gateway of LAN, DMZ and LAB. Managed by Terraform (stacks/15-firewall)."
+  description = "OPNsense ${var.opnsense_version} firewall: WAN on the home network, gateway of MGMT, LAN and DMZ. Managed by Terraform (stacks/15-firewall)."
   tags        = ["firewall", "opnsense", "terraform"]
 
   cores     = 2
@@ -105,9 +105,9 @@ module "firewall" {
 
   networks = [
     { bridge = local.net.home.bridge, mac_address = "BC:24:11:25:C8:BD" },
-    { bridge = local.net.lan.bridge, mac_address = "BC:24:11:05:38:60" },
-    { bridge = local.net.dmz.bridge, mac_address = "BC:24:11:80:96:36" },
-    { bridge = local.net.lab.bridge, mac_address = "BC:24:11:7E:9B:12" },
+    { bridge = local.net.mgmt.bridge, mac_address = "BC:24:11:05:38:60" },
+    { bridge = local.net.lan.bridge, mac_address = "BC:24:11:80:96:36" },
+    { bridge = local.net.dmz.bridge, mac_address = "BC:24:11:7E:9B:12" },
   ]
 
   vga = "serial0"

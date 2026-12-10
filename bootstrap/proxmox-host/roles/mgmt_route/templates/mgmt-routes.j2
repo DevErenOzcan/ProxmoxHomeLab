@@ -1,0 +1,13 @@
+# Managed by ansible (mgmt_route role) - edits here are overwritten.
+#
+# ifupdown2 merges this stanza with the bridge's own in /etc/network/interfaces
+# (Terraform's, stacks/10-network): the route comes up and goes down with the
+# bridge, and the host answers the lab through the firewall instead of the
+# home router.
+{% for net in mgmt_route_networks %}
+iface {{ net.bridge }}
+{% for route in net.host_routes | default([]) %}
+	up ip route replace {{ route }} via {{ net.gateway }} dev {{ net.bridge }}
+	down ip route del {{ route }} via {{ net.gateway }} dev {{ net.bridge }} || true
+{% endfor %}
+{% endfor %}

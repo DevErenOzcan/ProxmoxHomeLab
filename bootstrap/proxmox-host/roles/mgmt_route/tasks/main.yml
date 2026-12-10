@@ -1,0 +1,38 @@
+---
+# The host's route to the 10.10.x segments through the firewall's MGMT leg
+# (docs/network/network-map-2026-12.html). The address on the bridge is
+# Terraform's (stacks/10-network); the route is not in its bridge resource,
+# so it lives here, next to the bridge, in /etc/network/interfaces.d.
+
+- name: mgmt_route | Routes in interfaces.d
+  ansible.builtin.template:
+    src: mgmt-routes.j2
+    dest: /etc/network/interfaces.d/mgmt-routes
+    owner: root
+    group: root
+    mode: "0644"
+  register: mgmt_route_file
+
+- name: mgmt_route | Which bridges have their address yet
+  ansible.builtin.command: "ip -4 -o addr show dev {{ item.bridge }}"
+  loop: "{{ mgmt_route_networks }}"
+  loop_control:
+    label: "{{ item.bridge }}"
+  register: mgmt_route_addr
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Right away, without reloading the network: ifreload -a would touch every
+# bridge. On a fresh host the bridge has no address until stacks/10-network
+# runs; then ifupdown2 adds the route from the file above. "replace" is
+# idempotent, so the task reports a change only with the file.
+- name: mgmt_route | Routes on the running host
+  ansible.builtin.command: "ip route replace {{ item.1 }} via {{ item.0.item.gateway }} dev {{ item.0.item.bridge }}"
+  loop: >-
+    {{ mgmt_route_addr.results
+       | selectattr('stdout', 'search', 'inet ')
+       | subelements('item.host_routes', skip_missing=True) }}
+  loop_control:
+    label: "{{ item.1 }} via {{ item.0.item.gateway }}"
+  changed_when: mgmt_route_file is changed

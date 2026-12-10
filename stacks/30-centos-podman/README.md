@@ -6,7 +6,7 @@ the [`images/centos-podman`](../../images/centos-podman/README.md) image; this s
 only the VM:
 
 - 2 cores, 4 GB RAM, a 20 GB OS disk (`local-lvm`, not backed up)
-- in the DMZ (`vmbr2`), `10.10.20.10`: everything meant for the outside runs
+- in the DMZ (`vmbr3`), `10.10.20.10`: everything meant for the outside runs
   here, and even when compromised it reaches neither the LAN, nor the home
   network, nor its DMZ neighbours
 - identity by cloud-init: address, user `admin`, the controller's SSH key

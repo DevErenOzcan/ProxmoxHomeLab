@@ -5,9 +5,10 @@
 
 Starts from OPNsense's own default configuration for the release that
 stacks/15-firewall pins, and fills in what config/homelab.yml says: hostname
-and domain, vtnet0-3 assigned as WAN/LAN/DMZ/LAB with their addresses, the
-WAN gateway, SSH with a key, an API user for opnsense/site.yml, kTLS off, and
-HTTPS + SSH to the firewall from the home network. Everything else (aliases,
+and domain, vtnet0-3 assigned as WAN/MGMT/LAN/DMZ with their addresses (the
+interface names come from networks[*].if), the WAN gateway, SSH with a key,
+an API user for opnsense/site.yml, kTLS off, anti-lockout off, and HTTPS +
+SSH to the firewall from the home network. Everything else (aliases,
 rules, DNS, DHCP, the guest agent) is opnsense/site.yml's, over the API.
 
 Secrets come from the environment and are only ever written as hashes:
@@ -41,8 +42,8 @@ STACK = REPO / "stacks" / "15-firewall"
 OUT = STACK / ".generated"
 DEFAULT_XML = "https://raw.githubusercontent.com/opnsense/core/{version}/src/etc/config.xml.sample"
 API_USER, API_UID = "automation", 2000
-# OPNsense's own interface names for the segments in config/homelab.yml.
-IF_NAMES = {"home": "wan", "lan": "lan", "dmz": "opt1", "lab": "opt2"}
+# GUI descriptions; the internal names (wan, lan, optN) are networks[*].if.
+DESCR = {"home": "WAN"}
 
 
 def opnsense_version() -> str:
@@ -137,10 +138,10 @@ def main():
     for child in list(ifs):
         ifs.remove(child)
     for key, net in hl["networks"].items():
-        e = sub(ifs, IF_NAMES[key])
+        e = sub(ifs, net["if"])
         sub(e, "enable", "1")
         sub(e, "if", f"vtnet{net['firewall_nic']}")
-        sub(e, "descr", "WAN" if key == "home" else key.upper())
+        sub(e, "descr", DESCR.get(key, key.upper()))
         prefix = ip_network(net["cidr"]).prefixlen
         if key == "home":
             sub(e, "ipaddr", fw["address"])
@@ -161,6 +162,11 @@ def main():
                  ("gateway", home["gateway"]), ("defaultgw", 1), ("monitor_disable", 1),
                  ("priority", 255), ("weight", 1)]:
         sub(gw, k, v)
+
+    # --- anti-lockout off: on LAN only the desktop reaches the GUI (LAN 10,
+    # opnsense/site.yml). The home network keeps its way in on WAN below.
+    webgui = sysn.find("webgui") if sysn.find("webgui") is not None else sub(sysn, "webgui")
+    setx(webgui, "noantilockout", "1")
 
     # --- kTLS off: on 26.7 API responses over 64 KiB arrive broken with it ----
     sysctl = root.find("sysctl") if root.find("sysctl") is not None else sub(root, "sysctl")

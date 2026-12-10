@@ -22,8 +22,8 @@ are created here.
 | `base` | `base_packages` | dist-upgrade, build tools, headers for the *running* kernel |
 | `storage` | `pve_storage` | `local`'s content types; `backup` and `export` volumes on the Samsung; LVM-thin `vmdata` on the Intel; the data disks |
 | `backup` | `pve_backup` | the nightly backup job; the `export-backups` command |
-| `network` | `guest_isolation` | no host IPv6 on the guest bridges; guests in the DMZ and LAB cannot see each other |
-| `firewall` | `pve_firewall` | the host's firewall: GUI and SSH only from the machines that manage it. **Off by default.** |
+| `network` | `mgmt_route` | the host's route to `10.10.0.0/16` through the firewall's MGMT leg (`10.10.1.1`) |
+| `network` | `guest_isolation` | no host IPv6 on the guest bridges; guests in the DMZ cannot see each other |
 | `gpu` | `gpu_passthrough` | IOMMU on, both GPUs (and the Wi-Fi card) bound to `vfio-pci` |
 | `gpu` | `vendor_reset` | the DKMS module for resetting AMD GPUs between VM starts (it does not cover the Cezanne iGPU: see below) |
 | `gpu` | `pve_common` | the GRUB/initramfs handlers both GPU roles share |
@@ -132,29 +132,6 @@ export-backups
 The newest backup of each VM is copied and older ones are removed; if they
 do not fit, nothing changes.
 
-## The host's firewall
-
-The `pve_firewall` role writes `/etc/pve/firewall/cluster.fw`: the GUI (8006)
-and SSH (22) only from the firewall VM's WAN (`.201`), which the LAN segment
-(the desktop with it) and the VPN are NATed behind. Every device on the home
-network is kept out.
-
-**Off by default** (`pve_firewall_enabled: false`). A wrong address locks the
-controller out of the host, and the only way back in is the laptop's own
-keyboard: `pve-firewall stop`. Before turning it on:
-
-1. Confirm the desktop reaches the host as `192.168.1.201` (`ss -tn` on the
-   host while an SSH session from the desktop is open).
-2. Have a console on the host (the laptop's screen) ready.
-3. Set `pve_firewall_enabled: true` in `host_vars/pve1.yml`, then
-   `--tags firewall`.
-4. Try `https://192.168.1.200:8006` and SSH from the desktop; confirm another
-   device cannot reach them.
-
-Not verified: Proxmox's built-in management rules use the `local_network`
-alias, which this file narrows to the host itself. That this has no other
-effect (single node, no cluster) is assumed, not tested.
-
 ## Building it from nothing
 
 ### 1. Firmware
@@ -227,7 +204,8 @@ Then `--tags storage`.
 grep -o 'amd_iommu=on iommu=pt' /proc/cmdline
 lspci -nnk -s 01:00.0 | grep 'driver in use'      # vfio-pci
 dkms status -m vendor-reset                       # installed for the running kernel
-nft list table bridge guest_isolation             # two rules, vmbr2 and vmbr3
+nft list table bridge guest_isolation             # one rule, vmbr3 (DMZ)
+ip route get 10.10.10.11                          # via 10.10.1.1 dev vmbr1
 pvesm status                                      # local, local-lvm, backup, vmdata
 pvesm list vmdata                                 # the data disks
 pvesh get /cluster/backup                         # the homelab-data job
@@ -267,7 +245,11 @@ work on 7.0 ([docs/decisions/0010](../../docs/decisions/0010-proxmox-version.md)
 - **No `proxmox-default-headers`.** It follows PVE's default kernel, not the
   running one.
 - **No `vfio_virqfd`.** It was folded into `vfio` in kernel 6.2.
-- **The host has no address on `vmbr1`-`vmbr3`, IPv6 link-local included.**
-  With one, every guest would reach the host's 22, 8006 and 111 without
-  crossing the firewall.
+- **The host's only address behind the firewall is `10.10.1.2` on MGMT
+  (`vmbr1`), where nothing but the firewall lives.** No address on `vmbr2`
+  or `vmbr3`, IPv6 link-local included: with one, every guest would reach
+  the host's 22, 8006 and 111 without crossing the firewall. There is no host
+  firewall (no `pve_firewall` role): as long as the host is reachable from
+  the home network, anything can be fixed from there, and the OPNsense VM
+  can be rebuilt from scratch.
 - **Facts are only under `ansible_facts`** (`inject_facts_as_vars` is off).

@@ -16,5 +16,6 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0008](0008-gpu-passthrough-per-function.md) | GPU passthrough function by function | Accepted |
 | [0009](0009-firewall-automated-install.md) | The firewall is built from code, from the official image | Accepted |
 | [0010](0010-proxmox-version.md) | Proxmox VE: 9.2 now, 9.3 when convenient, no opt-in 7.3 kernel | Accepted |
-| [0011](0011-remote-access-wireguard.md) | Remote access: WireGuard on the firewall | Accepted |
+| [0011](0011-remote-access-wireguard.md) | Remote access: WireGuard on the firewall | Superseded by 0013 (what the VPN reaches) |
 | [0012](0012-desktop-in-lan.md) | The desktop lives in the LAN segment | Accepted |
+| [0013](0013-network-model-2026-12.md) | Network model 2026-12: MGMT segment, VPN to the desktop only, closed DMZ | Accepted |

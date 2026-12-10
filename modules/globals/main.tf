@@ -30,7 +30,7 @@ output "proxmox" {
 }
 
 output "networks" {
-  description = "home, lan, dmz, lab: bridge, cidr, gateway, firewall_nic, ..."
+  description = "home, mgmt, lan, dmz: bridge, cidr, gateway, firewall_nic, if, ..."
   value       = local.config.networks
 }
 
