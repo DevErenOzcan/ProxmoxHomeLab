@@ -78,10 +78,10 @@ opnsense_aliases:
     type: host
     content: ["{{ proxmox.address }}"]
     description: "The Proxmox host"
-  - name: PVE_MGMT_PORTS
-    type: port
-    content: ["22", "8006"]
-    description: "The Proxmox host's SSH and web UI"
+  - name: DESKTOP
+    type: host
+    content: ["{{ vms.desktop.address }}"]
+    description: "The desktop, the controller: the only machine that manages the host"
   - name: VPN_NET
     type: network
     content: ["{{ opnsense_wg.cidr }}"]
@@ -145,6 +145,26 @@ opnsense_rules:
     feature: wireguard
 
   # ---- LAN -----------------------------------------------------------------
+  # Of every guest, only the desktop may reach the Proxmox host
+  # (docs/decisions/0013). It arrives there as the firewall's WAN address, like
+  # all LAN traffic, so this is the only place the difference can be made.
+  - description: "Desktop may reach the Proxmox host"
+    interface: "{{ opnsense_if.lan }}"
+    sequence: 40
+    action: pass
+    direction: in
+    source_net: DESKTOP
+    destination_net: PVE_HOST
+
+  - description: "LAN must not reach the Proxmox host"
+    interface: "{{ opnsense_if.lan }}"
+    sequence: 45
+    action: block
+    direction: in
+    source_net: "{{ opnsense_segments.lan.cidr }}"
+    destination_net: PVE_HOST
+    log: true
+
   # Not logged: it matches every LAN connection.
   - description: "LAN may reach anything"
     interface: "{{ opnsense_if.lan }}"
@@ -232,21 +252,11 @@ opnsense_rules:
 
   # ---- VPN (WireGuard group) ------------------------------------------------
   # Only the internal 10.10.x segments: LAN, DMZ, LAB and the tunnel itself.
-  # Nothing in 192.168.0.0/16 - not the home network, not the firewall's own
-  # WAN address - with one exception: SSH and the web UI of the Proxmox host,
-  # which has no 10.10.x address. The firewall stays reachable on its 10.10.x
+  # Nothing in 192.168.0.0/16 - not the home network, not the Proxmox host,
+  # not the firewall's own WAN address. The host is managed from the desktop
+  # (10.10.10.11, SSH or RDP through the tunnel), never straight from a VPN
+  # device (docs/decisions/0013). The firewall stays reachable on its 10.10.x
   # addresses (10.10.40.1 in the tunnel, the segment gateways).
-  - description: "VPN may reach the Proxmox host's SSH and web UI"
-    interface: wireguard
-    sequence: 5
-    action: pass
-    direction: in
-    protocol: TCP
-    source_net: VPN_NET
-    destination_net: PVE_HOST
-    destination_port: PVE_MGMT_PORTS
-    feature: wireguard
-
   - description: "VPN must not reach the home network"
     interface: wireguard
     sequence: 10
@@ -291,26 +301,18 @@ opnsense_rules:
 opnsense_unused_rules:
   - "VPN may reach the home network"
   - "VPN may reach the LAN segment"
+  - "VPN may reach the Proxmox host's SSH and web UI"
 
 # --- source NAT -------------------------------------------------------------
-# The Proxmox host answers through the home router, which knows nothing of the
-# tunnel: VPN traffic to it leaves the WAN leg as the firewall's own address,
-# so the answers come back to it (and the host's firewall already lets that
-# address in). The 10.10.x segments need none of this, their gateway is the
-# firewall.
-opnsense_snat_rules:
-  - description: "VPN to the Proxmox host, as the firewall's WAN address"
-    interface: "{{ opnsense_if.wan }}"
-    sequence: 100
-    source_net: VPN_NET
-    destination_net: PVE_HOST
-    target: "{{ vms.firewall.address }}"
-    feature: wireguard
+# None: the VPN reaches nothing on the home network, and the LAN's way to the
+# host (the desktop's) is the automatic outbound NAT on WAN.
+opnsense_snat_rules: []
 
 # Source NAT rules to delete from the firewall, by description. Empty once
 # nothing is pending.
 opnsense_unused_snat_rules:
   - "VPN to the home network, as the firewall's WAN address"
+  - "VPN to the Proxmox host, as the firewall's WAN address"
 
 # --- DNS --------------------------------------------------------------------
 # The segments cannot ask the home router directly. Unbound on the firewall

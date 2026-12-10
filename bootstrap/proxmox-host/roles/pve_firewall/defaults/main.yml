@@ -11,7 +11,9 @@ pve_firewall_enabled: false
 
 # May reach the GUI and SSH. Everything else on the home network may not.
 # The desktop (the controller) is in the LAN segment and arrives as the
-# firewall's WAN address, like the rest of the LAN and the VPN.
+# firewall's WAN address. The firewall lets only the desktop through to the
+# host (docs/decisions/0013), so with this on, the desktop is the only
+# machine that can manage it.
 pve_firewall_management:
   - address: "{{ vms.firewall.address }}"
-    comment: firewall WAN - the LAN (the desktop) and the VPN reach the host through it (NAT)
+    comment: firewall WAN - only the desktop is let through (NAT)

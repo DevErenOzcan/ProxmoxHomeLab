@@ -61,6 +61,10 @@ WireGuard on the firewall, as a road-warrior tunnel:
 
 ## Amendment, 2026-12-07: only the 10.10.x segments
 
+*The host exception below was withdrawn on 2026-12-08 by
+[0013](0013-host-only-from-desktop.md): the tunnel reaches nothing in
+`192.168.0.0/16`, and the host is managed through the desktop.*
+
 The tunnel no longer reaches the home network (`192.168.0.0/16`), except
 the Proxmox host's SSH and web UI. A device in it
 reaches the firewall on its `10.10.x` addresses (`10.10.40.1`, the segment
