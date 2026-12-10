@@ -73,13 +73,14 @@
       ],
       note: 'Instead: <code>ssh -J ubuntu@10.10.10.11 root@10.10.1.2</code>, or RDP to the desktop and its browser on https://10.10.1.2:8006.' },
 
-    { group: 'From the home network', id: 'home-host', ok: true, name: 'Laptop at home → host',
-      pts: cat(LAP_IN, R_TO_HOST), nodes: ['lapHome','router','host'],
-      steps: [[1005,236],[545,300]],
+    { group: 'From the home network', id: 'home-host', ok: true, name: 'Home device → host',
+      pts: cat([[160,266],[160,208]], R_TO_HOST), nodes: ['homedev','lapHome','router','host'],
+      extra: [[[1005,266],[1005,208],[545,208]]],
+      steps: [[160,236],[545,300],[1005,236,1]],
       proto: 'TCP 22, 8006 · to 192.168.1.200',
-      sum: 'At home the laptop is a home device: it reaches the host directly, without OPNsense. Same for any other home device.',
+      sum: 'Any home device reaches the host directly, without OPNsense. The work-laptop at home is one of them.',
       hops: [
-        'Over Wi-Fi or a cable into the home router, which is the home network\'s switch.',
+        'A home device, or the work-laptop at home, goes over Wi-Fi or a cable into the home router, which is the home network\'s switch.',
         'Router → nic0 → vmbr0 → host 192.168.1.200. No firewall rule on the way; only pve_firewall rule 20 on the host.'
       ],
       note: 'This is also the way in when OPNsense is down. See "To decide", 1.' },
@@ -172,15 +173,6 @@
         'OPNsense, DMZ rule 20: <b class="rule">DMZ_NET → RFC1918 · block, logged</b>. 192.168.1.0/24 is a private range.'
       ] },
 
-    { group: 'From the DMZ', id: 'dmz-dns', ok: true, name: 'DMZ → DNS on its gateway',
-      pts: DMZ_UP, nodes: ['podman','pf'],
-      steps: [[599,700],[680,600]],
-      proto: 'UDP/TCP 53 · to 10.10.20.1',
-      sum: 'The one thing the DMZ may ask the firewall for: name resolution.',
-      hops: [
-        'centos-podman asks its gateway 10.10.20.1 for DNS.',
-        'OPNsense, DMZ rule 10: <b class="rule">DMZ_NET → DMZ address · 53 · pass</b>. It comes before rule 20, so the private-range block does not stop it.'
-      ] },
 
     { group: 'From the DMZ', id: 'dmz-gui', ok: false, name: 'DMZ → OPNsense GUI',
       pts: DMZ_UP, nodes: ['podman','pf'], block: [680,512],
@@ -212,14 +204,6 @@
       ],
       note: 'This drawing has one DMZ guest. The rule matters as soon as a second one is added.' },
 
-    { group: 'From the VPN', id: 'vpn-internet', ok: true, name: 'VPN laptop → internet',
-      pts: [[892,65],[685,65]], nodes: ['vpn','inet'],
-      steps: [[790,65]],
-      proto: 'anything not in 10.10.0.0/16',
-      sum: 'Split tunnel: only lab traffic goes home, everything else uses the laptop\'s own connection.',
-      hops: [
-        'WireGuard AllowedIPs is 10.10.0.0/16. Anything else, websites included, goes out over the network the laptop is on, never through the tunnel.'
-      ] },
 
     { group: 'From the VPN', id: 'vpn-home', ok: false, name: 'VPN laptop → home devices',
       pts: VPN_IN, nodes: ['vpn','vtun','inet','router','fw','pf'], block: [690,512],
@@ -257,8 +241,9 @@
       note: 'Opening DMZ :443 to the VPN is "To decide", 3.' },
 
     { group: 'From the home network', id: 'home-internet', ok: true, name: 'Home device → internet',
-      pts: [[160,266],[160,208],[600,208],[600,168],[600,100]], nodes: ['homedev','router','inet'],
-      steps: [[160,236],[600,140]],
+      pts: [[160,266],[160,208],[600,208],[600,168],[600,100]], nodes: ['homedev','lapHome','router','inet'],
+      extra: [[[1005,266],[1005,208],[600,208]]],
+      steps: [[160,236],[600,140],[1005,236,1]],
       proto: 'any · to a public address',
       sum: 'Ordinary home traffic. OPNsense is not on the way.',
       hops: [
@@ -277,8 +262,9 @@
       ] },
 
     { group: 'From the home network', id: 'home-gui', ok: true, name: 'Home device → OPNsense GUI',
-      pts: [[1005,266],[1005,208],[710,208],[655,208],[655,248],[655,340],[690,340],[690,414]], nodes: ['lapHome','router','fw'],
-      steps: [[1005,236],[655,300]],
+      pts: [[1005,266],[1005,208],[710,208],[655,208],[655,248],[655,340],[690,340],[690,414]], nodes: ['lapHome','homedev','router','fw'],
+      extra: [[[160,266],[160,208],[655,208]]],
+      steps: [[1005,236],[655,300],[160,236,1]],
       proto: 'TCP 443, 22 · to 192.168.1.201',
       sum: 'Any home device can open the GUI on the WAN address, for now.',
       hops: [
@@ -332,8 +318,8 @@
   // Buttons grouped by where a connection starts, in the order of the "Who reaches whom" columns.
   const ORDER = [
     'desktop-internet', 'desktop-home', 'desktop-oldhost', 'desktop-host', 'desktop-gui', 'desktop-dmz',
-    'dmz-internet', 'dmz-home', 'dmz-host', 'dmz-dns', 'dmz-gui', 'dmz-desktop', 'dmz-dmz',
-    'vpn-internet', 'vpn-home', 'vpn-host', 'vpn-gui', 'vpn-desktop', 'vpn-dmz',
+    'dmz-internet', 'dmz-home', 'dmz-host', 'dmz-gui', 'dmz-desktop', 'dmz-dmz',
+    'vpn-home', 'vpn-host', 'vpn-gui', 'vpn-desktop', 'vpn-dmz',
     'home-internet', 'home-home', 'home-host', 'home-gui', 'home-lab',
     'host-internet', 'host-home', 'host-gui', 'host-desktop', 'host-dmz'
   ];
@@ -356,7 +342,9 @@
     groups[g].forEach(f => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'flowbtn'; b.dataset.flow = f.id;
       b.setAttribute('aria-pressed', 'false');
-      b.innerHTML = '<span class="dot ' + (f.ok ? 'ok' : 'bad') + '"></span>' + f.name + (f.ok ? '' : ' (blocked)');
+      // The red dot marks a blocked flow; the word stays only for screen readers and the hover tip.
+      if (!f.ok) { b.title = f.name + ' (blocked)'; b.setAttribute('aria-label', b.title); }
+      b.innerHTML = '<span class="dot ' + (f.ok ? 'ok' : 'bad') + '"></span>' + f.name;
       b.addEventListener('click', () => show(f.id));
       row.appendChild(b);
     });
@@ -372,6 +360,12 @@
     const d = 'M' + f.pts.map(p => p.join(',')).join(' L');
     layer.appendChild(el('path', { class: 'fp-halo', d }));
     layer.appendChild(el('path', { class: 'fp ' + (f.ok ? 'ok' : 'bad'), d, 'marker-end': f.ok ? 'url(#ah-ok)' : '' }));
+    // Optional side branches that join the main path (no arrowhead of their own).
+    (f.extra || []).forEach(pts => {
+      const dx = 'M' + pts.map(p => p.join(',')).join(' L');
+      layer.appendChild(el('path', { class: 'fp-halo', d: dx }));
+      layer.appendChild(el('path', { class: 'fp ' + (f.ok ? 'ok' : 'bad'), d: dx }));
+    });
     if (f.block) {
       const [x, y] = f.block, r = 11;
       layer.appendChild(el('circle', { cx: x, cy: y, r: 17, fill: 'var(--panel)', stroke: 'var(--bad)', 'stroke-width': 2 }));
@@ -380,7 +374,7 @@
     f.steps.forEach((p, i) => {
       const g = el('g', { class: 'badge ' + (f.ok ? 'ok' : 'bad') });
       g.appendChild(el('circle', { cx: p[0], cy: p[1], r: 11 }));
-      const t = el('text', { x: p[0], y: p[1] + 4, 'text-anchor': 'middle' }); t.textContent = i + 1;
+      const t = el('text', { x: p[0], y: p[1] + 4, 'text-anchor': 'middle' }); t.textContent = p[2] || i + 1;
       g.appendChild(t); layer.appendChild(g);
     });
     hopsEl.innerHTML =
