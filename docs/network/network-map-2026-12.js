@@ -20,9 +20,9 @@
       sum: 'The one way into the host from the lab, over the management network. No NAT: the host sees 10.10.10.11.',
       hops: [
         'Desktop 10.10.10.11 sends to its gateway 10.10.10.1 on vmbr2: 10.10.1.2 is not on the LAN.',
-        'OPNsense, LAN rule 10: <b class="rule">DESKTOP → MGMT_HOST · 22, 8006 · pass</b>. Any other LAN guest hits rule 20 and is blocked.',
+        'OPNsense, LAN rule 20: <b class="rule">DESKTOP → MGMT_HOST · 22, 8006 · pass</b>. Any other LAN guest finds no pass rule and ends at the default deny, logged.',
         'pf routes it out of MGMT 10.10.1.1 onto vmbr1, unchanged: source stays 10.10.10.11.',
-        'Host 10.10.1.2 answers after its own check (pve_firewall rule 10). The reply goes back via the host\'s route 10.10.0.0/16 → 10.10.1.1.'
+        'Host 10.10.1.2 answers; its own firewall (pve_firewall) stays off. The reply goes back via the host\'s route 10.10.0.0/16 → 10.10.1.1.'
       ],
       note: 'From the VPN this is the second half: SSH or RDP to the desktop first, then this.' },
 
@@ -33,7 +33,7 @@
       sum: 'The old route, through the WAN and NAT, is closed so that MGMT is the only way.',
       hops: [
         'Desktop sends to 10.10.10.1: 192.168.1.200 is not on the LAN.',
-        'OPNsense, LAN rule 30: <b class="rule">LAN_NET → HOME_LAN · block, logged</b>. Nothing from the LAN reaches the home network, the host\'s .200 included.'
+        'OPNsense LAN: no rule passes it (rule 40 is for public addresses only), so it ends at the <b class="rule">default deny</b>, logged. Nothing from the LAN reaches the home network, the host\'s .200 included.'
       ] },
 
     { group: 'From the DMZ', id: 'dmz-host', ok: false, name: 'DMZ → Proxmox host',
@@ -43,7 +43,7 @@
       sum: 'A guest that faces the internet never gets near the host.',
       hops: [
         'centos-podman 10.10.20.10 sends to its gateway 10.10.20.1 on vmbr3.',
-        'OPNsense, DMZ rule 20: <b class="rule">DMZ_NET → RFC1918 · block, logged</b>. MGMT, home, LAN and VPN are all private ranges.'
+        'OPNsense DMZ: only DNS to 10.10.20.1 passes (rule 10), so it ends at the <b class="rule">default deny</b>, logged.'
       ] },
 
     { group: 'From the VPN', id: 'vpn-desktop', ok: true, name: 'VPN laptop → desktop',
@@ -52,7 +52,7 @@
       proto: 'Tunnel: UDP 51820 · inside it TCP 22 (SSH), TCP 3389 (RDP) to 10.10.10.11',
       sum: 'From anywhere to the desktop, then on to the host from there.',
       hops: [
-        'The laptop, on any internet connection, sends encrypted WireGuard packets to the home\'s public IP, UDP 51820. AllowedIPs 10.10.0.0/16: only lab traffic goes into the tunnel.',
+        'The laptop, on any internet connection, sends encrypted WireGuard packets to the home\'s public IP, UDP 51820. AllowedIPs 0.0.0.0/0: full tunnel, all of the laptop\'s traffic goes into it.',
         'Home router: port forward UDP 51820 → 192.168.1.201, over nic0 and vmbr0 to OPNsense\'s WAN.',
         'OPNsense, WAN rule 10: <b class="rule">any → WAN address · UDP 51820 · pass</b>.',
         'wg0 decrypts it: the packet is now 10.10.30.2 → 10.10.10.11. VPN rule 10: <b class="rule">VPN_NET → DESKTOP · 22, 3389 · pass</b>.',
@@ -69,7 +69,7 @@
         'The laptop sends through the tunnel to the home\'s public IP, UDP 51820.',
         'Home router forwards it to 192.168.1.201.',
         'WAN rule 10 lets the tunnel in.',
-        'wg0 decrypts it; VPN rule 20: <b class="rule">VPN_NET → any · block, logged</b>. Only the desktop (rule 10) is open.'
+        'wg0 decrypts it. Only the desktop is open (VPN rule 10), so it ends at the <b class="rule">default deny</b>, logged.'
       ],
       note: 'Instead: <code>ssh -J ubuntu@10.10.10.11 root@10.10.1.2</code>, or RDP to the desktop and its browser on https://10.10.1.2:8006.' },
 
@@ -81,9 +81,9 @@
       sum: 'Any home device reaches the host directly, without OPNsense. The work-laptop at home is one of them.',
       hops: [
         'A home device, or the work-laptop at home, goes over Wi-Fi or a cable into the home router, which is the home network\'s switch.',
-        'Router → nic0 → vmbr0 → host 192.168.1.200. No firewall rule on the way; only pve_firewall rule 20 on the host.'
+        'Router → nic0 → vmbr0 → host 192.168.1.200. No firewall on the way: OPNsense does not see it and pve_firewall stays off.'
       ],
-      note: 'This is also the way in when OPNsense is down. See "To decide", 1.' },
+      note: 'Every home device keeps this way in. It is also the way in when OPNsense is down.' },
 
     { group: 'From the home network', id: 'home-lab', ok: false, name: 'Home network → LAN, DMZ, MGMT',
       pts: LAP_WAN, nodes: ['lapHome','router','fw'], block: [690,440],
@@ -111,8 +111,8 @@
       proto: 'any · to a public address',
       sum: 'Out through two NATs: OPNsense, then the home router.',
       hops: [
-        'Desktop sends to 10.10.10.1.',
-        'LAN rule 50: <b class="rule">LAN_NET → ! RFC1918 · pass</b>.',
+        'Desktop sends to 10.10.10.1. The name was resolved first by 10.10.10.1 itself, port 53 (LAN rule 50: <b class="rule">LAN_NET → LAN address · 53 · pass</b>); Unbound asks out of WAN.',
+        'LAN rule 40: <b class="rule">LAN_NET → ! RFC1918 · pass</b>.',
         'Outbound NAT to 192.168.1.201, out of WAN over vmbr0 and nic0.',
         'Home router NAT to the public IP, out to the internet.'
       ] },
@@ -124,23 +124,22 @@
       sum: 'Managing and testing the DMZ apps from the desktop.',
       hops: [
         'Desktop sends to 10.10.10.1.',
-        'LAN rule 40: <b class="rule">DESKTOP → DMZ_NET · 22, 80, 443 · pass</b>.',
+        'LAN rule 30: <b class="rule">DESKTOP → DMZ_NET · 22, 80, 443 · pass</b>.',
         'Out of DMZ 10.10.20.1 onto vmbr3, to centos-podman.'
       ] },
 
-    { group: 'From the DMZ', id: 'dmz-internet', ok: true, name: 'DMZ → internet',
-      pts: cat(DMZ_UP, [[690,512]], WAN_OUT), nodes: ['podman','pf','fw','router','inet'],
-      steps: [[599,700],[680,600],[690,380],[600,140]],
+    { group: 'From the DMZ', id: 'dmz-internet', ok: false, name: 'DMZ → internet',
+      pts: DMZ_UP, nodes: ['podman','pf'], block: [680,512],
+      steps: [[599,700],[680,600]],
       proto: 'any · to a public address',
-      sum: 'The DMZ may go out, never in.',
+      sum: 'No egress at all, updates included. Names still resolve: DNS goes to 10.10.20.1.',
       hops: [
         'centos-podman sends to 10.10.20.1.',
-        'DMZ rule 30: <b class="rule">DMZ_NET → any · pass</b> (private ranges already stopped by rule 20).',
-        'Outbound NAT to 192.168.1.201, out of WAN.',
-        'Home router NAT to the public IP.'
-      ] },
+        'OPNsense DMZ: rule 10 passes DNS to 10.10.20.1 only, so it ends at the <b class="rule">default deny</b>, logged.'
+      ],
+      note: 'Updates come through bootc when needed. Revisited with the mail setup.' },
 
-    // ---- Every other cell of "Who reaches whom" ----
+    // ---- Every other source and destination pair ----
 
     { group: 'From the desktop', id: 'desktop-home', ok: false, name: 'Desktop → home devices',
       pts: DESK_UP, nodes: ['desk','pf'], block: [680,512],
@@ -149,7 +148,7 @@
       sum: 'The lab does not start connections into the home network.',
       hops: [
         'Desktop sends to its gateway 10.10.10.1: 192.168.1.x is not on the LAN.',
-        'OPNsense, LAN rule 30: <b class="rule">LAN_NET → HOME_LAN · block, logged</b>. Replies to a home device that connected first are not affected, but home devices cannot connect in (WAN default deny).'
+        'OPNsense LAN: no rule passes it (rule 40 is for public addresses only): <b class="rule">default deny</b>, logged. Home devices cannot connect in either (WAN default deny).'
       ] },
 
     { group: 'From the desktop', id: 'desktop-gui', ok: true, name: 'Desktop → OPNsense GUI',
@@ -159,9 +158,8 @@
       sum: 'The firewall is managed from the desktop, on its own LAN address.',
       hops: [
         'Desktop opens https://10.10.10.1, the LAN gateway, over vmbr2.',
-        'OPNsense, LAN rule 5: <b class="rule">DESKTOP → LAN address · 443, 22 · pass</b>. Any other LAN guest falls through to the default deny.'
-      ],
-      note: 'Once this works, WAN rule 20 (GUI from home) can go. See "To decide", 2.' },
+        'OPNsense, LAN rule 10: <b class="rule">DESKTOP → LAN address · 443, 22 · pass</b>. Any other LAN guest falls through to the default deny.'
+      ] },
 
     { group: 'From the DMZ', id: 'dmz-home', ok: false, name: 'DMZ → home devices',
       pts: DMZ_UP, nodes: ['podman','pf'], block: [680,512],
@@ -170,7 +168,7 @@
       sum: 'An internet-facing guest never reaches the home network.',
       hops: [
         'centos-podman 10.10.20.10 sends to its gateway 10.10.20.1 on vmbr3.',
-        'OPNsense, DMZ rule 20: <b class="rule">DMZ_NET → RFC1918 · block, logged</b>. 192.168.1.0/24 is a private range.'
+        'OPNsense DMZ: only DNS to 10.10.20.1 passes (rule 10), so it ends at the <b class="rule">default deny</b>, logged.'
       ] },
 
 
@@ -178,10 +176,10 @@
       pts: DMZ_UP, nodes: ['podman','pf'], block: [680,512],
       steps: [[599,700],[680,600]],
       proto: 'TCP 443, 22 · to 10.10.20.1 or any other firewall address',
-      sum: 'DNS is open on the gateway, nothing else.',
+      sum: 'Every firewall address is private, so the DMZ reaches none of them.',
       hops: [
         'centos-podman opens https://10.10.20.1.',
-        'Rule 10 only passes port 53. DMZ rule 20: <b class="rule">DMZ_NET → RFC1918 · block, logged</b>. Every firewall address is private.'
+        'OPNsense DMZ: rule 10 passes DNS (53) to 10.10.20.1 and nothing else; the GUI ports and every other firewall address end at the <b class="rule">default deny</b>, logged.'
       ] },
 
     { group: 'From the DMZ', id: 'dmz-desktop', ok: false, name: 'DMZ → desktop',
@@ -191,7 +189,7 @@
       sum: 'The DMZ cannot start anything towards the LAN. The desktop reaching the DMZ is a different flow, and its replies come back.',
       hops: [
         'centos-podman sends to 10.10.20.1: 10.10.10.11 is not on the DMZ.',
-        'OPNsense, DMZ rule 20: <b class="rule">DMZ_NET → RFC1918 · block, logged</b>.'
+        'OPNsense DMZ: only DNS to 10.10.20.1 passes (rule 10): <b class="rule">default deny</b>, logged. Replies to the desktop\'s own connections (LAN 30) still pass.'
       ] },
 
     { group: 'From the DMZ', id: 'dmz-dmz', ok: false, name: 'DMZ guest → another DMZ guest',
@@ -200,20 +198,35 @@
       proto: 'any · inside 10.10.20.0/24',
       sum: 'Guests on vmbr3 do not see each other. Today there is only one.',
       hops: [
-        'vmbr3 is the isolated bridge: a DMZ guest that is taken over cannot reach the next one directly, over the bridge, without the firewall.'
+        'The host\'s guest_isolation rule (nftables, on vmbr3) drops every frame between two guest ports; a guest may only talk to the firewall\'s port. A DMZ guest that is taken over cannot reach the next one without going through OPNsense, where it ends at the DMZ default deny. This is the host\'s job, not OPNsense\'s.'
       ],
-      note: 'This drawing has one DMZ guest. The rule matters as soon as a second one is added.' },
+      note: 'Today the DMZ has one VM, centos-podman. The rule matters as soon as a second one is added; isolating the containers inside the VM comes later, when apps are installed.' },
 
+
+    { group: 'From the VPN', id: 'vpn-internet', ok: true, name: 'VPN laptop → internet',
+      pts: cat(VPN_IN, WAN_OUT.slice(1)), nodes: ['vpn','vtun','inet','router','fw','pf'],
+      steps: [[760,65],[620,140],[690,380],[690,480],[655,300],[578,140]],
+      proto: 'Tunnel: UDP 51820 · inside it anything to a public address',
+      sum: 'Full tunnel: the laptop reaches the internet through home, and every site sees the home\'s public IP.',
+      hops: [
+        'The laptop, on any network, sends everything into the tunnel (AllowedIPs 0.0.0.0/0), encrypted, to the home\'s public IP, UDP 51820.',
+        'Home router: port forward UDP 51820 → 192.168.1.201.',
+        'OPNsense, WAN rule 10: <b class="rule">any → WAN address · UDP 51820 · pass</b>.',
+        'wg0 decrypts it: 10.10.30.2 → a public address. VPN rule 20: <b class="rule">VPN_NET → ! RFC1918 · pass</b>.',
+        'Source NAT to 192.168.1.201, out of WAN over vmbr0 and nic0.',
+        'Home router NAT to the public IP, out to the internet. The answer comes back the same way and into the tunnel.'
+      ],
+      note: 'DNS too: the laptop\'s WireGuard config names a public DNS server, reached by this same path, not 10.10.30.1.' },
 
     { group: 'From the VPN', id: 'vpn-home', ok: false, name: 'VPN laptop → home devices',
       pts: VPN_IN, nodes: ['vpn','vtun','inet','router','fw','pf'], block: [690,512],
       steps: [[760,65],[600,140],[690,380],[690,480]],
       proto: 'any · to 192.168.1.0/24',
-      sum: 'Not through the tunnel, and not if the tunnel were widened either.',
+      sum: 'Into the tunnel like everything else, and stopped after it.',
       hops: [
-        '192.168.1.0/24 is not in AllowedIPs, so the laptop does not put it in the tunnel at all.',
-        'If AllowedIPs were widened, the packet would come in through the router and WAN rule 10 like any tunnel packet.',
-        'wg0 decrypts it; VPN rule 20: <b class="rule">VPN_NET → any · block, logged</b>.'
+        'Full tunnel: 192.168.1.0/24 goes into the tunnel too, unless the laptop\'s own local network uses the same range; then it stays local and never reaches home.',
+        'Through the router and WAN rule 10 like any tunnel packet.',
+        'wg0 decrypts it. Only VPN rule 10 (the desktop) passes, so it ends at the <b class="rule">default deny</b>, logged.'
       ] },
 
     { group: 'From the VPN', id: 'vpn-gui', ok: false, name: 'VPN laptop → OPNsense GUI',
@@ -224,7 +237,7 @@
       hops: [
         'The laptop sends through the tunnel to the home\'s public IP, UDP 51820.',
         'Home router forwards it to 192.168.1.201; WAN rule 10 lets the tunnel in.',
-        'wg0 decrypts it; VPN rule 20: <b class="rule">VPN_NET → any · block, logged</b>. The firewall\'s own addresses are included.'
+        'wg0 decrypts it. Only VPN rule 10 (the desktop) passes, so it ends at the <b class="rule">default deny</b>, logged. The firewall\'s own addresses are included.'
       ],
       note: 'Instead: RDP to the desktop and open https://10.10.10.1 there.' },
 
@@ -236,9 +249,9 @@
       hops: [
         'The laptop sends through the tunnel to the home\'s public IP, UDP 51820.',
         'Home router forwards it to 192.168.1.201; WAN rule 10 lets the tunnel in.',
-        'wg0 decrypts it; VPN rule 20: <b class="rule">VPN_NET → any · block, logged</b>.'
+        'wg0 decrypts it. Only VPN rule 10 (the desktop) passes, so it ends at the <b class="rule">default deny</b>, logged.'
       ],
-      note: 'Opening DMZ :443 to the VPN is "To decide", 3.' },
+      note: 'The VPN reaches the desktop only; the DMZ apps are reached through it.' },
 
     { group: 'From the home network', id: 'home-internet', ok: true, name: 'Home device → internet',
       pts: [[160,266],[160,208],[600,208],[600,168],[600,100]], nodes: ['homedev','lapHome','router','inet'],
@@ -266,12 +279,12 @@
       extra: [[[160,266],[160,208],[655,208]]],
       steps: [[1005,236],[655,300],[160,236,1]],
       proto: 'TCP 443, 22 · to 192.168.1.201',
-      sum: 'Any home device can open the GUI on the WAN address, for now.',
+      sum: 'Any home device can open the GUI on the WAN address.',
       hops: [
         'The device sends to 192.168.1.201, on its own network: the router switches it over nic0 and vmbr0 to OPNsense\'s WAN.',
         'OPNsense, WAN rule 20: <b class="rule">HOME_LAN → WAN address · 443, 22 · pass</b>.'
       ],
-      note: 'Recommended: drop WAN rule 20 once the desktop path works. See "To decide", 2.' },
+      note: 'Kept on purpose: any home device may manage the firewall.' },
 
     { group: 'From the Proxmox host', id: 'host-home', ok: true, name: 'Proxmox host → home devices',
       pts: [[337,437],[337,343],[545,343],[545,248],[545,208],[160,208],[160,266]], nodes: ['host','router','homedev'],
@@ -292,7 +305,7 @@
         'Host 192.168.1.200 sends to 192.168.1.201 over vmbr0: both are on the home network.',
         'OPNsense, WAN rule 20: <b class="rule">HOME_LAN → WAN address · 443, 22 · pass</b>. The host is in HOME_LAN.'
       ],
-      note: 'Physically this stays on vmbr0 inside the server; the drawing shows vmbr0 as the lines under the router. The MGMT address 10.10.1.1 is closed to the host by MGMT rule 10.' },
+      note: 'Physically this stays on vmbr0 inside the server; the drawing shows vmbr0 as the lines under the router. The MGMT address 10.10.1.1 is closed to the host: MGMT has no pass rule.' },
 
     { group: 'From the Proxmox host', id: 'host-desktop', ok: false, name: 'Proxmox host → desktop',
       pts: [[396,512],[660,512]], nodes: ['host','pf'], block: [660,512],
@@ -301,7 +314,7 @@
       sum: 'The host answers the desktop but never starts a connection into the lab.',
       hops: [
         'The host\'s route 10.10.0.0/16 via 10.10.1.1 sends it over vmbr1 (MGMT).',
-        'OPNsense, MGMT rule 10: <b class="rule">MGMT_NET → any · block</b>. Replies to the desktop\'s own connections still pass.'
+        'OPNsense MGMT has no pass rule: <b class="rule">default deny</b>, logged. Replies to the desktop\'s own connections still pass, they match its state.'
       ] },
 
     { group: 'From the Proxmox host', id: 'host-dmz', ok: false, name: 'Proxmox host → DMZ',
@@ -311,15 +324,15 @@
       sum: 'Same as towards the desktop: nothing starts from the host into the lab.',
       hops: [
         'The host\'s route 10.10.0.0/16 via 10.10.1.1 sends it over vmbr1 (MGMT).',
-        'OPNsense, MGMT rule 10: <b class="rule">MGMT_NET → any · block</b>.'
+        'OPNsense MGMT has no pass rule: <b class="rule">default deny</b>, logged.'
       ] }
   ];
 
-  // Buttons grouped by where a connection starts, in the order of the "Who reaches whom" columns.
+  // Buttons grouped by where a connection starts, then by destination.
   const ORDER = [
     'desktop-internet', 'desktop-home', 'desktop-oldhost', 'desktop-host', 'desktop-gui', 'desktop-dmz',
     'dmz-internet', 'dmz-home', 'dmz-host', 'dmz-gui', 'dmz-desktop', 'dmz-dmz',
-    'vpn-home', 'vpn-host', 'vpn-gui', 'vpn-desktop', 'vpn-dmz',
+    'vpn-internet', 'vpn-home', 'vpn-host', 'vpn-gui', 'vpn-desktop', 'vpn-dmz',
     'home-internet', 'home-home', 'home-host', 'home-gui', 'home-lab',
     'host-internet', 'host-home', 'host-gui', 'host-desktop', 'host-dmz'
   ];

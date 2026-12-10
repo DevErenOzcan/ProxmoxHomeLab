@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homelab Network Map · access model</title>
-<meta name="claude:search" content="An interactive network diagram of a Proxmox homelab: home network, management band, LAN, DMZ and WireGuard VPN behind an OPNsense firewall. Click a traffic flow to see its path drawn on the diagram with numbered hops, then read the reachability matrix, proposed firewall rules, code changes and open decisions.">
+<meta name="claude:search" content="An interactive network diagram of a Proxmox homelab: home network, management band, LAN, DMZ and WireGuard VPN behind an OPNsense firewall. Click a traffic flow to see its path drawn on the diagram with numbered hops, then read the proposed firewall rules, code changes and open decisions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -149,173 +149,80 @@
 </section>
 
 <section aria-labelledby="h-nets">
-  <div class="sec-head"><div><h2 id="h-nets">Networks</h2><p>Every address block, where it lives and who holds an address in it.</p></div></div>
+  <div class="sec-head"><div><h2 id="h-nets">Networks</h2></div></div>
   <div class="tablewrap">
     <table class="inv">
       <thead><tr><th scope="col">Network</th><th scope="col">Block</th><th scope="col">Carrier</th><th scope="col">Gateway</th><th scope="col">Members</th><th scope="col">Notes</th></tr></thead>
       <tbody>
-        <tr><td><span class="sw sw-wan"></span>Home network</td><td>192.168.1.0/24</td><td>router · nic0 · vmbr0</td><td>192.168.1.1</td><td>router, home devices, host .200, OPNsense WAN .201</td><td>Not ours to firewall: the router is the switch</td></tr>
+        <tr><td><span class="sw sw-wan"></span>Home network</td><td>192.168.1.0/24</td><td>router · nic0 · vmbr0</td><td>192.168.1.1</td><td>router, home devices (work-laptop at home included), host .200, OPNsense WAN .201</td><td>Not ours to firewall: the router is the switch</td></tr>
         <tr><td><span class="sw sw-mgmt"></span>MGMT</td><td>10.10.1.0/24</td><td>vmbr1 (no port)</td><td>10.10.1.1</td><td>OPNsense .1, host .2</td><td>The overlap band; only the desktop gets in</td></tr>
         <tr><td><span class="sw sw-lan"></span>LAN</td><td>10.10.10.0/24</td><td>vmbr2 (no port)</td><td>10.10.10.1</td><td>desktop .11</td><td>DHCP .100–.245 for future guests</td></tr>
-        <tr><td><span class="sw sw-dmz"></span>DMZ</td><td>10.10.20.0/24</td><td>vmbr3 (no port)</td><td>10.10.20.1</td><td>centos-podman .10</td><td>Isolated bridge: guests cannot see each other</td></tr>
-        <tr><td><span class="sw sw-vpn"></span>VPN</td><td>10.10.30.0/24</td><td>wg0 on OPNsense</td><td>10.10.30.1</td><td>work-laptop .2</td><td>UDP 51820 forwarded by the router to .201</td></tr>
+        <tr><td><span class="sw sw-dmz"></span>DMZ</td><td>10.10.20.0/24</td><td>vmbr3 (no port)</td><td>10.10.20.1</td><td>centos-podman .10</td><td>One guest today; isolated bridge (the host's guest_isolation rule): guests cannot see each other</td></tr>
+        <tr><td><span class="sw sw-vpn"></span>VPN</td><td>10.10.30.0/24</td><td>wg0 on OPNsense</td><td>10.10.30.1</td><td>work-laptop .2</td><td>UDP 51820 forwarded by the router to .201; full tunnel (AllowedIPs 0.0.0.0/0)</td></tr>
       </tbody>
     </table>
   </div>
-</section>
-
-<section aria-labelledby="h-matrix">
-  <div class="sec-head"><div><h2 id="h-matrix">Who reaches whom</h2><p>Rows are where a connection starts, columns where it goes. Replies to an allowed connection always come back.</p></div></div>
-  <div class="tablewrap">
-    <table class="matrix">
-      <thead><tr><th scope="col">Source ↓ · destination →</th><th scope="col">Internet</th><th scope="col">Home network</th><th scope="col">Proxmox host</th><th scope="col">OPNsense GUI</th><th scope="col">Desktop</th><th scope="col">DMZ</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Home device · laptop at home</th>
-          <td class="c-allow"><div class="cell"><b>Yes</b><span>router</span></div></td>
-          <td class="c-allow"><div class="cell"><b>Yes</b><span>same switch</span></div></td>
-          <td class="c-cond"><div class="cell"><b>Yes · .200</b><span>direct · <span class="q">open</span> 1</span></div></td>
-          <td class="c-cond"><div class="cell"><b>Yes · .201</b><span>WAN 20 · <span class="q">open</span> 2</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>WAN default</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>WAN default</span></div></td></tr>
-        <tr><th scope="row">work-laptop on VPN</th>
-          <td class="c-na"><div class="cell"><b>Own line</b><span>split tunnel</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>VPN 20</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>VPN 20 · via desktop</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>VPN 20</span></div></td>
-          <td class="c-allow"><div class="cell"><b>SSH · RDP</b><span>VPN 10</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>VPN 20 · <span class="q">open</span> 3</span></div></td></tr>
-        <tr><th scope="row">Desktop</th>
-          <td class="c-allow"><div class="cell"><b>Yes</b><span>LAN 50 · NAT .201</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>LAN 30</span></div></td>
-          <td class="c-allow"><div class="cell"><b>Yes · 10.10.1.2</b><span>LAN 10 · SSH, :8006</span></div></td>
-          <td class="c-allow"><div class="cell"><b>Yes · 10.10.10.1</b><span>LAN 5</span></div></td>
-          <td class="c-na"><div class="cell"><b>—</b><span></span></div></td>
-          <td class="c-allow"><div class="cell"><b>22 · 80 · 443</b><span>LAN 40</span></div></td></tr>
-        <tr><th scope="row">centos-podman (DMZ)</th>
-          <td class="c-allow"><div class="cell"><b>Yes</b><span>DMZ 30 · NAT .201</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>DMZ 20</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>DMZ 20</span></div></td>
-          <td class="c-allow"><div class="cell"><b>DNS only</b><span>DMZ 10</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>DMZ 20</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>bridge isolation</span></div></td></tr>
-        <tr><th scope="row">Proxmox host</th>
-          <td class="c-allow"><div class="cell"><b>Yes</b><span>router, not the firewall</span></div></td>
-          <td class="c-allow"><div class="cell"><b>Yes</b><span>vmbr0</span></div></td>
-          <td class="c-na"><div class="cell"><b>—</b><span></span></div></td>
-          <td class="c-cond"><div class="cell"><b>Yes · .201</b><span>WAN 20 (home block)</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>MGMT 10</span></div></td>
-          <td class="c-deny"><div class="cell"><b>No</b><span>MGMT 10</span></div></td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p class="tnote">The host's default gateway stays the home router, so its updates and the home network's access to it do not depend on OPNsense. Its route 10.10.0.0/16 via 10.10.1.1 is only for answering the desktop over MGMT.</p>
 </section>
 
 <section aria-labelledby="h-rules">
-  <div class="sec-head"><div><h2 id="h-rules">Firewall rules, proposed</h2><p>OPNsense evaluates each interface's rules top to bottom, first match wins, on the interface where a packet comes in. Rules marked <span class="newrule">New</span> are new in this model.</p></div></div>
+  <div class="sec-head"><div><h2 id="h-rules">Firewall rules, proposed</h2><p>Only the pass rules the green flows need. "! RFC1918" means every address except the private ranges 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16: in practice, the internet. Home, MGMT, LAN, DMZ and VPN all sit in those ranges, so none of them matches. Every red flow ends at its interface's default deny, which OPNsense logs. Rules are evaluated top to bottom on the interface where a packet comes in, first match wins.</p></div></div>
   <div class="rules">
     <div class="rulecard">
-      <h3><span class="sw sw-wan"></span>WAN <small>vtnet0 · 192.168.1.201</small></h3>
+      <h3><span class="sw sw-wan"></span>WAN <small>vtnet0 · wan · 192.168.1.201</small></h3>
       <div class="tablewrap"><table class="rt">
         <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
         <tbody>
-          <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>any</td><td>WAN address</td><td>UDP 51820</td><td>WireGuard in</td></tr>
-          <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>HOME_LAN</td><td>WAN address</td><td>443, 22</td><td>GUI from home · <span class="q">open</span> 2</td></tr>
-          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny: nothing from home into the supernet</td></tr>
+          <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>any</td><td>WAN address</td><td>UDP 51820</td><td>WireGuard in: VPN laptop → desktop</td></tr>
+          <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>HOME_LAN</td><td>WAN address</td><td>443, 22</td><td>GUI and SSH: home device → GUI, host → GUI; kept on purpose</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: home network → LAN, DMZ, MGMT</td></tr>
         </tbody></table></div>
     </div>
     <div class="rulecard">
-      <h3><span class="sw sw-mgmt"></span>MGMT <small>vtnet1 · 10.10.1.1 · <span class="newrule">New</span></small></h3>
+      <h3><span class="sw sw-mgmt"></span>MGMT <small>vtnet1 · opt3 · 10.10.1.1</small></h3>
       <div class="tablewrap"><table class="rt">
         <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
         <tbody>
-          <tr class="new"><td class="seq">10</td><td><span class="act block">block</span></td><td>MGMT_NET</td><td>any</td><td>all</td><td><span class="newrule">New</span> The host starts nothing into the lab; replies still pass</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: host → desktop, host → DMZ, host → 10.10.1.1. Replies to the desktop pass by state</td></tr>
         </tbody></table></div>
     </div>
     <div class="rulecard">
-      <h3><span class="sw sw-lan"></span>LAN <small>vtnet2 · 10.10.10.1</small></h3>
+      <h3><span class="sw sw-lan"></span>LAN <small>vtnet2 · lan · 10.10.10.1</small></h3>
       <div class="tablewrap"><table class="rt">
         <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
         <tbody>
-          <tr><td class="seq">5</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>LAN address</td><td>443, 22</td><td>Firewall GUI from the desktop</td></tr>
-          <tr class="new"><td class="seq">10</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>MGMT_HOST</td><td>22, 8006</td><td><span class="newrule">New</span> The only way into the host from the lab</td></tr>
-          <tr class="new"><td class="seq">20</td><td><span class="act block">block</span></td><td>LAN_NET</td><td>MGMT_NET</td><td>all</td><td><span class="newrule">New</span> Any other LAN guest, logged</td></tr>
-          <tr><td class="seq">30</td><td><span class="act block">block</span></td><td>LAN_NET</td><td>HOME_LAN</td><td>all</td><td>Home network and the old way to .200, logged</td></tr>
-          <tr><td class="seq">40</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>DMZ_NET</td><td>22, 80, 443</td><td>Manage and test the DMZ</td></tr>
-          <tr><td class="seq">50</td><td><span class="act pass">pass</span></td><td>LAN_NET</td><td>! RFC1918</td><td>all</td><td>Internet</td></tr>
-          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny</td></tr>
+          <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>LAN address</td><td>443, 22</td><td>Desktop → OPNsense GUI; with anti-lockout off, the only LAN device that reaches it</td></tr>
+          <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>MGMT_HOST</td><td>22, 8006</td><td>Desktop → Proxmox host, the only way in from the lab</td></tr>
+          <tr><td class="seq">30</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>DMZ_NET</td><td>22, 80, 443</td><td>Desktop → DMZ</td></tr>
+          <tr><td class="seq">40</td><td><span class="act pass">pass</span></td><td>LAN_NET</td><td>! RFC1918</td><td>all</td><td>Desktop → internet</td></tr>
+          <tr><td class="seq">50</td><td><span class="act pass">pass</span></td><td>LAN_NET</td><td>LAN address</td><td>TCP/UDP 53</td><td>DNS: Unbound on the firewall</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: desktop → home devices, desktop → host at .200, any other LAN guest</td></tr>
         </tbody></table></div>
     </div>
     <div class="rulecard">
-      <h3><span class="sw sw-dmz"></span>DMZ <small>vtnet3 · 10.10.20.1</small></h3>
+      <h3><span class="sw sw-dmz"></span>DMZ <small>vtnet3 · opt1 · 10.10.20.1</small></h3>
       <div class="tablewrap"><table class="rt">
         <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
         <tbody>
-          <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>DMZ_NET</td><td>DMZ address</td><td>53</td><td>DNS from the gateway</td></tr>
-          <tr><td class="seq">20</td><td><span class="act block">block</span></td><td>DMZ_NET</td><td>RFC1918</td><td>all</td><td>Home, MGMT, LAN, VPN, logged</td></tr>
-          <tr><td class="seq">30</td><td><span class="act pass">pass</span></td><td>DMZ_NET</td><td>any</td><td>all</td><td>Internet</td></tr>
+          <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>DMZ_NET</td><td>DMZ address</td><td>TCP/UDP 53</td><td>DNS: Unbound on the firewall</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: DMZ → internet, home devices, host, GUI, desktop. DMZ guest → DMZ guest never reaches OPNsense: the host's guest_isolation drops it</td></tr>
         </tbody></table></div>
     </div>
     <div class="rulecard">
-      <h3><span class="sw sw-vpn"></span>VPN <small>wg0 · 10.10.30.1</small></h3>
+      <h3><span class="sw sw-vpn"></span>VPN <small>WireGuard group (wg0) · 10.10.30.1</small></h3>
       <div class="tablewrap"><table class="rt">
         <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
         <tbody>
-          <tr class="new"><td class="seq">10</td><td><span class="act pass">pass</span></td><td>VPN_NET</td><td>DESKTOP</td><td>22, 3389</td><td><span class="newrule">New</span> SSH and RDP to the desktop</td></tr>
-          <tr class="new"><td class="seq">20</td><td><span class="act block">block</span></td><td>VPN_NET</td><td>any</td><td>all</td><td><span class="newrule">New</span> Host, MGMT, home, DMZ, GUI: through the desktop only · <span class="q">open</span> 3</td></tr>
+          <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>VPN_NET</td><td>DESKTOP</td><td>22, 3389</td><td>VPN laptop → desktop, SSH and RDP</td></tr>
+          <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>VPN_NET</td><td>! RFC1918</td><td>all</td><td>VPN laptop → internet: full tunnel, out through home; the laptop's public DNS server too</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: VPN → home devices, host, GUI, DMZ. DNS to 10.10.30.1 too: the laptop uses a public DNS server through rule 20</td></tr>
         </tbody></table></div>
     </div>
-    <div class="rulecard">
-      <h3><span class="sw sw-wan"></span>Proxmox host <small>pve_firewall · <span class="q">open</span> 4</small></h3>
-      <div class="tablewrap"><table class="rt">
-        <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
-        <tbody>
-          <tr class="new"><td class="seq">10</td><td><span class="act pass">pass</span></td><td>10.10.10.11</td><td>10.10.1.2</td><td>22, 8006</td><td><span class="newrule">New</span> The desktop, seen by its own address (no NAT)</td></tr>
-          <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>192.168.1.0/24</td><td>192.168.1.200</td><td>22, 8006</td><td>Home network · break-glass · <span class="q">open</span> 1</td></tr>
-          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>host</td><td>all</td><td>Default drop</td></tr>
-        </tbody></table></div>
-    </div>
-  </div>
-</section>
-
-<section aria-labelledby="h-changes">
-  <div class="sec-head"><div><h2 id="h-changes">What changes in the code</h2><p>From <code>main</code> to this model, in one change with a maintenance window: renumbering the bridges moves every guest's NIC and OPNsense's interface order.</p></div></div>
-  <div class="changes">
-    <article><h3>Proxmox bridges</h3><ul>
-      <li>vmbr1 becomes MGMT, host address 10.10.1.2/24, no port</li>
-      <li>vmbr2 becomes LAN, vmbr3 becomes DMZ (today vmbr1 and vmbr2)</li>
-      <li>Today's LAB bridge and 10.10.30.0/24 as LAB are removed</li>
-      <li>Host route 10.10.0.0/16 via 10.10.1.1; default gateway stays 192.168.1.1</li></ul>
-      <p class="where">stacks/10-network · bootstrap/proxmox-host</p></article>
-    <article><h3>Guests</h3><ul>
-      <li>VM 100 NICs: net0 vmbr0 (WAN), net1 vmbr1 (MGMT), net2 vmbr2 (LAN), net3 vmbr3 (DMZ)</li>
-      <li>VM 102 desktop moves to vmbr2, VM 110 centos-podman to vmbr3</li></ul>
-      <p class="where">stacks/15-firewall/main.tf · guest stacks</p></article>
-    <article><h3>OPNsense</h3><ul>
-      <li>Interfaces reassigned to the new vtnet order; MGMT 10.10.1.1/24 added</li>
-      <li>WireGuard moves to 10.10.30.0/24, peer work-laptop 10.10.30.2</li>
-      <li>Aliases MGMT_NET, MGMT_HOST added; LAB rules, DHCP and alias entries removed</li>
-      <li>Rules as above</li></ul>
-      <p class="where">stacks/15-firewall/opnsense · config/homelab.yml</p></article>
-    <article><h3>Outside the repo</h3><ul>
-      <li>work-laptop WireGuard config: Address 10.10.30.2; AllowedIPs 10.10.0.0/16 stays</li>
-      <li>Router port forward UDP 51820 → 192.168.1.201 stays</li></ul>
-      <p class="where">laptop · home router</p></article>
-  </div>
-</section>
-
-<section aria-labelledby="h-decide">
-  <div class="sec-head"><div><h2 id="h-decide">To decide</h2><p>Marked <span class="q">open</span> above. Each has a recommendation.</p></div></div>
-  <div class="decide">
-    <article><h3>1 · Home network → host (192.168.1.200)</h3><p>Every home device reaches the host directly on vmbr0; no OPNsense rule sees it. Only pve_firewall could narrow it.</p><p class="rec">Recommendation: keep it. It is the way into the host when OPNsense is down; narrow it to one home device later if wanted.</p></article>
-    <article><h3>2 · OPNsense GUI from the home network</h3><p>WAN 20 lets any home device open the GUI on 192.168.1.201.</p><p class="rec">Recommendation: drop WAN 20 once the desktop path works, and keep the GUI on LAN 5 only.</p></article>
-    <article><h3>3 · How far the VPN reaches</h3><p>Today's proposal: the desktop only (SSH, RDP). The DMZ apps would be reached by going through the desktop.</p><p class="rec">Recommendation: desktop only, add DMZ :443 later if needed.</p></article>
-    <article><h3>4 · Turn on pve_firewall</h3><p>Off today. On, it repeats "only the desktop" on the host itself, by its real address, now that MGMT has no NAT.</p><p class="rec">Recommendation: turn it on in the same change, with rule 20 so the home network keeps its way in.</p></article>
   </div>
 </section>
 
 <footer class="foot">
-  <p>Source of the drawing: <code>docs/homelab-topology.drawio</code>. Addresses and MACs from the repository; the nic0 MAC is not verified live.</p>
+  <address>Eren Özcan · <a href="https://github.com/DevErenOzcan">GitHub</a></address>
+  <p>Last updated <time datetime="2026-12-10">10 December 2026</time></p>
 </footer>
 </main>
 <script src="network-map-2026-12.js"></script>
