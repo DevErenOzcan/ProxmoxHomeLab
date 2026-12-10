@@ -27,6 +27,11 @@ The picture is [docs/network/network-map-2026-12.html](../network/network-map-20
   host is reachable from home, anything can be fixed from there, and the
   firewall can be rebuilt from scratch. `guest_isolation` stays (DMZ, now
   `vmbr3`, firewall port `tap100i3`).
+- **Deskflow from home (added 2026-12-10):** WAN 30 lets the home network
+  reach the desktop on TCP 24800 only, so a home computer (the work laptop)
+  can share its keyboard and mouse with it. Nothing else of the LAN is open to
+  the home network. The home device needs a route to `10.10.0.0/16` via
+  `192.168.1.201`.
 - **Anti-lockout off** (`noantilockout` in `config.xml`): on the LAN only the
   desktop reaches the GUI (LAN 10); the home network keeps WAN 20.
 

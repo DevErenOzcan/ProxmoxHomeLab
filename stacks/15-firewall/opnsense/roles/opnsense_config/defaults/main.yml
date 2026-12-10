@@ -140,6 +140,20 @@ opnsense_rules:
     destination_net: "(self)"
     destination_port: FW_ADMIN_PORTS
 
+  # The one way from home into the lab: Deskflow, a home computer sharing its
+  # keyboard and mouse with the desktop (docs/decisions/0013). The home device
+  # needs a route to 10.10.0.0/16 via this firewall's WAN address; the
+  # desktop's answers ride the state.
+  - description: "Home network may reach Deskflow on the desktop"
+    interface: "{{ opnsense_if.wan }}"
+    sequence: 30
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: HOME_LAN
+    destination_net: DESKTOP
+    destination_port: 24800
+
   # ---- MGMT: no pass rule. The host's own connections into the lab stop at
   # the default deny; its replies to the desktop pass by state.
 
@@ -236,7 +250,12 @@ opnsense_rules:
 # Rules to delete from the firewall, by description. To rename a rule, change
 # its description above and list the old one here: the new rule is written
 # first, the old one removed after it. Empty once nothing is pending.
-opnsense_unused_rules: []
+#
+# OPNsense's own default LAN rules: on a firewall built before render-config.py
+# dropped them, they pass the LAN everywhere ahead of the rules above.
+opnsense_unused_rules:
+  - "Default allow LAN to any rule"
+  - "Default allow LAN IPv6 to any rule"
 
 # --- source NAT -------------------------------------------------------------
 # Hybrid: OPNsense's automatic rules cover the assigned interfaces (LAN), and

@@ -174,7 +174,8 @@
         <tbody>
           <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>any</td><td>WAN address</td><td>UDP 51820</td><td>WireGuard in: VPN laptop → desktop</td></tr>
           <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>HOME_LAN</td><td>WAN address</td><td>443, 22</td><td>GUI and SSH: home device → GUI, host → GUI; kept on purpose</td></tr>
-          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: home network → LAN, DMZ, MGMT</td></tr>
+          <tr><td class="seq">30</td><td><span class="act pass">pass</span></td><td>HOME_LAN</td><td>DESKTOP</td><td>TCP 24800</td><td>Deskflow: a home computer shares its keyboard and mouse with the desktop; the one way from home into the lab (needs a route to 10.10.0.0/16 via .201)</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: home network → LAN (but Deskflow), DMZ, MGMT</td></tr>
         </tbody></table></div>
     </div>
     <div class="rulecard">

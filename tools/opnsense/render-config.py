@@ -183,6 +183,11 @@ def main():
     # --- management from the home network: HTTPS and SSH to the firewall -----
     # Without these the API is unreachable and opnsense/site.yml cannot run.
     rules = opn.find("Firewall/Filter/rules")
+    # The sample's "Default allow LAN (IPv6) to any" rules would pass the LAN
+    # everywhere ahead of opnsense/site.yml's rules: the LAN gets only those.
+    for r in list(rules):
+        if r.findtext("interface") == "lan":
+            rules.remove(r)
     for port in ("443", "22"):
         r = sub(rules, "rule")
         for k, v in [("enabled", 1), ("statetype", "keep"), ("sequence", 5), ("action", "pass"),
