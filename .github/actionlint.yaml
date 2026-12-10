@@ -1,0 +1,4 @@
+# Labels of the self-hosted runner on the controller (workflows/firewall.yml).
+self-hosted-runner:
+  labels:
+    - homelab

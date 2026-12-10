@@ -1,0 +1,104 @@
+# The firewall's configuration, applied from git (stacks/15-firewall/README.md,
+# "CI/CD"):
+#
+#   pull request -> check: ansible-playbook site.yml --check --diff
+#   main         -> check, then apply (after approval in the "firewall"
+#                   environment, when it has required reviewers)
+#
+# The firewall's API is on the home network, so both jobs run on the
+# self-hosted runner on the controller (labels: self-hosted, homelab). The API
+# key and the WireGuard key pair never go to GitHub: they stay in the
+# controller's .generated directory, the runner's FIREWALL_GENERATED_DIR.
+#
+# This repository is public. The runner must only ever run this repository's
+# own code: pull requests from forks never reach these jobs, and Settings >
+# Actions > "Require approval for all external contributors" stays on.
+name: firewall
+
+on:
+  pull_request:
+    paths:
+      - stacks/15-firewall/opnsense/**
+      - config/homelab.yml
+      - requirements.txt
+      - .github/workflows/firewall.yml
+      - .github/scripts/firewall-secrets.sh
+  push:
+    branches: [main]
+    paths:
+      - stacks/15-firewall/opnsense/**
+      - config/homelab.yml
+      - requirements.txt
+      - .github/workflows/firewall.yml
+      - .github/scripts/firewall-secrets.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time against the one firewall, and never cut one off halfway.
+concurrency:
+  group: firewall
+  cancel-in-progress: false
+
+env:
+  ANSIBLE_FORCE_COLOR: "1"
+  ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}/.ansible/collections
+
+jobs:
+  check:
+    # Only this repository's own branches; a fork's code never runs on the
+    # controller.
+    if: >-
+      github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, homelab]
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: stacks/15-firewall/opnsense
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python and the collection
+        run: |
+          python3 -m venv "$GITHUB_WORKSPACE/.venv"
+          "$GITHUB_WORKSPACE/.venv/bin/pip" install --quiet -r "$GITHUB_WORKSPACE/requirements.txt"
+          "$GITHUB_WORKSPACE/.venv/bin/ansible-galaxy" collection install -r requirements.yml
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Link the controller's .generated
+        run: ../../../.github/scripts/firewall-secrets.sh
+
+      - name: Dry run
+        run: |
+          set -a; . ../.generated/api.env; set +a
+          ansible-playbook site.yml --check --diff
+
+  apply:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, homelab]
+    # Required reviewers on this environment turn this into "approve to apply".
+    environment: firewall
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: stacks/15-firewall/opnsense
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python and the collection
+        run: |
+          python3 -m venv "$GITHUB_WORKSPACE/.venv"
+          "$GITHUB_WORKSPACE/.venv/bin/pip" install --quiet -r "$GITHUB_WORKSPACE/requirements.txt"
+          "$GITHUB_WORKSPACE/.venv/bin/ansible-galaxy" collection install -r requirements.yml
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Link the controller's .generated
+        run: ../../../.github/scripts/firewall-secrets.sh
+
+      - name: Apply
+        run: |
+          set -a; . ../.generated/api.env; set +a
+          ansible-playbook site.yml --diff
