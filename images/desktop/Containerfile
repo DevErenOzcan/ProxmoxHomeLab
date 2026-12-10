@@ -25,7 +25,8 @@ RUN dnf5 -y install qemu-guest-agent nmap && \
 
 # What every image here shares (data disks, zram, memory tuning), then what
 # is this machine's: the home and postgres disks, the read-only database,
-# GNOME defaults and the network profile.
+# GNOME defaults, the network profile, the Flathub apps installed at boot,
+# the ubuntu-claude distrobox definition and the power profile.
 COPY common/files/ /
 COPY desktop/files/ /
 

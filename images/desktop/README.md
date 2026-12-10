@@ -20,6 +20,9 @@ image is gone with the next image.
 | `files/usr/share/containers/systemd/postgres.container` | the read-only reference database (Quadlet) |
 | `files/etc/dconf/db/local.d/00-homelab` | GNOME defaults (Turkish keyboard, dark theme, RDP, ...) |
 | `files/etc/NetworkManager/system-connections/lan.nmconnection` | static IP in the LAN segment bound to VM 102's MAC: `10.10.10.11` |
+| `files/usr/share/flatpak/preinstall.d/homelab.preinstall` | Brave, Extension Manager, Steam, Deskflow from Flathub, installed at boot |
+| `files/usr/share/homelab/distrobox/` | the `ubuntu-claude` box: its definition and the apt key for Claude Desktop |
+| `files/etc/tuned/` | power profile Performance (`throughput-performance`) by default |
 
 ## Disks
 
@@ -37,6 +40,29 @@ first boot; one with something on it is mounted as it is.
 Docker volumes live under `/var/lib/docker`, on the OS disk, and are not
 backed up. Container data worth keeping goes into the home via a bind mount
 (`~/containers/<app>`) or onto a data disk of its own.
+
+## Apps and the power profile
+
+What was installed by hand once is in the image now, so a rebuilt VM comes
+back with it:
+
+- **Flatpaks:** Brave, Extension Manager, Steam and Deskflow, listed in
+  [`files/usr/share/flatpak/preinstall.d/homelab.preinstall`](files/usr/share/flatpak/preinstall.d/homelab.preinstall).
+  Bluefin's `flatpak-preinstall.service` installs what is listed and missing
+  at boot. A new app: add it there instead of only installing it.
+- **The `ubuntu-claude` box:** Ubuntu 24.04 with Claude Desktop and adb,
+  fastboot, git, python and the network tools. The box lives in the home
+  disk's container storage and survives on its own; to make it again:
+
+  ```bash
+  distrobox assemble create --file /usr/share/homelab/distrobox/ubuntu-claude.ini
+  ```
+
+  Its definition and the apt key of Anthropic's repository are in
+  [`files/usr/share/homelab/distrobox/`](files/usr/share/homelab/distrobox).
+- **Power profile:** Performance (`throughput-performance` through
+  tuned-ppd), in [`files/etc/tuned/`](files/etc/tuned). A machine that already
+  has its own `/etc/tuned` keeps it; the image only sets the default.
 
 ## The reference database
 

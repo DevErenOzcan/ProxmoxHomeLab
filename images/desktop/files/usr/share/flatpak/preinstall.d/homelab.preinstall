@@ -1,0 +1,20 @@
+# The desktop's own Flathub apps, on top of Bluefin's (Bazaar and the rest
+# come with the base image). flatpak-preinstall.service installs whatever is
+# listed here and missing, at boot; removing an entry never uninstalls it.
+# Installed by hand on 2026-12-07/08 and moved into the image on 2026-12-10.
+
+[Flatpak Preinstall com.brave.Browser]
+Branch=stable
+IsRuntime=false
+
+[Flatpak Preinstall com.mattjakeman.ExtensionManager]
+Branch=stable
+IsRuntime=false
+
+[Flatpak Preinstall com.valvesoftware.Steam]
+Branch=stable
+IsRuntime=false
+
+[Flatpak Preinstall org.deskflow.deskflow]
+Branch=stable
+IsRuntime=false
