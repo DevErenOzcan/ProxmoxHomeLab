@@ -85,7 +85,7 @@ remote_access:
     peers:
       - name: work-laptop
         address: 10.10.30.2
-        public_key: ""
+        public_key: "KtPG5S4sEHREvQlIBgOpdDq49BlWOIxjLzv+0ROt+RM="
 
 # --- VMs ---------------------------------------------------------------------
 # IDs and addresses. 9000-9999 is reserved for data disks (below): no VM may
