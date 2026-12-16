@@ -1,0 +1,82 @@
+# =============================================================================
+# The mail VM's OS image - CentOS Stream 10 bootc running deverenozcan.com's
+# mail: Postfix (SMTP), Dovecot (IMAP, delivery, passwords), rspamd (spam
+# filter, DKIM signing), certbot (Let's Encrypt over Cloudflare DNS).
+#
+# Everything here is the same on every boot and comes from git. What is not:
+# mailboxes, passwords, the DKIM key, the certificate and the Cloudflare token
+# live on the "mail" data disk (/var/mnt/mail), README.md says what is where.
+#
+# Built from the images/ directory: buildah build -f mail/Containerfile images/
+# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/homelab-mail.
+# =============================================================================
+
+FROM quay.io/centos-bootc/centos-bootc:stream10
+
+# rspamd from its own repository (signed; key in files/etc/pki/rpm-gpg), its
+# dependencies and certbot's Cloudflare plugin from EPEL.
+COPY mail/files/etc/yum.repos.d/rspamd.repo /etc/yum.repos.d/
+COPY mail/files/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
+
+# postfix, postfix-lmdb    SMTP in (25) and out, submission (465, 587)
+# dovecot, -pigeonhole     IMAP (993), LMTP delivery, SASL for Postfix, Sieve
+#                          (spam to Junk)
+# rspamd, valkey           spam filter and DKIM signing as a Postfix milter;
+#                          valkey keeps its Bayes, greylisting and rate limits
+# certbot + dns-cloudflare the certificate for mail.deverenozcan.com, proven
+#                          over DNS: no port 80 has to be open
+# qemu-guest-agent, cloud-init, firewalld, zram-generator: as every VM here
+RUN dnf -y install epel-release && \
+    dnf -y install --setopt=install_weak_deps=0 \
+        postfix postfix-lmdb dovecot dovecot-pigeonhole rspamd valkey \
+        certbot python3-certbot-dns-cloudflare \
+        qemu-guest-agent cloud-init firewalld zram-generator \
+        policycoreutils-python-utils && \
+    dnf clean all && \
+    rm -rf /var/cache/* /var/log/* /var/lib/dnf
+
+COPY common/files/ /
+COPY mail/files/ /
+
+# Our settings over the package's main.cf, one `postconf -e` per line
+# (files/etc/postfix/homelab/main.cf).
+RUN grep -Ev '^[[:space:]]*(#|$)' /etc/postfix/homelab/main.cf | \
+    while IFS= read -r setting; do postconf -e "$setting"; done && \
+    postconf -n >/dev/null
+
+# Submission: 587 (STARTTLS) and 465 (TLS from the first byte), both only
+# for logged-in users, who may only send as their own addresses. Written into
+# the package's master.cf rather than replacing it, so a Postfix update keeps
+# its own entries.
+RUN postconf -M submission/inet="submission inet n - n - - smtpd" && \
+    postconf -P \
+        "submission/inet/syslog_name=postfix/submission" \
+        "submission/inet/smtpd_tls_security_level=encrypt" \
+        "submission/inet/smtpd_sasl_auth_enable=yes" \
+        "submission/inet/smtpd_client_restrictions=permit_sasl_authenticated,reject" \
+        "submission/inet/smtpd_sender_restrictions=reject_sender_login_mismatch" \
+        "submission/inet/smtpd_recipient_restrictions=permit_sasl_authenticated,reject" && \
+    postconf -M submissions/inet="submissions inet n - n - - smtpd" && \
+    postconf -P \
+        "submissions/inet/syslog_name=postfix/submissions" \
+        "submissions/inet/smtpd_tls_wrappermode=yes" \
+        "submissions/inet/smtpd_sasl_auth_enable=yes" \
+        "submissions/inet/smtpd_client_restrictions=permit_sasl_authenticated,reject" \
+        "submissions/inet/smtpd_sender_restrictions=reject_sender_login_mismatch" \
+        "submissions/inet/smtpd_recipient_restrictions=permit_sasl_authenticated,reject"
+
+# SELinux: the data disk is mounted under /var/mnt, whose label Postfix and
+# Dovecot may not touch. mail-setup relabels it on every boot with these.
+# Written as /mnt/...: the policy treats /var/mnt as the same path.
+RUN semanage fcontext -a -t mail_spool_t '/mnt/mail/vmail(/.*)?' && \
+    semanage fcontext -a -t dovecot_etc_t '/mnt/mail/users' && \
+    semanage fcontext -a -t cert_t '/mnt/mail/tls(/.*)?'
+
+# The spam-to-Junk Sieve script, compiled once here: /usr is read-only later.
+RUN sievec /usr/share/homelab/sieve/spam-to-junk.sieve
+
+RUN systemctl enable var-mnt-mail.mount mail-setup.service \
+        postfix.service dovecot.service rspamd.service valkey.service \
+        mail-cert.timer firewalld.service
+
+RUN bootc container lint

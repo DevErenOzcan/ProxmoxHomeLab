@@ -32,7 +32,8 @@ stacks/
   15-firewall/       VM 100, OPNsense (+ opnsense/: its rules over the API)
   20-desktop/        VM 102, workstation and controller
   30-centos-podman/  VM 110, the apps (CentOS + Podman Quadlet)
-  90-dns/            (placeholder)
+  40-mail/           VM 120, deverenozcan.com's mail (Postfix, Dovecot, rspamd)
+  90-dns/            deverenozcan.com's public DNS records (Cloudflare)
 ```
 
 ## Data classes
@@ -57,11 +58,13 @@ too, but state and secrets also need a copy **off the laptop**.
    the official OPNsense image, `config.xml` generated from
    `config/homelab.yml` and imported at first boot, then rules, DNS and DHCP
    over the API ([its README](stacks/15-firewall/README.md)).
-3. **Images:** GitHub Actions builds the desktop and centos-podman images;
+3. **Images:** GitHub Actions builds the desktop, centos-podman and mail images;
    their qcow2 disks go into the host's `local:import/` (each stack's README).
 4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything
    after it runs from there.
 5. **centos-podman:** `stacks/30-centos-podman`, where the apps run.
+6. **mail:** `stacks/40-mail`, then `stacks/90-dns`
+   ([its README](stacks/40-mail/README.md)).
 
 Before the first desktop there is no controller: steps 1-4 run from another
 Linux machine (or from the host itself).

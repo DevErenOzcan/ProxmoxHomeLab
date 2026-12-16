@@ -1,0 +1,16 @@
+# Prepares the data disk for the mail services on every boot: directories,
+# labels, the DKIM key and a certificate the first time. Postfix, Dovecot
+# and rspamd wait for it (their drop-ins).
+[Unit]
+Description=Mail data disk: directories, DKIM key, certificate
+RequiresMountsFor=/var/mnt/mail
+After=var-mnt-mail.mount systemd-sysusers.service
+Before=postfix.service dovecot.service rspamd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/mail-setup
+
+[Install]
+WantedBy=multi-user.target

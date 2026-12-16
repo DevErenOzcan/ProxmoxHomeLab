@@ -1,0 +1,47 @@
+#!/usr/bin/bash
+# mail-user - the mailboxes' passwords.
+#
+#   sudo mail-user list               every mailbox, and whether it has a password
+#   sudo mail-user passwd <address>   set (or change) a password; asks for it twice
+#   sudo mail-user lock <address>     remove the password: no more logins,
+#                                     mail keeps arriving
+#
+# Which mailboxes exist is in the image (/etc/postfix/homelab/mailboxes, from
+# git); only the passwords are here, on the data disk.
+set -euo pipefail
+
+users=/var/mnt/mail/users
+mailboxes=/etc/postfix/homelab/mailboxes
+
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+known() { grep -Ev '^[[:space:]]*(#|$)' "$mailboxes" | awk '{print tolower($1)}'; }
+
+[ $# -ge 1 ] || usage
+cmd=$1
+addr=${2:-}
+addr=${addr,,}
+
+case $cmd in
+    list)
+        for a in $(known); do
+            if grep -q "^$a:" "$users"; then echo "$a  password set"
+            else echo "$a  no password (cannot log in)"; fi
+        done ;;
+    passwd|lock)
+        [ -n "$addr" ] || usage
+        grep -qx "$addr" < <(known) || {
+            echo "$addr is not a mailbox (add it to images/mail/files/etc/postfix/homelab/mailboxes)" >&2
+            exit 1
+        }
+        [ "$cmd" = passwd ] && hash=$(doveadm pw -s SHA512-CRYPT)
+        tmp=$(mktemp "$users.XXXXXX")
+        grep -v "^$addr:" "$users" > "$tmp" || true
+        [ "$cmd" = passwd ] && printf '%s:%s\n' "$addr" "$hash" >> "$tmp"
+        chown root:dovecot "$tmp"
+        chmod 0640 "$tmp"
+        mv -f "$tmp" "$users"
+        restorecon "$users"
+        # Dovecot caches nothing here by default; the next login reads the file.
+        if [ "$cmd" = passwd ]; then echo "$addr: password set"; else echo "$addr: locked"; fi ;;
+    *) usage ;;
+esac

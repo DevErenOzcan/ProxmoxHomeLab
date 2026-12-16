@@ -1,0 +1,72 @@
+# =============================================================================
+# deverenozcan.com's Postfix settings, on top of the package's main.cf.
+# =============================================================================
+# The Containerfile applies every line with `postconf -e` at build time, so
+# the package's own defaults stay where they are and only these differ. One
+# setting per line; comments and blank lines are skipped.
+
+myhostname = mail.deverenozcan.com
+mydomain = deverenozcan.com
+myorigin = $mydomain
+# The domain is virtual (below); only localhost is delivered locally.
+mydestination = localhost
+inet_interfaces = all
+inet_protocols = ipv4
+mynetworks = 127.0.0.0/8
+
+# --- Mailboxes ----------------------------------------------------------------
+# Which addresses exist is in git (homelab/mailboxes, homelab/aliases); their
+# passwords and the mail itself are on the data disk. Delivery goes to
+# Dovecot over LMTP.
+virtual_mailbox_domains = deverenozcan.com
+virtual_mailbox_maps = texthash:/etc/postfix/homelab/mailboxes
+virtual_alias_maps = texthash:/etc/postfix/homelab/aliases
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+smtpd_reject_unlisted_recipient = yes
+message_size_limit = 52428800
+mailbox_size_limit = 0
+
+# A logged-in user may send only as the addresses mapped to their login
+# (submission's reject_sender_login_mismatch, master.cf).
+smtpd_sender_login_maps = texthash:/etc/postfix/homelab/mailboxes, texthash:/etc/postfix/homelab/senders
+
+# --- SMTP from the internet (25) ----------------------------------------------
+# Never an open relay: mail is accepted only for our own addresses. Spam
+# scoring is rspamd's (below); DNS blocklists are not asked here because
+# Spamhaus refuses queries that arrive through public resolvers.
+smtpd_helo_required = yes
+smtpd_relay_restrictions = permit_sasl_authenticated, reject_unauth_destination
+smtpd_recipient_restrictions = reject_non_fqdn_recipient, reject_unknown_recipient_domain, reject_unauth_destination
+smtpd_sender_restrictions = reject_non_fqdn_sender, reject_unknown_sender_domain
+disable_vrfy_command = yes
+smtpd_banner = $myhostname ESMTP
+
+# --- TLS ----------------------------------------------------------------------
+# mail-setup puts the certificate here: Let's Encrypt's once certbot has one,
+# a self-signed one until then.
+smtpd_tls_chain_files = /var/mnt/mail/tls/privkey.pem, /var/mnt/mail/tls/fullchain.pem
+smtpd_tls_security_level = may
+smtpd_tls_auth_only = yes
+smtpd_tls_mandatory_protocols = >=TLSv1.2
+smtpd_tls_protocols = >=TLSv1.2
+smtpd_tls_received_header = yes
+smtpd_tls_loglevel = 1
+smtp_tls_security_level = may
+smtp_tls_CAfile = /etc/pki/tls/certs/ca-bundle.crt
+smtp_tls_loglevel = 1
+
+# --- Login (submission only, master.cf turns it on) ---------------------------
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = private/auth
+smtpd_sasl_auth_enable = no
+smtpd_sasl_authenticated_header = no
+
+# --- rspamd -------------------------------------------------------------------
+# Everything in and out passes rspamd: spam score in, DKIM signature out. If
+# rspamd does not answer, mail waits in the sender's queue instead of
+# arriving unchecked.
+smtpd_milters = inet:127.0.0.1:11332
+non_smtpd_milters = $smtpd_milters
+milter_default_action = tempfail
+milter_protocol = 6
+milter_mail_macros = i {mail_addr} {client_addr} {client_name} {auth_authen}

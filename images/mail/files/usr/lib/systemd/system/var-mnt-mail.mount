@@ -1,0 +1,17 @@
+# The "mail" data disk: mailboxes, passwords, the DKIM key, the certificate
+# and the Cloudflare token (README.md). Backed up nightly with the others.
+# Without it nothing mail-related starts (mail-setup requires this mount):
+# mail must never land on the OS disk, where a rebuilt VM would lose it.
+[Unit]
+Description=Mail data (data disk "mail")
+Requires=data-disk-mkfs@mail.service
+After=data-disk-mkfs@mail.service
+
+[Mount]
+What=/dev/disk/by-serial/mail
+Where=/var/mnt/mail
+Type=ext4
+Options=nofail
+
+[Install]
+WantedBy=local-fs.target

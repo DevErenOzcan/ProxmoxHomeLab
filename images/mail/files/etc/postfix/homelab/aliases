@@ -1,0 +1,8 @@
+# Addresses without a mailbox of their own: "<address> <where it goes>".
+# RFC 2142 asks every mail domain for postmaster and abuse; the DMARC reports
+# (the _dmarc record in stacks/90-dns) come to dmarc@. root is where the VM's
+# own messages (cron, certbot) end up.
+postmaster@deverenozcan.com eren@deverenozcan.com
+abuse@deverenozcan.com eren@deverenozcan.com
+dmarc@deverenozcan.com eren@deverenozcan.com
+root@deverenozcan.com eren@deverenozcan.com

@@ -1,0 +1,7 @@
+# The mailboxes: "<address> <login>". The login is the address itself.
+#
+# A line here makes Postfix accept mail for the address and lets its owner
+# send as it. The password is set on the VM, never in git:
+#   sudo mail-user passwd <address>
+# A new address is an image change (CI, bootc upgrade, reboot).
+eren@deverenozcan.com eren@deverenozcan.com
