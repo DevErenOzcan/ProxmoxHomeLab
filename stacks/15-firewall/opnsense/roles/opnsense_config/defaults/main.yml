@@ -51,6 +51,12 @@ opnsense_segments: >-
 # opnsense_wg_enabled: false; the rules that name it are dropped with it.
 opnsense_wg: "{{ remote_access.wireguard }}"
 opnsense_wg_enabled: true
+
+# --- mail -------------------------------------------------------------------
+# The mail server's port forwards, rules and DNS override
+# (docs/decisions/0014); off with false, and everything marked feature: mail
+# is left out.
+opnsense_mail_enabled: true
 opnsense_wg_instance: homelab
 # Only peers with a public key; the rest wait for their device's key.
 opnsense_wg_peers: >-
@@ -98,8 +104,20 @@ opnsense_aliases:
     description: "The Proxmox host's SSH and web UI"
   - name: DMZ_PORTS
     type: port
-    content: ["22", "80", "443"]
-    description: "What the desktop may open in the DMZ"
+    content: ["22", "80", "443", "465", "587", "993"]
+    description: "What the desktop may open in the DMZ (web, SSH, mail clients)"
+  - name: MAIL
+    type: host
+    content: ["{{ vms.mail.address }}"]
+    description: "VM 120, the mail server (docs/decisions/0014)"
+  - name: MAIL_PORTS
+    type: port
+    content: "{{ mail.ports | map('string') | list }}"
+    description: "SMTP, submission and IMAP, forwarded to the mail server"
+  - name: MAIL_OUT_PORTS
+    type: port
+    content: ["25", "443"]
+    description: "Where the mail server may go: other mail servers, HTTPS (Let's Encrypt, Cloudflare's API, ghcr.io, rspamd's maps)"
   - name: DESKTOP_PORTS
     type: port
     content: ["22", "3389"]
@@ -153,6 +171,21 @@ opnsense_rules:
     source_net: HOME_LAN
     destination_net: DESKTOP
     destination_port: 24800
+
+  # Mail from the internet: the home router forwards the mail ports to this
+  # address, the port forwards (opnsense_dnat_rules) send them on to the mail
+  # server, and this rule lets them through. It matches the translated
+  # address: OPNsense rewrites the destination before the rules see it.
+  - description: "Internet may reach the mail server"
+    interface: "{{ opnsense_if.wan }}"
+    sequence: 40
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: any
+    destination_net: MAIL
+    destination_port: MAIL_PORTS
+    feature: mail
 
   # ---- MGMT: no pass rule. The host's own connections into the lab stop at
   # the default deny; its replies to the desktop pass by state.
@@ -211,7 +244,8 @@ opnsense_rules:
     destination_net: "{{ networks.lan.gateway }}"
     destination_port: 53
 
-  # ---- DMZ: DNS and nothing else, no way out (updates included) ------------
+  # ---- DMZ: DNS, and the mail server's way out --------------------------------
+  # Everything else in the DMZ has no way out (updates included).
   - description: "DMZ may use the gateway for DNS"
     interface: "{{ opnsense_if.dmz }}"
     sequence: 10
@@ -221,6 +255,33 @@ opnsense_rules:
     source_net: "{{ networks.dmz.cidr }}"
     destination_net: "{{ networks.dmz.gateway }}"
     destination_port: 53
+
+  # Mail to other servers (25) and HTTPS (443): the certificate, rspamd's
+  # maps, bootc upgrade. Only the mail server, only to the internet.
+  - description: "Mail server may reach the internet on 25 and 443"
+    interface: "{{ opnsense_if.dmz }}"
+    sequence: 20
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: MAIL
+    destination_net: RFC1918
+    destination_invert: true
+    destination_port: MAIL_OUT_PORTS
+    feature: mail
+
+  # The clock: TLS and DKIM both need it right.
+  - description: "Mail server may reach NTP"
+    interface: "{{ opnsense_if.dmz }}"
+    sequence: 30
+    action: pass
+    direction: in
+    protocol: UDP
+    source_net: MAIL
+    destination_net: RFC1918
+    destination_invert: true
+    destination_port: 123
+    feature: mail
 
   # ---- VPN (WireGuard group) ------------------------------------------------
   # docs/decisions/0013: the desktop, and the internet through home (full
@@ -278,12 +339,42 @@ opnsense_snat_rules:
 # nothing is pending.
 opnsense_unused_snat_rules: []
 
+# --- port forwards (destination NAT) -----------------------------------------
+# Mail from the internet: what arrives at the WAN address on a mail port goes
+# to the mail server, on the same port (docs/decisions/0014). The WAN rule
+# "Internet may reach the mail server" lets it through. Written with uri over
+# the d_nat API (26.1+), as ansibleguy.opnsense has no module for it. A rule
+# is matched by its description.
+# One per port in config/homelab.yml (mail.ports), all alike.
+opnsense_dnat_rules: >-
+  {{ mail.ports | map('string')
+     | map('regex_replace', '^(.*)$',
+           '{"port": "\1", "description": "Mail port \1 to the mail server"}')
+     | map('from_json')
+     | map('combine', {'interface': opnsense_if.wan, 'sequence': 100,
+                       'target': vms.mail.address, 'feature': 'mail'})
+     | list }}
+
+# Port forwards to delete from the firewall, by description. Empty once
+# nothing is pending.
+opnsense_unused_dnat_rules: []
+
 # --- DNS --------------------------------------------------------------------
 # The segments cannot ask the home router directly. Unbound on the firewall
 # answers them and forwards to the home router.
 opnsense_dns_enabled: true
 opnsense_dns_forwarders:
   - "{{ networks.home.gateway }}"
+
+# Names the lab resolves to an inside address instead of the public one, so
+# the desktop reaches the mail server directly, with the certificate's name,
+# rather than through the home router (which may not hairpin).
+opnsense_dns_host_overrides:
+  - hostname: "{{ mail.hostname.split('.')[0] }}"
+    domain: "{{ mail.hostname.split('.', 1)[1] }}"
+    value: "{{ vms.mail.address }}"
+    description: "The mail server, from inside"
+    feature: mail
 
 # --- DHCP -------------------------------------------------------------------
 # Dnsmasq serves DHCP (ISC dhcpd is gone since 25.x) on the segments that have

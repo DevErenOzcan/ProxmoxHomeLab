@@ -43,3 +43,8 @@ output "data_disks" {
   description = "Per data disk, keyed \"<vm>/<name>\": vm, name, size_gb, backup, volume, storage."
   value       = local.data_disks
 }
+
+output "mail" {
+  description = "The mail server's public facts: hostname, public_address, dkim_public_key, dmarc, ports."
+  value       = local.config.mail
+}

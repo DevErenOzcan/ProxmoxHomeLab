@@ -87,6 +87,31 @@ remote_access:
         address: 10.10.30.2
         public_key: "KtPG5S4sEHREvQlIBgOpdDq49BlWOIxjLzv+0ROt+RM="
 
+# --- Mail --------------------------------------------------------------------
+# deverenozcan.com's mail server, straight on the home line
+# (docs/decisions/0014). The home router forwards the ports below to the
+# firewall's WAN address, the firewall forwards them to vms.mail.
+#
+# hostname:        the server's name: MX target, certificate, HELO. The image
+#                  (images/mail, Postfix's myhostname) says the same.
+# public_address:  the home line's public IPv4, which must be static and must
+#                  have hostname as its reverse DNS (PTR, set by the ISP). Empty
+#                  skips the A record (stacks/90-dns): nothing receives mail.
+# dkim_public_key: the public half of the key the VM makes on its first boot
+#                  (/var/mnt/mail/dkim/deverenozcan.com.mail.pub, journalctl -u
+#                  mail-setup). Empty skips the DKIM record.
+# dmarc:           what receivers should do with mail that fails SPF and DKIM.
+#                  p=none only reports; tighten it to quarantine once the
+#                  reports (to dmarc@) show only our own server.
+# ports:           TCP 25 SMTP from other servers, 465 and 587 submission for
+#                  our own clients, 993 IMAP.
+mail:
+  hostname: mail.deverenozcan.com
+  public_address: ""
+  dkim_public_key: ""
+  dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@deverenozcan.com; adkim=s; aspf=s"
+  ports: [25, 465, 587, 993]
+
 # --- VMs ---------------------------------------------------------------------
 # IDs and addresses. 9000-9999 is reserved for data disks (below): no VM may
 # ever take an ID from that range, or Proxmox would treat the disks as its own
@@ -107,6 +132,11 @@ vms:
     id: 110
     name: centos-podman
     address: 10.10.20.10
+  # deverenozcan.com's mail: Postfix, Dovecot, rspamd (docs/decisions/0014).
+  mail:
+    id: 120
+    name: mail
+    address: 10.10.20.20
 
 # --- Data disks --------------------------------------------------------------
 # Every disk that holds state lives here, independent of any VM. The host role
@@ -135,3 +165,8 @@ data_disks:
       name: postgres
       size_gb: 50
       backup: false
+    # Mailboxes, passwords, the DKIM key, the certificate (images/mail).
+    - vm: mail
+      name: mail
+      size_gb: 20
+      backup: true

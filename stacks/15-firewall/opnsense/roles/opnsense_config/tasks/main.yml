@@ -10,7 +10,7 @@
 #   3. write aliases before the rules that reference them, then the
 #      WireGuard instance and its peers (the rules name its interface group),
 #      the rules (new and renamed ones before unused ones are removed), source
-#      NAT (over uri), DNS, the Dnsmasq settings, DHCP pools and reservations, and the
+#      NAT and port forwards (over uri), DNS and its host overrides, the Dnsmasq settings, DHCP pools and reservations, and the
 #      guest agent
 #
 # --check is a real dry run: step 2 is reads only, and the ansibleguy modules
@@ -48,6 +48,7 @@
       ssl_verify: "{{ opnsense_ssl_verify }}"
     ansibleguy.opnsense.rule: *opnsense_api
     ansibleguy.opnsense.unbound_forward: *opnsense_api
+    ansibleguy.opnsense.unbound_host: *opnsense_api
     ansibleguy.opnsense.dnsmasq_range: *opnsense_api
     ansibleguy.opnsense.dnsmasq_host: *opnsense_api
     ansibleguy.opnsense.wireguard_general: *opnsense_api
@@ -62,7 +63,9 @@
   vars:
     # A rule or NAT rule with a feature: is written only while that feature is
     # on (defaults/main.yml).
-    opnsense_features: "{{ ['wireguard'] if opnsense_wg_enabled | bool else [] }}"
+    opnsense_features: >-
+      {{ (['wireguard'] if opnsense_wg_enabled | bool else [])
+         + (['mail'] if opnsense_mail_enabled | bool else []) }}
     opnsense_rules_active: >-
       {{ opnsense_rules | selectattr('feature', 'undefined') | list
          + opnsense_rules | selectattr('feature', 'defined')
@@ -70,6 +73,14 @@
     opnsense_snat_active: >-
       {{ opnsense_snat_rules | selectattr('feature', 'undefined') | list
          + opnsense_snat_rules | selectattr('feature', 'defined')
+           | selectattr('feature', 'in', opnsense_features) | list }}
+    opnsense_dnat_active: >-
+      {{ opnsense_dnat_rules | selectattr('feature', 'undefined') | list
+         + opnsense_dnat_rules | selectattr('feature', 'defined')
+           | selectattr('feature', 'in', opnsense_features) | list }}
+    opnsense_dns_host_overrides_active: >-
+      {{ opnsense_dns_host_overrides | selectattr('feature', 'undefined') | list
+         + opnsense_dns_host_overrides | selectattr('feature', 'defined')
            | selectattr('feature', 'in', opnsense_features) | list }}
   block:
 
@@ -495,12 +506,136 @@
         opnsense_snat_set is changed or opnsense_snat_del is changed
         or opnsense_snat_mode_set is changed
 
+    # ---- port forwards (destination NAT) -------------------------------------
+    # With uri over the d_nat API (OPNsense 26.1+), the way source NAT is
+    # written above: a rule is matched by its description (descr), written
+    # whole with add_rule/set_rule, and applied once at the end. The WAN pass
+    # rule for the forwarded traffic is an ordinary filter rule (pass: manual).
+    - name: opnsense_config | Read the port forwards
+      ansible.builtin.uri:
+        url: "https://{{ opnsense_host }}:{{ opnsense_port }}/api/firewall/d_nat/search_rule"
+        method: GET
+      register: opnsense_dnat_search
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: opnsense_config | Port forwards the firewall has
+      ansible.builtin.set_fact:
+        opnsense_dnat_live: >-
+          {{ (opnsense_dnat_search.content | from_json).rows | default([])
+             | selectattr('descr', 'defined') | list }}
+
+    - name: opnsense_config | Port forwards
+      vars:
+        _live: "{{ opnsense_dnat_live | selectattr('descr', 'equalto', item.description) | first | default({}) }}"
+        # search_rule shows the fields as text; compare the ones that carry
+        # the forward's meaning.
+        _same: >-
+          {{ _live
+             and (_live.disabled | default('0') | string) == '0'
+             and (_live.sequence | string) == (item.sequence | string)
+             and (_live['destination.port'] | default('') | string) == (item.port | string)
+             and (_live['local-port'] | default('') | string) == (item.port | string)
+             and _live.target | default('') == item.target }}
+      ansible.builtin.uri:
+        url: >-
+          https://{{ opnsense_host }}:{{ opnsense_port }}/api/firewall/d_nat/{{
+          'set_rule/' ~ _live.uuid if _live else 'add_rule' }}
+        method: POST
+        body_format: json
+        body:
+          rule:
+            disabled: "0"
+            sequence: "{{ item.sequence | string }}"
+            interface: "{{ item.interface }}"
+            ipprotocol: inet
+            protocol: TCP
+            source:
+              network: any
+            destination:
+              network: "{{ item.interface }}ip"
+              port: "{{ item.port | string }}"
+            target: "{{ item.target }}"
+            local-port: "{{ item.port | string }}"
+            pass: ""
+            descr: "{{ item.description }}"
+      register: opnsense_dnat_set
+      changed_when: true
+      failed_when: (opnsense_dnat_set.content | default('{}') | from_json).result | default('') != 'saved'
+      when:
+        - not ansible_check_mode
+        - not (_same | bool)
+      loop: "{{ opnsense_dnat_active }}"
+      loop_control:
+        label: "{{ item.interface }} {{ item.port }} -> {{ item.target }} - {{ item.description }}"
+
+    - name: opnsense_config | Port forwards would change
+      vars:
+        _live: "{{ opnsense_dnat_live | selectattr('descr', 'equalto', item.description) | first | default({}) }}"
+      ansible.builtin.debug:
+        msg: "{{ 'A real run adds' if not _live else 'A real run rewrites' }} port forward '{{ item.description }}'."
+      changed_when: true
+      when:
+        - ansible_check_mode
+        - not _live
+          or (_live.sequence | string) != (item.sequence | string)
+          or (_live['local-port'] | default('') | string) != (item.port | string)
+          or _live.target | default('') != item.target
+      loop: "{{ opnsense_dnat_active }}"
+      loop_control:
+        label: "{{ item.description }}"
+
+    # A forward whose feature is off is removed too: turning mail off closes
+    # the ports, not only stops writing them.
+    - name: opnsense_config | Remove unused port forwards
+      vars:
+        _gone: >-
+          {{ opnsense_unused_dnat_rules
+             + (opnsense_dnat_rules | rejectattr('description', 'in',
+                  opnsense_dnat_active | map(attribute='description') | list)
+                | map(attribute='description') | list) }}
+      ansible.builtin.uri:
+        url: "https://{{ opnsense_host }}:{{ opnsense_port }}/api/firewall/d_nat/del_rule/{{ item.uuid }}"
+        method: POST
+        body_format: json
+        body: {}
+      changed_when: true
+      when: not ansible_check_mode
+      loop: "{{ opnsense_dnat_live | selectattr('descr', 'in', _gone) | list }}"
+      loop_control:
+        label: "{{ item.descr }}"
+      register: opnsense_dnat_del
+
+    - name: opnsense_config | Apply port forwards
+      ansible.builtin.uri:
+        url: "https://{{ opnsense_host }}:{{ opnsense_port }}/api/firewall/d_nat/apply"
+        method: POST
+        body_format: json
+        body: {}
+      changed_when: true
+      when: opnsense_dnat_set is changed or opnsense_dnat_del is changed
+
     - name: opnsense_config | Unbound forwarders
       ansibleguy.opnsense.unbound_forward:
         domain: ""
         target: "{{ item }}"
         state: present
       loop: "{{ opnsense_dns_forwarders }}"
+      when: opnsense_dns_enabled | bool
+
+    - name: opnsense_config | Unbound host overrides
+      ansibleguy.opnsense.unbound_host:
+        hostname: "{{ item.hostname }}"
+        domain: "{{ item.domain }}"
+        record_type: A
+        value: "{{ item.value }}"
+        description: "{{ item.description }}"
+        match_fields: ['hostname', 'domain', 'record_type']
+        state: present
+      loop: "{{ opnsense_dns_host_overrides_active }}"
+      loop_control:
+        label: "{{ item.hostname }}.{{ item.domain }} -> {{ item.value }}"
       when: opnsense_dns_enabled | bool
 
     # The dnsmasq modules resolve an interface by its DISPLAY NAME, not by the
