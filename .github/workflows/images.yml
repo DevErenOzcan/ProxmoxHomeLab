@@ -1,8 +1,8 @@
-# The VMs' OS images (images/). A change under images/ rebuilds both - they
+# The VMs' OS images (images/). A change under images/ rebuilds all of them - they
 # share images/common - and pushes them to ghcr.io/deverenozcan/homelab-<name>
 # as :latest and :<short sha>, signed with cosign. The VMs follow with
 # `bootc upgrade`. A weekly run picks up the base images' own updates
-# (Bluefin, CentOS Stream).
+# (Bluefin, CentOS Stream, rspamd).
 #
 # The qcow2 job turns an image into a disk for a VM built from nothing; it
 # only runs by hand.
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [desktop, centos-podman]
+        image: [desktop, centos-podman, mail]
     outputs:
       tag: ${{ steps.tag.outputs.short }}
     env:
@@ -93,7 +93,7 @@ jobs:
   # desktop: user "ubuntu" (uid 1000, the owner of a home disk carried over)
   # with the controller's key and, if the DESKTOP_PASSWORD_HASH secret is set
   # (`openssl passwd -6`), that password; no password is ever in the repo.
-  # centos-podman: no user; cloud-init creates it from Terraform.
+  # centos-podman, mail: no user; cloud-init creates it from Terraform.
   qcow2:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.qcow2
@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [desktop, centos-podman]
+        image: [desktop, centos-podman, mail]
     steps:
       - name: Make room on the runner
         run: |

@@ -1,0 +1,23 @@
+# Let's Encrypt certificate for mail.deverenozcan.com, proven with a TXT
+# record through Cloudflare's API (DNS-01): no port 80 has to be open. Renews
+# when fewer than 30 days are left; the deploy hook puts the new one where
+# Postfix and Dovecot read it and reloads them. Skipped until the API token
+# is on the data disk (README.md, "First boot").
+[Unit]
+Description=Let's Encrypt certificate for the mail server
+Requires=mail-setup.service
+After=mail-setup.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/mnt/mail/secrets/cloudflare.ini
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/certbot certonly --non-interactive --agree-tos \
+    --config-dir /var/mnt/mail/letsencrypt \
+    --work-dir /var/lib/letsencrypt --logs-dir /var/log/letsencrypt \
+    --email postmaster@deverenozcan.com --no-eff-email \
+    --dns-cloudflare --dns-cloudflare-credentials /var/mnt/mail/secrets/cloudflare.ini \
+    --dns-cloudflare-propagation-seconds 30 \
+    --cert-name mail --keep-until-expiring \
+    --deploy-hook /usr/libexec/mail-cert-deploy \
+    -d mail.deverenozcan.com

@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+# mail-cert-deploy - certbot's deploy hook (mail-cert.service), also run by
+# mail-setup at boot. Copies the certificate in $RENEWED_LINEAGE to where
+# Postfix and Dovecot read it and reloads the ones that are running.
+set -euo pipefail
+
+tls=/var/mnt/mail/tls
+install -m 0644 "$RENEWED_LINEAGE/fullchain.pem" "$tls/fullchain.pem.new"
+install -m 0600 "$RENEWED_LINEAGE/privkey.pem" "$tls/privkey.pem.new"
+mv -f "$tls/fullchain.pem.new" "$tls/fullchain.pem"
+mv -f "$tls/privkey.pem.new" "$tls/privkey.pem"
+restorecon -R "$tls"
+
+systemctl try-reload-or-restart postfix.service dovecot.service
