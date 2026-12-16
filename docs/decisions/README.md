@@ -19,3 +19,4 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0011](0011-remote-access-wireguard.md) | Remote access: WireGuard on the firewall | Superseded by 0013 (what the VPN reaches) |
 | [0012](0012-desktop-in-lan.md) | The desktop lives in the LAN segment | Accepted |
 | [0013](0013-network-model-2026-12.md) | Network model 2026-12: MGMT segment, VPN to the desktop only, closed DMZ | Accepted |
+| [0014](0014-mail-on-the-home-line.md) | Mail: our own server, straight on the home line | Accepted |
