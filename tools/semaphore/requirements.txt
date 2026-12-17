@@ -1,0 +1,8 @@
+# Extra Python packages for the Ansible inside the Semaphore container. The
+# image's entrypoint pip-installs /etc/semaphore/requirements.txt into the
+# Ansible venv at every start (quadlet/semaphore.container mounts this file).
+# Pinned to match the controller's requirements.txt.
+#
+# The ansibleguy.opnsense modules talk to the firewall's API with httpx
+# (stacks/15-firewall/opnsense).
+httpx==0.28.1

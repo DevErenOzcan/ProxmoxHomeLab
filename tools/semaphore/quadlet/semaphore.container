@@ -17,6 +17,8 @@ Image=docker.io/semaphoreui/semaphore:v2.20.26
 # Only on the desktop itself; from elsewhere through an SSH tunnel.
 PublishPort=127.0.0.1:3000:3000
 Volume=semaphore-data.volume:/var/lib/semaphore
+# Extra Python packages for Ansible, pip-installed at every start (../requirements.txt).
+Volume=%h/.config/semaphore/requirements.txt:/etc/semaphore/requirements.txt:ro,Z
 
 Environment=SEMAPHORE_DB_DIALECT=sqlite
 Environment=SEMAPHORE_DB_PATH=/var/lib/semaphore

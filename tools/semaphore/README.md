@@ -23,6 +23,7 @@ umask 077; mkdir -p ~/.config/semaphore ~/.config/containers/systemd
 head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 28 > ~/.config/semaphore/admin-parola.txt
 podman secret create semaphore-admin-password ~/.config/semaphore/admin-parola.txt
 head -c 32 /dev/urandom | base64 | tr -d '\n' | podman secret create semaphore-access-key-encryption -
+cp tools/semaphore/requirements.txt ~/.config/semaphore/
 cp tools/semaphore/quadlet/* ~/.config/containers/systemd/
 systemctl --user daemon-reload
 systemctl --user start semaphore.service
@@ -62,6 +63,10 @@ podman volume rm semaphore-data
 podman secret rm semaphore-admin-password semaphore-access-key-encryption
 rm -r ~/.config/semaphore
 ```
+
+Python packages the playbooks need beyond the image's (`httpx` for the
+firewall's modules) are in `requirements.txt`; the container pip-installs
+them at every start. After changing it: copy it again and restart.
 
 ## Limits
 
