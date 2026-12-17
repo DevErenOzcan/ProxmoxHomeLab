@@ -8,7 +8,7 @@
 # live on the "mail" data disk (/var/mnt/mail), README.md says what is where.
 #
 # Built from the images/ directory: buildah build -f mail/Containerfile images/
-# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/centos-bootc-mail-server.
+# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/centos-bootc-mail.
 # =============================================================================
 
 FROM quay.io/centos-bootc/centos-bootc:stream10

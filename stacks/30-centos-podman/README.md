@@ -22,7 +22,7 @@ terraform plan
 ## Building from nothing
 
 1. The centos-podman image's qcow2 on the host:
-   `/var/lib/vz/import/centos-bootc-podman-server.qcow2`
+   `/var/lib/vz/import/centos-bootc-podman.qcow2`
    (the images workflow, `qcow2: true`).
 2. `terraform apply`.
 

@@ -104,7 +104,8 @@ that needs the internet (Let's Encrypt, delivery to other servers).
 
 ## Package renamed (2026-12-17)
 
-The image used to be published as `ghcr.io/deverenozcan/homelab-mail`; it is
-now `ghcr.io/deverenozcan/centos-bootc-mail-server`. No mail VM existed
+The image used to be published as `ghcr.io/deverenozcan/homelab-mail`, and for
+a few hours on 2026-12-17 as `centos-bootc-mail-server`; it is now
+`ghcr.io/deverenozcan/centos-bootc-mail`. No mail VM existed
 before the rename, so none needs a `bootc switch`: a new VM is made from the
 new name's qcow2 (stacks/40-mail).

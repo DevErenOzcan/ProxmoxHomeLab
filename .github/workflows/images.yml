@@ -43,8 +43,8 @@ jobs:
         # and of its qcow2.
         include:
           - { image: desktop, package: bluefin-bootc-desktop }
-          - { image: centos-podman, package: centos-bootc-podman-server }
-          - { image: mail, package: centos-bootc-mail-server }
+          - { image: centos-podman, package: centos-bootc-podman }
+          - { image: mail, package: centos-bootc-mail }
           - { image: runner, package: centos-bootc-runner }
     outputs:
       tag: ${{ steps.tag.outputs.short }}
@@ -114,8 +114,8 @@ jobs:
         # and of its qcow2.
         include:
           - { image: desktop, package: bluefin-bootc-desktop }
-          - { image: centos-podman, package: centos-bootc-podman-server }
-          - { image: mail, package: centos-bootc-mail-server }
+          - { image: centos-podman, package: centos-bootc-podman }
+          - { image: mail, package: centos-bootc-mail }
           - { image: runner, package: centos-bootc-runner }
     steps:
       - name: Make room on the runner

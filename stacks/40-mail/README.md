@@ -17,7 +17,7 @@ stack defines only the VM:
 1. The data disk on the host: `ansible-playbook site.yml --tags storage` in
    `bootstrap/proxmox-host` (it creates `vm-9000-mail-mail`).
 2. The image's qcow2 on the host:
-   `/var/lib/vz/import/centos-bootc-mail-server.qcow2` (the images workflow,
+   `/var/lib/vz/import/centos-bootc-mail.qcow2` (the images workflow,
    `qcow2: true`).
 3. `terraform init && terraform apply`.
 4. The firewall: `ansible-playbook site.yml` in `stacks/15-firewall/opnsense`

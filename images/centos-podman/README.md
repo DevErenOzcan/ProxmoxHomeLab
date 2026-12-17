@@ -119,11 +119,12 @@ no longer be pulled.
 
 ## Package renamed (2026-12-17)
 
-The image used to be published as `ghcr.io/deverenozcan/homelab-centos-podman`. A VM made
-before the rename keeps following the old name, which no longer gets
-builds: once the first `centos-bootc-podman-server` build is on ghcr.io, move it over once,
-then reboot.
+The image used to be published as `ghcr.io/deverenozcan/homelab-centos-podman`,
+and for a few hours on 2026-12-17 as `centos-bootc-podman-server`; it is now
+`ghcr.io/deverenozcan/centos-bootc-podman`. A VM made before the rename keeps
+following the old name, which no longer gets builds: once the first
+`centos-bootc-podman` build is on ghcr.io, move it over once, then reboot.
 
 ```bash
-sudo bootc switch ghcr.io/deverenozcan/centos-bootc-podman-server:latest
+sudo bootc switch ghcr.io/deverenozcan/centos-bootc-podman:latest
 ```

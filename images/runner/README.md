@@ -94,6 +94,6 @@ needs the image carried over by hand once). After it, they pull through the
 mirror:
 
 ```bash
-ssh admin@10.10.20.10 sudo podman pull ghcr.io/deverenozcan/centos-bootc-podman-server:latest
+ssh admin@10.10.20.10 sudo podman pull ghcr.io/deverenozcan/centos-bootc-podman:latest
 ssh admin@10.10.10.20 sudo journalctl -u zot | grep -i sync   # the pull, synced from ghcr.io
 ```
