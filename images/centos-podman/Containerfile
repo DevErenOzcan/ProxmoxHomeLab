@@ -39,6 +39,6 @@ RUN if [ -s /etc/pki/containers/homelab-cosign.pub ]; then \
     fi
 
 # Quadlet files need no enabling: the generator turns them into services.
-RUN systemctl enable firewalld podman-auto-update.timer
+RUN systemctl enable firewalld podman-auto-update.timer containers-subids.service
 
 RUN bootc container lint

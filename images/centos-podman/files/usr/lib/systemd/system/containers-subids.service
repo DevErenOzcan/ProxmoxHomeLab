@@ -1,0 +1,20 @@
+# UserNS=auto (every Quadlet here) takes its user namespaces from the
+# "containers" ranges in /etc/subuid and /etc/subgid; without them no
+# container starts ("no subuid ranges found for user containers"). /etc is
+# the machine's own, and cloud-init has already written admin's range there,
+# so the image cannot ship the files: this adds the line on every boot where
+# it is missing. The range is the upper half of the ID space, far from any
+# user's (admin: 524288+65536).
+[Unit]
+Description=Subordinate ID ranges for Podman's UserNS=auto
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for f in /etc/subuid /etc/subgid; do grep -q "^containers:" "$f" 2>/dev/null || echo "containers:2147483647:2147483648" >> "$f"; done'
+
+[Install]
+WantedBy=sysinit.target
