@@ -68,6 +68,25 @@ Python packages the playbooks need beyond the image's (`httpx` for the
 firewall's modules) are in `requirements.txt`; the container pip-installs
 them at every start. After changing it: copy it again and restart.
 
+## The firewall's templates
+
+The `opnsense_config` role reads the WireGuard server's key pair from
+`stacks/15-firewall/.generated/wireguard-server.json`, which is not in git, so
+Semaphore's clone of the repository lacks it. The Quadlet mounts that one
+file read-only at `/etc/semaphore/secrets/wireguard-server.json`, and the
+firewall templates pass `-e opnsense_wg_keyfile=` with that path, plus
+`-e opnsense_host=10.10.10.1` (the desktop reaches the firewall's API on the
+LAN gateway only). The file stays mode 600; the container's user (uid 1001,
+host uid = first subuid + 1000) gets read access through an ACL:
+
+```bash
+sub=$(awk -F: -v u="$USER" '$1 == u { print $2; exit }' /etc/subuid)
+setfacl -m "u:$((sub + 1000)):r" stacks/15-firewall/.generated/wireguard-server.json
+```
+
+The API key and secret are the `firewall` variable group's secrets in
+Semaphore, entered by hand from `.generated/api.env`.
+
 ## Limits
 
 - **Not for the firewall's own lifecycle.** With VM 100 down the desktop has
