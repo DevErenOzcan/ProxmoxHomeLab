@@ -1,5 +1,5 @@
 # The VMs' OS images (images/). A change under images/ rebuilds all of them - they
-# share images/common - and pushes them to ghcr.io/deverenozcan/homelab-<name>
+# share images/common - and pushes them to ghcr.io/deverenozcan/<package> (the matrix below)
 # as :latest and :<short sha>, signed with cosign. The VMs follow with
 # `bootc upgrade`. A weekly run picks up the base images' own updates
 # (Bluefin, CentOS Stream, rspamd).
@@ -36,7 +36,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [desktop, centos-podman, mail]
+        # image: the directory under images/; package: its name on ghcr.io
+        # and of its qcow2.
+        include:
+          - { image: desktop, package: bluefin-bootc-desktop }
+          - { image: centos-podman, package: centos-bootc-podman-server }
+          - { image: mail, package: centos-bootc-mail-server }
     outputs:
       tag: ${{ steps.tag.outputs.short }}
     env:
@@ -61,15 +66,15 @@ jobs:
         run: |
           buildah build --layers \
             -f images/${{ matrix.image }}/Containerfile \
-            --tag "$REGISTRY/homelab-${{ matrix.image }}:latest" \
-            --tag "$REGISTRY/homelab-${{ matrix.image }}:${{ steps.tag.outputs.short }}" \
+            --tag "$REGISTRY/${{ matrix.package }}:latest" \
+            --tag "$REGISTRY/${{ matrix.package }}:${{ steps.tag.outputs.short }}" \
             images
 
       - name: Push
         id: push
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | buildah login -u "${{ github.actor }}" --password-stdin ghcr.io
-          image="$REGISTRY/homelab-${{ matrix.image }}"
+          image="$REGISTRY/${{ matrix.package }}"
           buildah push --digestfile digest "$image:${{ steps.tag.outputs.short }}"
           buildah push "$image:latest"
           echo "ref=$image@$(cat digest)" >> "$GITHUB_OUTPUT"
@@ -89,7 +94,7 @@ jobs:
           cosign sign --yes --key env://COSIGN_PRIVATE_KEY "${{ steps.push.outputs.ref }}"
 
   # A bootable disk for a VM that has none yet: put it on the host as
-  # /var/lib/vz/import/homelab-<name>.qcow2 and create the VM (stacks/).
+  # /var/lib/vz/import/<package>.qcow2 and create the VM (stacks/).
   # desktop: user "ubuntu" (uid 1000, the owner of a home disk carried over)
   # with the controller's key and, if the DESKTOP_PASSWORD_HASH secret is set
   # (`openssl passwd -6`), that password; no password is ever in the repo.
@@ -101,7 +106,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [desktop, centos-podman, mail]
+        # image: the directory under images/; package: its name on ghcr.io
+        # and of its qcow2.
+        include:
+          - { image: desktop, package: bluefin-bootc-desktop }
+          - { image: centos-podman, package: centos-bootc-podman-server }
+          - { image: mail, package: centos-bootc-mail-server }
     steps:
       - name: Make room on the runner
         run: |
@@ -111,7 +121,7 @@ jobs:
       - name: Pull the image into root's storage
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login -u "${{ github.actor }}" --password-stdin ghcr.io
-          sudo podman pull "$REGISTRY/homelab-${{ matrix.image }}:${{ needs.build.outputs.tag }}"
+          sudo podman pull "$REGISTRY/${{ matrix.package }}:${{ needs.build.outputs.tag }}"
 
       - name: bootc-image-builder config
         env:
@@ -144,12 +154,12 @@ jobs:
             -v /var/lib/containers/storage:/var/lib/containers/storage \
             quay.io/centos-bootc/bootc-image-builder:latest \
             --type qcow2 --rootfs ext4 \
-            "$REGISTRY/homelab-${{ matrix.image }}:${{ needs.build.outputs.tag }}"
+            "$REGISTRY/${{ matrix.package }}:${{ needs.build.outputs.tag }}"
           sudo chown -R "$(id -u)" output
-          mv output/qcow2/disk.qcow2 "homelab-${{ matrix.image }}.qcow2"
+          mv output/qcow2/disk.qcow2 "${{ matrix.package }}.qcow2"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: homelab-${{ matrix.image }}-${{ needs.build.outputs.tag }}
-          path: homelab-${{ matrix.image }}.qcow2
+          name: ${{ matrix.package }}-${{ needs.build.outputs.tag }}
+          path: ${{ matrix.package }}.qcow2
           retention-days: 7

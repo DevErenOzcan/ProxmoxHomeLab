@@ -92,7 +92,7 @@ sudo systemctl start postgres
 
 1. Change `images/desktop/` or `images/common/` and push to `main`.
 2. GitHub Actions (`images`) builds the image, signs it and pushes it to
-   `ghcr.io/deverenozcan/homelab-desktop` as `:latest` and `:<sha>`.
+   `ghcr.io/deverenozcan/bluefin-bootc-desktop` as `:latest` and `:<sha>`.
 3. On the VM:
 
    ```bash
@@ -109,7 +109,7 @@ sudo bootc rollback
 ```
 
 ```bash
-sudo bootc switch ghcr.io/deverenozcan/homelab-desktop:<sha>
+sudo bootc switch ghcr.io/deverenozcan/bluefin-bootc-desktop:<sha>
 ```
 
 `rollback` returns to the previous image; `switch` moves to the image of any
@@ -123,8 +123,19 @@ the image and uploads it as an artifact. User `ubuntu` (UID 1000) comes with
 the controller's SSH key; its password is from the `DESKTOP_PASSWORD_HASH`
 secret (`openssl passwd -6` output), not in the repository.
 
-Put the qcow2 on the host as `/var/lib/vz/import/homelab-desktop.qcow2`, then
+Put the qcow2 on the host as `/var/lib/vz/import/bluefin-bootc-desktop.qcow2`, then
 [`stacks/20-desktop`](../../stacks/20-desktop/README.md).
 
 Secure Boot is off in the VM (Terraform), so Universal Blue's signing key
 need not be enrolled.
+
+## Package renamed (2026-12-17)
+
+The image used to be published as `ghcr.io/deverenozcan/homelab-desktop`. A VM made
+before the rename keeps following the old name, which no longer gets
+builds: once the first `bluefin-bootc-desktop` build is on ghcr.io, move it over once,
+then reboot.
+
+```bash
+sudo bootc switch ghcr.io/deverenozcan/bluefin-bootc-desktop:latest
+```

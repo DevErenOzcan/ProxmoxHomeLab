@@ -6,7 +6,7 @@
 #
 # Built from the images/ directory (the build context), so ../common is in
 # reach: buildah build -f desktop/Containerfile images/
-# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/homelab-desktop.
+# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/bluefin-bootc-desktop.
 # The running VM follows it with `bootc upgrade`; README.md has the rest.
 # =============================================================================
 

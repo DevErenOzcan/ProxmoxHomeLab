@@ -37,7 +37,7 @@ the state the last one left. Restarting VM 102 itself is fine.
 
 1. The host must be ready: `bootstrap/proxmox-host` (GPU passthrough and data
    disks included).
-2. The desktop image's qcow2 on the host: `/var/lib/vz/import/homelab-desktop.qcow2`
+2. The desktop image's qcow2 on the host: `/var/lib/vz/import/bluefin-bootc-desktop.qcow2`
    (the images workflow, `qcow2: true`).
 3. `terraform apply`.
 

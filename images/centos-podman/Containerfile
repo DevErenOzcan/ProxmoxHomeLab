@@ -6,7 +6,7 @@
 # every 3 minutes and restarts a unit whose tag moved (README.md).
 #
 # Built from the images/ directory: buildah build -f centos-podman/Containerfile images/
-# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/homelab-centos-podman.
+# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/centos-bootc-podman-server.
 # =============================================================================
 
 FROM quay.io/centos-bootc/centos-bootc:stream10
