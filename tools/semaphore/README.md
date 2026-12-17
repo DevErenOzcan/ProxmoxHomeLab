@@ -23,6 +23,8 @@ umask 077; mkdir -p ~/.config/semaphore ~/.config/containers/systemd
 head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 28 > ~/.config/semaphore/admin-parola.txt
 podman secret create semaphore-admin-password ~/.config/semaphore/admin-parola.txt
 head -c 32 /dev/urandom | base64 | tr -d '\n' | podman secret create semaphore-access-key-encryption -
+head -c 32 /dev/urandom | base64 | tr -d '\n' | podman secret create semaphore-cookie-hash -
+head -c 32 /dev/urandom | base64 | tr -d '\n' | podman secret create semaphore-cookie-encryption -
 cp tools/semaphore/requirements.txt ~/.config/semaphore/
 cp tools/semaphore/quadlet/* ~/.config/containers/systemd/
 systemctl --user daemon-reload
@@ -33,7 +35,9 @@ loginctl enable-linger "$USER"
 `semaphore-access-key-encryption` encrypts Semaphore's key store. Losing it
 makes the stored keys unreadable; it lives only in Podman's secret store
 (`~/.local/share/containers/storage/secrets`, on the backed-up home disk).
-A second installation (another machine) gets its own, never a copy.
+The two `semaphore-cookie-*` secrets sign and encrypt the login cookie, so
+sessions survive a restart. A second installation (another machine) gets
+its own secrets, never a copy.
 
 From away, through the VPN (which reaches the desktop's SSH only):
 
@@ -60,7 +64,7 @@ systemctl --user stop semaphore.service
 rm ~/.config/containers/systemd/semaphore.container ~/.config/containers/systemd/semaphore-data.volume
 systemctl --user daemon-reload
 podman volume rm semaphore-data
-podman secret rm semaphore-admin-password semaphore-access-key-encryption
+podman secret rm semaphore-admin-password semaphore-access-key-encryption semaphore-cookie-hash semaphore-cookie-encryption
 rm -r ~/.config/semaphore
 ```
 

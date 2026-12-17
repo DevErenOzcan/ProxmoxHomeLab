@@ -35,6 +35,10 @@ Environment=SEMAPHORE_LDAP_ACTIVATED=no
 Environment=TZ=Europe/Istanbul
 Secret=semaphore-admin-password,type=env,target=SEMAPHORE_ADMIN_PASSWORD
 Secret=semaphore-access-key-encryption,type=env,target=SEMAPHORE_ACCESS_KEY_ENCRYPTION
+# Fixed keys for the login cookie; without them each start makes new ones
+# and every session ends with a restart.
+Secret=semaphore-cookie-hash,type=env,target=SEMAPHORE_COOKIE_HASH
+Secret=semaphore-cookie-encryption,type=env,target=SEMAPHORE_COOKIE_ENCRYPTION
 
 HealthCmd=curl -fsS http://127.0.0.1:3000/api/ping
 HealthInterval=60s
