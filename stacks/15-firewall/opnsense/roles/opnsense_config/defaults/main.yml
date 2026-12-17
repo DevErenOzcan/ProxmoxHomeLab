@@ -57,6 +57,12 @@ opnsense_wg_enabled: true
 # (docs/decisions/0014); off with false, and everything marked feature: mail
 # is left out.
 opnsense_mail_enabled: true
+
+# --- runner -------------------------------------------------------------------
+# The runner VM's way in from the DMZ (its registry mirror), its checks' way to
+# the host and the DMZ, and its DNS name (docs/decisions/0016); off with
+# false, and everything marked feature: runner is left out.
+opnsense_runner_enabled: true
 opnsense_wg_instance: homelab
 # Only peers with a public key; the rest wait for their device's key.
 opnsense_wg_peers: >-
@@ -118,6 +124,14 @@ opnsense_aliases:
     type: port
     content: ["25", "443"]
     description: "Where the mail server may go: other mail servers, HTTPS (Let's Encrypt, Cloudflare's API, ghcr.io, rspamd's maps)"
+  - name: RUNNER
+    type: host
+    content: ["{{ vms.runner.address }}"]
+    description: "VM 104, the runner VM: registry mirror and status checks (docs/decisions/0016)"
+  - name: RUNNER_CHECK_PORTS
+    type: port
+    content: "{{ (['80', '443'] + mail.ports | map('string') | list) | unique | list }}"
+    description: "What the runner VM's status checks open in the DMZ: web and mail"
   - name: DESKTOP_PORTS
     type: port
     content: ["22", "3389"]
@@ -212,6 +226,18 @@ opnsense_rules:
     destination_net: MGMT_HOST
     destination_port: HOST_ADMIN_PORTS
 
+  # Gatus: is the web UI up. 8006 only - SSH stays the desktop's.
+  - description: "Runner may check the Proxmox host's web UI"
+    interface: "{{ opnsense_if.lan }}"
+    sequence: 25
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: RUNNER
+    destination_net: MGMT_HOST
+    destination_port: 8006
+    feature: runner
+
   - description: "Desktop may reach the DMZ"
     interface: "{{ opnsense_if.lan }}"
     sequence: 30
@@ -221,6 +247,18 @@ opnsense_rules:
     source_net: DESKTOP
     destination_net: DMZ_NET
     destination_port: DMZ_PORTS
+
+  # Gatus: are the DMZ's web and mail ports open. Not SSH.
+  - description: "Runner may check the DMZ's services"
+    interface: "{{ opnsense_if.lan }}"
+    sequence: 35
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: RUNNER
+    destination_net: DMZ_NET
+    destination_port: RUNNER_CHECK_PORTS
+    feature: runner
 
   # Not logged: it matches every connection out.
   - description: "LAN may reach the internet"
@@ -244,7 +282,7 @@ opnsense_rules:
     destination_net: "{{ networks.lan.gateway }}"
     destination_port: 53
 
-  # ---- DMZ: DNS, and the mail server's way out --------------------------------
+  # ---- DMZ: DNS, the registry mirror, and the mail server's way out -----------
   # Everything else in the DMZ has no way out (updates included).
   - description: "DMZ may use the gateway for DNS"
     interface: "{{ opnsense_if.dmz }}"
@@ -282,6 +320,20 @@ opnsense_rules:
     destination_invert: true
     destination_port: 123
     feature: mail
+
+  # The one way from the DMZ into the LAN: our own images, from the runner
+  # VM's read-only mirror of ghcr.io (docs/decisions/0016). One host, one
+  # port; nothing else of the LAN.
+  - description: "DMZ may pull images from the runner registry"
+    interface: "{{ opnsense_if.dmz }}"
+    sequence: 40
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: "{{ networks.dmz.cidr }}"
+    destination_net: RUNNER
+    destination_port: "{{ runner.registry_port }}"
+    feature: runner
 
   # ---- VPN (WireGuard group) ------------------------------------------------
   # docs/decisions/0013: the desktop, and the internet through home (full
@@ -375,6 +427,12 @@ opnsense_dns_host_overrides:
     value: "{{ vms.mail.address }}"
     description: "The mail server, from inside"
     feature: mail
+  # Only inside: the registry and status page have no public name.
+  - hostname: "{{ runner.hostname.split('.')[0] }}"
+    domain: "{{ runner.hostname.split('.', 1)[1] }}"
+    value: "{{ vms.runner.address }}"
+    description: "The runner VM: registry mirror and status page"
+    feature: runner
 
 # --- DHCP -------------------------------------------------------------------
 # Dnsmasq serves DHCP (ISC dhcpd is gone since 25.x) on the segments that have

@@ -21,3 +21,4 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0013](0013-network-model-2026-12.md) | Network model 2026-12: MGMT segment, VPN to the desktop only, closed DMZ | Accepted |
 | [0014](0014-mail-on-the-home-line.md) | Mail: our own server, straight on the home line | Accepted |
 | [0015](0015-semaphore-on-the-desktop.md) | Semaphore UI on the desktop | Accepted |
+| [0016](0016-runner-vm-in-the-lan.md) | A runner VM in the LAN: registry mirror and status checks | Proposed |

@@ -1,0 +1,92 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": {
+    "rootDirectory": "/var/lib/registry",
+    "gc": true,
+    "gcDelay": "2h",
+    "gcInterval": "24h",
+    "retention": {
+      "delay": "24h",
+      "policies": [
+        {
+          "repositories": [
+            "**"
+          ],
+          "deleteReferrers": true,
+          "deleteUntagged": true,
+          "keepTags": [
+            {
+              "patterns": [
+                "^latest$",
+                "^prod$"
+              ]
+            },
+            {
+              "mostRecentlyPushedCount": 5
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "http": {
+    "address": "0.0.0.0",
+    "port": "5000",
+    "accessControl": {
+      "repositories": {
+        "**": {
+          "anonymousPolicy": [
+            "read"
+          ]
+        }
+      }
+    }
+  },
+  "log": {
+    "level": "info"
+  },
+  "extensions": {
+    "sync": {
+      "enable": true,
+      "registries": [
+        {
+          "urls": [
+            "https://ghcr.io"
+          ],
+          "onDemand": true,
+          "tlsVerify": true,
+          "maxRetries": 3,
+          "retryDelay": "30s",
+          "content": [
+            {
+              "prefix": "deverenozcan/**"
+            }
+          ],
+          "manifestCheckInterval": "1m",
+          "manifestCheckTimeout": "10s"
+        },
+        {
+          "urls": [
+            "https://ghcr.io"
+          ],
+          "onDemand": false,
+          "pollInterval": "6h",
+          "tlsVerify": true,
+          "maxRetries": 3,
+          "retryDelay": "5m",
+          "content": [
+            {
+              "prefix": "deverenozcan/centos-bootc-*",
+              "tags": {
+                "regex": "^(latest|prod)$"
+              }
+            }
+          ],
+          "platforms": [
+            "linux/amd64"
+          ]
+        }
+      ]
+    }
+  }
+}

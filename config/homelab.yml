@@ -87,6 +87,15 @@ remote_access:
         address: 10.10.30.2
         public_key: "KtPG5S4sEHREvQlIBgOpdDq49BlWOIxjLzv+0ROt+RM="
 
+# --- Runner ---------------------------------------------------------------------
+# The runner VM's services (docs/decisions/0016, images/runner). The registry is a
+# read-only mirror of ghcr.io/deverenozcan (images/runner/files/etc/zot); the
+# DMZ reaches it on registry_port, and nothing else of the LAN. The status
+# page is on 443, for the LAN only.
+runner:
+  hostname: runner.deverenozcan.com
+  registry_port: 5000
+
 # --- Mail --------------------------------------------------------------------
 # deverenozcan.com's mail server, straight on the home line
 # (docs/decisions/0014). The home router forwards the ports below to the
@@ -132,6 +141,12 @@ vms:
     id: 110
     name: centos-podman
     address: 10.10.20.10
+  # The lab's own services in the LAN: a registry mirror of ghcr.io for the
+  # DMZ, and status checks (docs/decisions/0016). Outside the DHCP pool.
+  runner:
+    id: 104
+    name: runner
+    address: 10.10.10.20
   # deverenozcan.com's mail: Postfix, Dovecot, rspamd (docs/decisions/0014).
   mail:
     id: 120
@@ -170,3 +185,16 @@ data_disks:
       name: mail
       size_gb: 20
       backup: true
+    # The runner VM's own state: its registry CA and certificate, Gatus's history
+    # (images/runner). Small, and losing the CA means trusting a new one on every
+    # VM, so it is backed up.
+    - vm: runner
+      name: runnerdata
+      size_gb: 2
+      backup: true
+    # The registry's blobs: a copy of ghcr.io/deverenozcan, pulled again on
+    # demand when lost, so never backed up.
+    - vm: runner
+      name: registry
+      size_gb: 60
+      backup: false

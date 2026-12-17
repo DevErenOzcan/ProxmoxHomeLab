@@ -25,6 +25,9 @@ RUN dnf -y install qemu-guest-agent cloud-init firewalld && \
 
 COPY common/files/ /
 COPY centos-podman/files/ /
+# Our own images through the runner VM's mirror: the DMZ cannot reach ghcr.io
+# (common/registry-mirror, docs/decisions/0016).
+COPY common/registry-mirror/etc/ /etc/
 
 # Signature enforcement for our own images turns on once the cosign public
 # key is in files/etc/pki/containers/homelab-cosign.pub. Until then a missing

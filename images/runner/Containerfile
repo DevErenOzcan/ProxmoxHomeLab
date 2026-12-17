@@ -1,0 +1,33 @@
+# =============================================================================
+# The runner VM's OS image - CentOS Stream 10 bootc running the lab's own
+# services in the LAN (docs/decisions/0016), as Quadlet units:
+#
+#   zot     a read-only mirror of ghcr.io/deverenozcan: the DMZ, which has no
+#           way out, pulls its OS and app images from here
+#   gatus   status checks of the host, the firewall and the VMs' services
+#   caddy   TLS in front of both, from its own internal CA
+#
+# Everything here comes from git. What is not - the CA, Gatus's history and
+# the mirrored images - lives on the "runnerdata" and "registry" data disks
+# (README.md).
+#
+# Built from the images/ directory: buildah build -f runner/Containerfile images/
+# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/centos-bootc-runner.
+# =============================================================================
+
+FROM quay.io/centos-bootc/centos-bootc:stream10
+
+# qemu-guest-agent, cloud-init, firewalld, zram-generator: as every VM here.
+RUN dnf -y install qemu-guest-agent cloud-init firewalld && \
+    { dnf -y install zram-generator || \
+      { dnf -y install epel-release && dnf -y install zram-generator; }; } && \
+    dnf clean all
+
+COPY common/files/ /
+COPY runner/files/ /
+
+# Quadlet files need no enabling: the generator turns them into services.
+RUN systemctl enable firewalld podman-auto-update.timer \
+        var-mnt-runnerdata.mount var-mnt-registry.mount
+
+RUN bootc container lint

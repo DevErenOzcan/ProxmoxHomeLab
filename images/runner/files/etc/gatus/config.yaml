@@ -1,0 +1,106 @@
+# Gatus: what the runner VM checks, every minute. The page is
+# https://runner.deverenozcan.com from the LAN.
+#
+# The addresses are config/homelab.yml's. Each needs a way through the
+# firewall from the runner VM (docs/decisions/0016): the host's 8006 and the DMZ
+# ports have their own LAN rules; the desktop is next door in the LAN; DNS is
+# allowed to every LAN host.
+#
+# Not checked: Semaphore UI, which listens on the desktop's 127.0.0.1 only.
+
+storage:
+  type: sqlite
+  path: /data/data.db
+
+web:
+  port: 8080
+
+ui:
+  title: Homelab status
+  header: Homelab
+
+endpoints:
+  # --- the host and the firewall ---------------------------------------------
+  - name: Proxmox web UI
+    group: host
+    url: "https://10.10.1.2:8006"
+    interval: 1m
+    client:
+      insecure: true # the host's self-signed certificate
+    conditions:
+      - "[STATUS] == 200"
+
+  # The firewall answers for itself through Unbound: if this resolves, the
+  # firewall is up and its DNS too.
+  - name: Firewall DNS
+    group: firewall
+    url: "10.10.10.1"
+    interval: 1m
+    dns:
+      query-name: "mail.deverenozcan.com"
+      query-type: "A"
+    conditions:
+      - "[DNS_RCODE] == NOERROR"
+      - "[BODY] == 10.10.20.20"
+
+  # --- LAN ---------------------------------------------------------------------
+  - name: Desktop SSH
+    group: lan
+    url: "tcp://10.10.10.11:22"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: Registry mirror
+    group: lan
+    url: "https://runner.deverenozcan.com:5000/v2/"
+    interval: 1m
+    client:
+      insecure: true # Caddy's own CA; checked here only for being up
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 72h"
+
+  # --- DMZ: centos-podman --------------------------------------------------------
+  - name: centos-podman HTTP
+    group: dmz
+    url: "tcp://10.10.20.10:80"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: centos-podman HTTPS
+    group: dmz
+    url: "tcp://10.10.20.10:443"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  # --- DMZ: mail -------------------------------------------------------------------
+  - name: Mail SMTP (25)
+    group: mail
+    url: "tcp://10.10.20.20:25"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: Mail submissions (465)
+    group: mail
+    url: "tcp://10.10.20.20:465"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: Mail submission (587)
+    group: mail
+    url: "tcp://10.10.20.20:587"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"
+
+  - name: Mail IMAPS (993)
+    group: mail
+    url: "tcp://10.10.20.20:993"
+    interval: 1m
+    conditions:
+      - "[CONNECTED] == true"

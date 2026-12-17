@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The VM's only zone. The registry (5000) for the LAN and the DMZ - the
+     OPNsense rule decides which DMZ hosts get here; the status page (443) and
+     SSH only for the LAN segment. Caddy runs on the host network, so these
+     rules see its ports; Zot and Gatus listen on 127.0.0.1 only. -->
+<zone>
+  <short>Public</short>
+  <service name="dhcpv6-client"/>
+  <rule family="ipv4">
+    <source address="10.10.10.0/24"/>
+    <service name="ssh"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4">
+    <source address="10.10.10.0/24"/>
+    <service name="https"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4">
+    <source address="10.10.10.0/24"/>
+    <port protocol="tcp" port="5000"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4">
+    <source address="10.10.20.0/24"/>
+    <port protocol="tcp" port="5000"/>
+    <accept/>
+  </rule>
+</zone>

@@ -65,7 +65,8 @@
     # on (defaults/main.yml).
     opnsense_features: >-
       {{ (['wireguard'] if opnsense_wg_enabled | bool else [])
-         + (['mail'] if opnsense_mail_enabled | bool else []) }}
+         + (['mail'] if opnsense_mail_enabled | bool else [])
+         + (['runner'] if opnsense_runner_enabled | bool else []) }}
     opnsense_rules_active: >-
       {{ opnsense_rules | selectattr('feature', 'undefined') | list
          + opnsense_rules | selectattr('feature', 'defined')

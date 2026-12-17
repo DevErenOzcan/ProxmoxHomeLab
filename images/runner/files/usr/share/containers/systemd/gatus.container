@@ -1,0 +1,22 @@
+# Status checks of the lab (/etc/gatus/config.yaml); history in SQLite on the
+# runnerdata disk. Listens on 127.0.0.1 only; Caddy serves it on 443 to the LAN.
+[Unit]
+Description=Gatus status checks
+RequiresMountsFor=/var/mnt/runnerdata
+
+[Container]
+Image=docker.io/twinproduction/gatus:v5.38.0
+ContainerName=gatus
+PublishPort=127.0.0.1:8081:8080
+Environment=GATUS_CONFIG_PATH=/config/config.yaml
+Volume=/etc/gatus:/config:ro,Z
+Volume=/var/mnt/runnerdata/gatus:/data:Z
+ReadOnly=true
+NoNewPrivileges=true
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p /var/mnt/runnerdata/gatus
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

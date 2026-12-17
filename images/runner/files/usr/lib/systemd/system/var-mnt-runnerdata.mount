@@ -1,0 +1,16 @@
+# The "runnerdata" data disk: Caddy's CA and certificates, Gatus's history.
+# Backed up nightly: losing the CA means trusting a new one in every image
+# (README.md, "The CA").
+[Unit]
+Description=Runner state (data disk "runnerdata")
+Requires=data-disk-mkfs@runnerdata.service
+After=data-disk-mkfs@runnerdata.service
+
+[Mount]
+What=/dev/disk/by-serial/runnerdata
+Where=/var/mnt/runnerdata
+Type=ext4
+Options=nofail
+
+[Install]
+WantedBy=local-fs.target

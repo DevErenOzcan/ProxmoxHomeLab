@@ -1,0 +1,22 @@
+# The registry mirror (/etc/zot/config.json): ghcr.io/deverenozcan, read-only,
+# no login. Listens on 127.0.0.1 only; Caddy puts TLS in front of it on 5000.
+[Unit]
+Description=Zot registry mirror of ghcr.io/deverenozcan
+RequiresMountsFor=/var/mnt/registry
+
+[Container]
+Image=ghcr.io/project-zot/zot-linux-amd64:v2.1.24
+ContainerName=zot
+Exec=serve /etc/zot/config.json
+PublishPort=127.0.0.1:5001:5000
+Volume=/etc/zot/config.json:/etc/zot/config.json:ro,Z
+Volume=/var/mnt/registry/zot:/var/lib/registry:Z
+ReadOnly=true
+NoNewPrivileges=true
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p /var/mnt/registry/zot
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

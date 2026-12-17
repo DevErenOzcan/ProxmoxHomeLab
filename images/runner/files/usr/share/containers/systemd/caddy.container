@@ -1,0 +1,30 @@
+# TLS in front of Zot (5000) and Gatus (443), from Caddy's own CA
+# (/etc/caddy/Caddyfile). On the host network, so that firewalld's zone
+# (LAN and DMZ for 5000, LAN only for 443) sees these ports; a published
+# port would be forwarded past it. For the same reason not in a user
+# namespace of its own: binding 443 on the host's network needs the host's
+# capability.
+[Unit]
+Description=Caddy, TLS for the registry and the status page
+RequiresMountsFor=/var/mnt/runnerdata
+After=zot.service gatus.service
+
+[Container]
+Image=docker.io/library/caddy:2
+ContainerName=caddy
+Network=host
+Volume=/etc/caddy:/etc/caddy:ro,Z
+# The CA and the certificates: the CA must survive a rebuilt VM, so it is on
+# the runnerdata disk (README.md, "The CA").
+Volume=/var/mnt/runnerdata/caddy/data:/data:Z
+Volume=/var/mnt/runnerdata/caddy/config:/config:Z
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:2019/config/
+AutoUpdate=registry
+Notify=healthy
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p /var/mnt/runnerdata/caddy/data /var/mnt/runnerdata/caddy/config
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

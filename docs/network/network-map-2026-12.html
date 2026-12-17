@@ -156,8 +156,8 @@
       <tbody>
         <tr><td><span class="sw sw-wan"></span>Home network</td><td>192.168.1.0/24</td><td>router · nic0 · vmbr0</td><td>192.168.1.1</td><td>router, home devices (work-laptop at home included), host .200, OPNsense WAN .201</td><td>Not ours to firewall: the router is the switch</td></tr>
         <tr><td><span class="sw sw-mgmt"></span>MGMT</td><td>10.10.1.0/24</td><td>vmbr1 (no port)</td><td>10.10.1.1</td><td>OPNsense .1, host .2</td><td>The overlap band; only the desktop gets in</td></tr>
-        <tr><td><span class="sw sw-lan"></span>LAN</td><td>10.10.10.0/24</td><td>vmbr2 (no port)</td><td>10.10.10.1</td><td>desktop .11</td><td>DHCP .100–.245 for future guests</td></tr>
-        <tr><td><span class="sw sw-dmz"></span>DMZ</td><td>10.10.20.0/24</td><td>vmbr3 (no port)</td><td>10.10.20.1</td><td>centos-podman .10</td><td>One guest today; isolated bridge (the host's guest_isolation rule): guests cannot see each other</td></tr>
+        <tr><td><span class="sw sw-lan"></span>LAN</td><td>10.10.10.0/24</td><td>vmbr2 (no port)</td><td>10.10.10.1</td><td>desktop .11, runner .20</td><td>DHCP .100–.245 for future guests. runner (VM 104): the registry mirror the DMZ pulls from, and status checks (0016)</td></tr>
+        <tr><td><span class="sw sw-dmz"></span>DMZ</td><td>10.10.20.0/24</td><td>vmbr3 (no port)</td><td>10.10.20.1</td><td>centos-podman .10, mail .20</td><td>Isolated bridge (the host's guest_isolation rule): guests cannot see each other</td></tr>
         <tr><td><span class="sw sw-vpn"></span>VPN</td><td>10.10.30.0/24</td><td>wg0 on OPNsense</td><td>10.10.30.1</td><td>work-laptop .2</td><td>UDP 51820 forwarded by the router to .201; full tunnel (AllowedIPs 0.0.0.0/0)</td></tr>
       </tbody>
     </table>
@@ -193,7 +193,9 @@
         <tbody>
           <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>LAN address</td><td>443, 22</td><td>Desktop → OPNsense GUI; with anti-lockout off, the only LAN device that reaches it</td></tr>
           <tr><td class="seq">20</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>MGMT_HOST</td><td>22, 8006</td><td>Desktop → Proxmox host, the only way in from the lab</td></tr>
+          <tr><td class="seq">25</td><td><span class="act pass">pass</span></td><td>RUNNER</td><td>MGMT_HOST</td><td>TCP 8006</td><td>Runner → host's web UI: the status check only, no SSH</td></tr>
           <tr><td class="seq">30</td><td><span class="act pass">pass</span></td><td>DESKTOP</td><td>DMZ_NET</td><td>22, 80, 443</td><td>Desktop → DMZ</td></tr>
+          <tr><td class="seq">35</td><td><span class="act pass">pass</span></td><td>RUNNER</td><td>DMZ_NET</td><td>80, 443, 25, 465, 587, 993</td><td>Runner → DMZ's web and mail ports: status checks, no SSH</td></tr>
           <tr><td class="seq">40</td><td><span class="act pass">pass</span></td><td>LAN_NET</td><td>! RFC1918</td><td>all</td><td>Desktop → internet</td></tr>
           <tr><td class="seq">50</td><td><span class="act pass">pass</span></td><td>LAN_NET</td><td>LAN address</td><td>TCP/UDP 53</td><td>DNS: Unbound on the firewall</td></tr>
           <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: desktop → home devices, desktop → host at .200, any other LAN guest</td></tr>
@@ -205,7 +207,8 @@
         <thead><tr><th>#</th><th>Action</th><th>Source</th><th>Destination</th><th>Port</th><th>Why</th></tr></thead>
         <tbody>
           <tr><td class="seq">10</td><td><span class="act pass">pass</span></td><td>DMZ_NET</td><td>DMZ address</td><td>TCP/UDP 53</td><td>DNS: Unbound on the firewall</td></tr>
-          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: DMZ → internet, home devices, host, GUI, desktop. DMZ guest → DMZ guest never reaches OPNsense: the host's guest_isolation drops it</td></tr>
+          <tr><td class="seq">40</td><td><span class="act pass">pass</span></td><td>DMZ_NET</td><td>RUNNER</td><td>TCP 5000</td><td>DMZ → runner registry mirror: OS and app images, read-only. The only way from the DMZ into the LAN (0016)</td></tr>
+          <tr class="implicit"><td class="seq">—</td><td><span class="act block">block</span></td><td>any</td><td>any</td><td>all</td><td>Default deny, logged: DMZ → internet, home devices, host, GUI, desktop, runner but 5000. DMZ guest → DMZ guest never reaches OPNsense: the host's guest_isolation drops it</td></tr>
         </tbody></table></div>
     </div>
     <div class="rulecard">
@@ -223,7 +226,7 @@
 
 <footer class="foot">
   <address>Eren Özcan · <a href="https://github.com/DevErenOzcan">GitHub</a></address>
-  <p>Last updated <time datetime="2026-12-10">10 December 2026</time></p>
+  <p>Last updated <time datetime="2026-12-17">17 December 2026</time></p>
 </footer>
 </main>
 <script src="network-map-2026-12.js"></script>

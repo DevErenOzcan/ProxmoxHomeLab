@@ -1,0 +1,15 @@
+# The "registry" data disk: Zot's copy of ghcr.io/deverenozcan. Not backed
+# up: whatever is lost is pulled again on the next request.
+[Unit]
+Description=Registry mirror storage (data disk "registry")
+Requires=data-disk-mkfs@registry.service
+After=data-disk-mkfs@registry.service
+
+[Mount]
+What=/dev/disk/by-serial/registry
+Where=/var/mnt/registry
+Type=ext4
+Options=nofail
+
+[Install]
+WantedBy=local-fs.target

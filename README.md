@@ -13,7 +13,7 @@ and every VM on it from nothing.
 | [`bootstrap/proxmox-host/`](bootstrap/proxmox-host/README.md) | the Proxmox host's own OS: storage, backups, GPU passthrough, host firewall | Ansible |
 | [`modules/`](modules) | Terraform modules: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
 | [`stacks/`](stacks) | the VMs and bridges, each with its own state | Terraform |
-| [`images/`](images) | the VMs' operating systems: bootc images | Containerfile, GitHub Actions |
+| [`images/`](images) | the VMs' operating systems: bootc images, on ghcr.io and mirrored for the DMZ by the runner VM | Containerfile, GitHub Actions |
 | [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration; `tools/semaphore` runs Semaphore UI on the desktop | bash, Python |
 | [`docs/`](docs) | the network map, decision records | |
 
@@ -33,6 +33,7 @@ stacks/
   20-desktop/        VM 102, workstation and controller
   30-centos-podman/  VM 110, the apps (CentOS + Podman Quadlet)
   40-mail/           VM 120, deverenozcan.com's mail (Postfix, Dovecot, rspamd)
+  50-runner/         VM 104, registry mirror of ghcr.io and status checks (Zot, Gatus)
   90-dns/            deverenozcan.com's public DNS records (Cloudflare)
 ```
 
@@ -58,12 +59,15 @@ too, but state and secrets also need a copy **off the laptop**.
    the official OPNsense image, `config.xml` generated from
    `config/homelab.yml` and imported at first boot, then rules, DNS and DHCP
    over the API ([its README](stacks/15-firewall/README.md)).
-3. **Images:** GitHub Actions builds the desktop, centos-podman and mail images;
-   their qcow2 disks go into the host's `local:import/` (each stack's README).
+3. **Images:** GitHub Actions builds the desktop, centos-podman, mail and runner
+   images; their qcow2 disks go into the host's `local:import/` (each stack's
+   README).
 4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything
    after it runs from there.
-5. **centos-podman:** `stacks/30-centos-podman`, where the apps run.
-6. **mail:** `stacks/40-mail`, then `stacks/90-dns`
+5. **runner:** `stacks/50-runner`, the registry mirror the DMZ pulls from, before
+   the DMZ VMs ([its README](stacks/50-runner/README.md)).
+6. **centos-podman:** `stacks/30-centos-podman`, where the apps run.
+7. **mail:** `stacks/40-mail`, then `stacks/90-dns`
    ([its README](stacks/40-mail/README.md)).
 
 Before the first desktop there is no controller: steps 1-4 run from another

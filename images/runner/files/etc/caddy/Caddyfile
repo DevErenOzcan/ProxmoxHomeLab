@@ -1,0 +1,20 @@
+# TLS for the runner VM's two services, from Caddy's own CA ("local_certs"): no
+# ACME, nothing from outside. The CA lives in /data on the runnerdata disk; its
+# root certificate is what the other images trust for the registry
+# (images/common/registry-mirror, README.md "The CA").
+{
+	local_certs
+	skip_install_trust
+	# 443 only: nothing listens on 80, so no redirect.
+	auto_https disable_redirects
+}
+
+# The registry mirror: the DMZ's VMs and the LAN.
+runner.deverenozcan.com:5000 {
+	reverse_proxy 127.0.0.1:5001
+}
+
+# The status page: the LAN only (firewalld).
+runner.deverenozcan.com:443 {
+	reverse_proxy 127.0.0.1:8081
+}

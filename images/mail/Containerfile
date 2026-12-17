@@ -37,6 +37,9 @@ RUN dnf -y install epel-release && \
 
 COPY common/files/ /
 COPY mail/files/ /
+# Our own images through the runner VM's mirror: the DMZ cannot reach ghcr.io
+# (common/registry-mirror, docs/decisions/0016).
+COPY common/registry-mirror/etc/ /etc/
 
 # Our settings over the package's main.cf, one `postconf -e` per line
 # (files/etc/postfix/homelab/main.cf).
