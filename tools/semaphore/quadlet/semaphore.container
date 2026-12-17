@@ -1,0 +1,41 @@
+# Semaphore UI on the desktop (docs/decisions/0015): a rootless Podman Quadlet
+# of the desktop user, started at boot through linger. Installed by copying
+# this directory's files to ~/.config/containers/systemd/ (../README.md).
+#
+# Secrets never appear here: the admin password and the key that encrypts
+# Semaphore's key store are Podman secrets made on the desktop (../README.md).
+
+[Unit]
+Description=Semaphore UI (the homelab's task runner)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=semaphore
+# Pinned: an upgrade is a deliberate edit here, then systemctl --user restart.
+Image=docker.io/semaphoreui/semaphore:v2.20.26
+# Only on the desktop itself; from elsewhere through an SSH tunnel.
+PublishPort=127.0.0.1:3000:3000
+Volume=semaphore-data.volume:/var/lib/semaphore
+
+Environment=SEMAPHORE_DB_DIALECT=sqlite
+Environment=SEMAPHORE_DB_PATH=/var/lib/semaphore
+Environment=SEMAPHORE_PLAYBOOK_PATH=/tmp/semaphore/
+Environment=SEMAPHORE_ADMIN=admin
+Environment=SEMAPHORE_ADMIN_NAME=admin
+Environment=SEMAPHORE_ADMIN_EMAIL=admin@localhost
+Environment=SEMAPHORE_LDAP_ACTIVATED=no
+Environment=TZ=Europe/Istanbul
+Secret=semaphore-admin-password,type=env,target=SEMAPHORE_ADMIN_PASSWORD
+Secret=semaphore-access-key-encryption,type=env,target=SEMAPHORE_ACCESS_KEY_ENCRYPTION
+
+HealthCmd=curl -fsS http://127.0.0.1:3000/api/ping
+HealthInterval=60s
+HealthStartPeriod=30s
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

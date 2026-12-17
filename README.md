@@ -14,7 +14,7 @@ and every VM on it from nothing.
 | [`modules/`](modules) | Terraform modules: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
 | [`stacks/`](stacks) | the VMs and bridges, each with its own state | Terraform |
 | [`images/`](images) | the VMs' operating systems: bootc images | Containerfile, GitHub Actions |
-| [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration | bash, Python |
+| [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration; `tools/semaphore` runs Semaphore UI on the desktop | bash, Python |
 | [`docs/`](docs) | the network map, decision records | |
 
 The rule: **whatever Terraform can do lives in Terraform**; Ansible only

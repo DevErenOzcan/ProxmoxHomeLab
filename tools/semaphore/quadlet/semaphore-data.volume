@@ -1,0 +1,5 @@
+# Semaphore's SQLite database and its key store. Lives under
+# ~/.local/share/containers/storage/volumes on /var/home, the desktop's
+# home data disk, which the nightly backup includes (config/homelab.yml).
+[Volume]
+VolumeName=semaphore-data
