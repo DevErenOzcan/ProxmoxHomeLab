@@ -101,3 +101,10 @@ on 587, login and sending on 587 and 465, DKIM signature on sent mail,
 another envelope sender refused (553), a forged `From:` refused, spam filed
 into Junk, IMAP login with the right password only. Not tested: anything
 that needs the internet (Let's Encrypt, delivery to other servers).
+
+## Package renamed (2026-12-17)
+
+The image used to be published as `ghcr.io/deverenozcan/homelab-mail`; it is
+now `ghcr.io/deverenozcan/centos-bootc-mail-server`. No mail VM existed
+before the rename, so none needs a `bootc switch`: a new VM is made from the
+new name's qcow2 (stacks/40-mail).

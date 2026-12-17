@@ -116,3 +116,14 @@ committed as `files/etc/pki/containers/homelab-cosign.pub`. From the next
 image on, an unsigned image does not run on the VM. **Order matters:** signed
 images first, then the key; otherwise the existing unsigned `:prod` tags can
 no longer be pulled.
+
+## Package renamed (2026-12-17)
+
+The image used to be published as `ghcr.io/deverenozcan/homelab-centos-podman`. A VM made
+before the rename keeps following the old name, which no longer gets
+builds: once the first `centos-bootc-podman-server` build is on ghcr.io, move it over once,
+then reboot.
+
+```bash
+sudo bootc switch ghcr.io/deverenozcan/centos-bootc-podman-server:latest
+```
