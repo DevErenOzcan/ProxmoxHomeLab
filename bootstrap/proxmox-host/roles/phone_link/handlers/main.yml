@@ -1,11 +1,19 @@
 ---
-# Renames happen only when a device is added: replay the add events for the
-# phone, which names it, bridges it and starts the unit.
+# A rename happens only when a device is added: replay the add event for the
+# phone's interface alone, if it is plugged in, which names it, bridges it and
+# starts the unit. Never for every interface: the guests' taps and the bridges
+# would see it too.
 - name: Re-run udev for the phone
   listen: phone_link_udev
   ansible.builtin.shell: |
     udevadm control --reload
-    udevadm trigger --action=add --subsystem-match=net
+    for dev in /sys/class/net/*; do
+      usb=$(readlink -f "$dev/device/..")
+      if [ "$(cat "$usb/idVendor" 2>/dev/null)" = "{{ runner.usb.vendor }}" ] \
+         && [ "$(cat "$usb/idProduct" 2>/dev/null)" = "{{ runner.usb.product }}" ]; then
+        udevadm trigger --action=add "$dev"
+      fi
+    done
     udevadm settle
   changed_when: true
 
