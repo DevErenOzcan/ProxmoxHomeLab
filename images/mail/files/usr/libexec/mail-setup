@@ -53,4 +53,14 @@ elif [ ! -s "$d/tls/fullchain.pem" ]; then
     chmod 0600 "$d/tls/privkey.pem"
 fi
 
+# The relay's login (docs/decisions/0018): Postfix's SMTP client may not read
+# the data disk under SELinux, so a copy goes where Postfix's tables live.
+if [ -s "$d/secrets/relay" ]; then
+    install -m 0600 "$d/secrets/relay" /etc/postfix/relay_passwd
+    postmap lmdb:/etc/postfix/relay_passwd
+    restorecon /etc/postfix/relay_passwd /etc/postfix/relay_passwd.lmdb
+else
+    echo "no relay login yet ($d/secrets/relay): mail out waits in the queue"
+fi
+
 restorecon -R "$d"

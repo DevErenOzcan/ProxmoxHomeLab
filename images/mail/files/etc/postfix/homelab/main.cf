@@ -60,12 +60,12 @@ smtp_tls_loglevel = 1
 # logged in, TLS required (docs/decisions/0018). The login is on the data disk,
 # put there by hand:
 #   /var/mnt/mail/secrets/relay   [smtp-relay.brevo.com]:587 <login>:<SMTP key>
-# Without it mail waits in the queue. Postfix opens the file as root, before
-# it drops privileges.
+# mail-setup turns it into /etc/postfix/relay_passwd(.lmdb) on every boot,
+# where SELinux lets Postfix read it. Without it mail waits in the queue.
 relayhost = [smtp-relay.brevo.com]:587
 smtp_tls_security_level = encrypt
 smtp_sasl_auth_enable = yes
-smtp_sasl_password_maps = texthash:/var/mnt/mail/secrets/relay
+smtp_sasl_password_maps = lmdb:/etc/postfix/relay_passwd
 smtp_sasl_security_options = noanonymous
 smtp_sasl_tls_security_options = noanonymous
 
