@@ -25,14 +25,14 @@ COPY mail/files/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
 # rspamd, valkey           spam filter and DKIM signing as a Postfix milter;
 #                          valkey keeps its Bayes, greylisting and rate limits
 # roundcubemail, nginx,    the webmail, from the LAN only (docs/decisions/0019)
-#   php-fpm
+#   php-fpm, php-cli       (php-cli: mail-setup makes Roundcube's database)
 # certbot + dns-cloudflare the certificate for mail.deverenozcan.com, proven
 #                          over DNS: no port 80 has to be open
 # qemu-guest-agent, cloud-init, firewalld, zram-generator: as every VM here
 RUN dnf -y install epel-release && \
     dnf -y install --setopt=install_weak_deps=0 \
         postfix postfix-lmdb cyrus-sasl-plain dovecot dovecot-pigeonhole rspamd valkey \
-        roundcubemail nginx php-fpm \
+        roundcubemail nginx php-fpm php-cli \
         certbot python3-certbot-dns-cloudflare \
         qemu-guest-agent cloud-init firewalld zram-generator \
         policycoreutils-python-utils && \

@@ -75,10 +75,14 @@ chown root:apache "$rc/secret.inc.php"
 chmod 0640 "$rc/secret.inc.php"
 chown apache:apache "$rc"
 restorecon -R "$rc"
+# A failure here leaves the webmail broken, never the mail: no exit.
+rcbin=/usr/share/roundcubemail/bin
 if [ ! -s "$rc/roundcube.db" ]; then
-    runuser -u apache -- /usr/share/roundcubemail/bin/initdb.sh --dir /usr/share/roundcubemail/SQL
+    runuser -u apache -- php "$rcbin/initdb.sh" --dir /usr/share/roundcubemail/SQL ||
+        echo "webmail: making the database failed"
 else
-    runuser -u apache -- /usr/share/roundcubemail/bin/updatedb.sh --package roundcube --dir /usr/share/roundcubemail/SQL
+    runuser -u apache -- php "$rcbin/updatedb.sh" --package roundcube --dir /usr/share/roundcubemail/SQL ||
+        echo "webmail: updating the database failed"
 fi
 
 restorecon -R "$d"
