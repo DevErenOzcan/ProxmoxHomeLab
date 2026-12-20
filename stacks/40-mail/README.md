@@ -5,7 +5,7 @@ and rspamd ([docs/decisions/0014](../../docs/decisions/0014-mail-on-the-home-lin
 Its OS comes from the [`images/mail`](../../images/mail/README.md) image; this
 stack defines only the VM:
 
-- 2 cores, 2 GB RAM, a 20 GB OS disk (`local-lvm`, not backed up)
+- 2 cores, 1.5 GB RAM, a 20 GB OS disk (`local-lvm`, not backed up)
 - in the DMZ (`vmbr3`), `10.10.20.20`: the firewall forwards 25, 465, 587 and
   993 here from the WAN and lets it out on 25 and 443 only
 - the `mail` data disk from `config/homelab.yml` (20 GB, backed up):

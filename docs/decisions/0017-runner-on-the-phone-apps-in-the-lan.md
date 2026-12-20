@@ -6,7 +6,7 @@
 
 ## Context
 
-The host has 20 GB of RAM for its guests and about 3 GB of it was free: the
+The host has 19.4 GiB of RAM and about 3 GB of it was free: the
 firewall 2 GB, the desktop 12 GB (no ballooning), `centos-podman` 4 GB. The
 runner VM (2 GB, [0016](0016-runner-vm-in-the-lan.md)) and the mail VM (2 GB,
 [0014](0014-mail-on-the-home-line.md)) did not fit next to them.
@@ -36,21 +36,23 @@ the internet reaches.
   are gone.
 - **The phone is a port of the LAN bridge.** It is plugged into the host
   (USB port `1-1.1`, no longer passed to the desktop). Its USB network
-  appears on the host as `phone0` (a udev rule, role `phone_link`) and is a
-  port of `vmbr2`, like a VM's NIC. The phone keeps a fixed MAC on that link,
+  appears on the host as `phone0` (a `.link` file and a udev rule, role
+  `phone_link`) and is a port of `vmbr2`, like a VM's NIC. The phone keeps a fixed MAC on that link,
   its old `172.16.42.1` as a second address for recovery, and no DHCP server.
 - **`centos-podman` moves to the LAN**: `10.10.10.30`, outside the DHCP pool,
   2 GB of RAM (it runs Caddy and one app). It reaches `ghcr.io` like any LAN
   host and keeps the mirror as its first choice.
 - **The DMZ is the mail server's.** Whatever is published to the internet
   later gets a VM of its own there, not `centos-podman`.
-- **The mail VM keeps 2 GB.**
+- **The mail VM gets 1.5 GB**, not 2: Postfix, Dovecot, rspamd and valkey
+  fit, with the image's zram behind them.
 
 ## Consequences
 
-- **RAM:** firewall 2 + desktop 12 + centos-podman 2 + mail 2 = 18 GB of 20,
-  about 3 GB left to the host. The phone adds 5.5 GB that only containers
-  can use.
+- **RAM:** firewall 2 + desktop 12 + centos-podman 2 + mail 1.5 = 17.5 GB of
+  19.4, about 1.9 GB left to the host itself, which uses about 1.5. Tight:
+  the next VM needs RAM from the desktop (no ballooning) or more RAM. The
+  phone adds 5.5 GB that only containers can use.
 - **The status checks no longer share the host's fate.** Gatus runs on its
   own power: when the host goes down the phone stays up on its battery and
   still answers (it cannot reach the lab then, which is what it reports).

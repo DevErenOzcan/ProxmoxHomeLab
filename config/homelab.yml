@@ -11,7 +11,9 @@ domain: deverenozcan.com
 proxmox:
   node: pve
   address: 192.168.1.200
-  endpoint: https://192.168.1.200:8006/
+  # The controller reaches the API over MGMT, through the firewall
+  # (docs/decisions/0013); 192.168.1.200 is the home network side.
+  endpoint: https://10.10.1.2:8006/
 
 # --- Networks ----------------------------------------------------------------
 # docs/network/network-map-2026-12.html draws this.

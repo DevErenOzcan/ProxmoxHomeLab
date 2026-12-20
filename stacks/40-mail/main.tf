@@ -28,8 +28,10 @@ module "mail" {
   tags        = ["centos", "mail", "bootc", "dmz", "terraform"]
 
   # rspamd and valkey are the larger part of it; 2 GB leaves room for both.
-  cores     = 2
-  memory_mb = 2 * 1024
+  cores = 2
+  # Postfix, Dovecot, rspamd and valkey fit, with the image's zram behind
+  # them; the host's budget has no room for 2 GB (docs/decisions/0017).
+  memory_mb = 1536
 
   os_image        = var.os_image
   os_disk_size_gb = 20

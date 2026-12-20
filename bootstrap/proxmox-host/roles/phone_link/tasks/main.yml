@@ -6,14 +6,37 @@
 # starts a unit that puts it into the bridge, at boot or whenever it is
 # plugged in again. The phone's address and MAC are the phone's own
 # (stacks/50-runner); the host only switches its frames, as for a VM's NIC.
-- name: phone_link | Name the phone's interface and bridge it when it appears
+# The name comes from a .link file, as Proxmox names its own NICs
+# (/usr/local/lib/systemd/network/50-pmx-nic*.link): a NAME= in a udev rule
+# loses to 73-usb-net-by-mac.link, which calls a USB NIC enx<mac>.
+- name: phone_link | Name the phone's interface
   ansible.builtin.copy:
-    dest: /etc/udev/rules.d/70-phone-link.rules
+    dest: /etc/systemd/network/10-phone-link.link
     mode: "0644"
     content: |
-      # The runner phone (config/homelab.yml, runner.usb): fixed name, then
-      # phone-link.service puts it into {{ networks.lan.bridge }}.
-      SUBSYSTEM=="net", ACTION=="add", ATTRS{idVendor}=="{{ runner.usb.vendor }}", ATTRS{idProduct}=="{{ runner.usb.product }}", NAME="{{ runner.link_name }}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="phone-link.service"
+      # The runner phone (config/homelab.yml, runner.usb), whatever MAC it has.
+      [Match]
+      Property=ID_USB_VENDOR_ID={{ runner.usb.vendor }} ID_USB_MODEL_ID={{ runner.usb.product }}
+
+      [Link]
+      Name={{ runner.link_name }}
+  notify: phone_link_udev
+
+# Then phone-link.service puts it into the bridge, whenever it appears. Late
+# (90-) and by the USB IDs: the rename happens in 80-net-setup-link.
+- name: phone_link | No earlier rule of this role
+  ansible.builtin.file:
+    path: /etc/udev/rules.d/70-phone-link.rules
+    state: absent
+
+- name: phone_link | Bridge it when it appears
+  ansible.builtin.copy:
+    dest: /etc/udev/rules.d/90-phone-link.rules
+    mode: "0644"
+    content: |
+      # The runner phone's interface (named by 10-phone-link.link): start
+      # phone-link.service, which puts it into {{ networks.lan.bridge }}.
+      SUBSYSTEM=="net", ACTION=="add", ENV{ID_USB_VENDOR_ID}=="{{ runner.usb.vendor }}", ENV{ID_USB_MODEL_ID}=="{{ runner.usb.product }}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="phone-link.service"
   notify: phone_link_udev
 
 - name: phone_link | Install the unit that bridges it
