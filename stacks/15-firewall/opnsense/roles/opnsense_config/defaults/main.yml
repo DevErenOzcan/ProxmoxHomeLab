@@ -137,6 +137,14 @@ opnsense_aliases:
     type: port
     content: ["22", "3389"]
     description: "SSH and RDP on the desktop"
+  - name: HOME_ROUTER
+    type: host
+    content: ["{{ networks.home.gateway }}"]
+    description: "The home router (ONT): port forwards for mail and WireGuard"
+  - name: ROUTER_ADMIN_PORTS
+    type: port
+    content: ["80", "443"]
+    description: "The home router's web UI"
 
 # --- firewall rules ---------------------------------------------------------
 # docs/network/network-map-2026-12.html, "Firewall rules": only the pass rules
@@ -226,6 +234,18 @@ opnsense_rules:
     source_net: DESKTOP
     destination_net: MGMT_HOST
     destination_port: HOST_ADMIN_PORTS
+
+  # The router's port forwards (mail, WireGuard) are managed by hand in its
+  # web UI; out of WAN, with the firewall's address (hybrid outbound NAT).
+  - description: "Desktop may reach the home router's web UI"
+    interface: "{{ opnsense_if.lan }}"
+    sequence: 22
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: DESKTOP
+    destination_net: HOME_ROUTER
+    destination_port: ROUTER_ADMIN_PORTS
 
   # Gatus: is the web UI up. 8006 only - SSH stays the desktop's.
   - description: "Runner may check the Proxmox host's web UI"
@@ -432,9 +452,7 @@ opnsense_unused_snat_rules:
 # that refer to them are gone. Empty once nothing is pending.
 opnsense_unused_aliases:
   # TEMP setup access, taken back once the installs were complete (2026-12).
-  - HOME_ROUTER
   - PVE_HOST
-  - ROUTER_ADMIN_PORTS
 
 # --- port forwards (destination NAT) -----------------------------------------
 # Mail from the internet: what arrives at the WAN address on a mail port goes
