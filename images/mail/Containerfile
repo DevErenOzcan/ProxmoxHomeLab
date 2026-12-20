@@ -24,12 +24,15 @@ COPY mail/files/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
 #                          (spam to Junk)
 # rspamd, valkey           spam filter and DKIM signing as a Postfix milter;
 #                          valkey keeps its Bayes, greylisting and rate limits
+# roundcubemail, nginx,    the webmail, from the LAN only (docs/decisions/0019)
+#   php-fpm
 # certbot + dns-cloudflare the certificate for mail.deverenozcan.com, proven
 #                          over DNS: no port 80 has to be open
 # qemu-guest-agent, cloud-init, firewalld, zram-generator: as every VM here
 RUN dnf -y install epel-release && \
     dnf -y install --setopt=install_weak_deps=0 \
         postfix postfix-lmdb cyrus-sasl-plain dovecot dovecot-pigeonhole rspamd valkey \
+        roundcubemail nginx php-fpm \
         certbot python3-certbot-dns-cloudflare \
         qemu-guest-agent cloud-init firewalld zram-generator \
         policycoreutils-python-utils && \
@@ -74,13 +77,15 @@ RUN postconf -M submission/inet="submission inet n - n - - smtpd" && \
 # Written as /mnt/...: the policy treats /var/mnt as the same path.
 RUN semanage fcontext -a -t mail_spool_t '/mnt/mail/vmail(/.*)?' && \
     semanage fcontext -a -t dovecot_etc_t '/mnt/mail/users' && \
-    semanage fcontext -a -t cert_t '/mnt/mail/tls(/.*)?'
+    semanage fcontext -a -t cert_t '/mnt/mail/tls(/.*)?' && \
+    semanage fcontext -a -t httpd_sys_rw_content_t '/mnt/mail/roundcube(/.*)?' && \
+    semanage boolean -m --on httpd_can_network_connect
 
 # The spam-to-Junk Sieve script, compiled once here: /usr is read-only later.
 RUN sievec /usr/share/homelab/sieve/spam-to-junk.sieve
 
 RUN systemctl enable var-mnt-mail.mount mail-setup.service \
         postfix.service dovecot.service rspamd.service valkey.service \
-        mail-cert.timer firewalld.service
+        mail-cert.timer firewalld.service nginx.service php-fpm.service
 
 RUN bootc container lint

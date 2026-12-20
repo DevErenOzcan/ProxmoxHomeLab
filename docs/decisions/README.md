@@ -24,3 +24,4 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0016](0016-runner-vm-in-the-lan.md) | A runner VM in the LAN: registry mirror and status checks | Superseded by 0017 (where it runs) |
 | [0017](0017-runner-on-the-phone-apps-in-the-lan.md) | The runner on an old phone, centos-podman in the LAN | Accepted |
 | [0018](0018-mail-out-through-a-relay.md) | Mail out through a relay (Brevo): the ISP drops outgoing 25 | Accepted |
+| [0019](0019-webmail-in-the-lan.md) | Webmail (Roundcube) on the mail server, from the LAN only | Accepted |

@@ -26,6 +26,8 @@ envelope (Postfix) and in `From:`/`Sender:` (rspamd).
 | DKIM private key | `/var/mnt/mail/dkim/deverenozcan.com.mail.key` | data disk, made on first boot |
 | certificate | `/var/mnt/mail/tls/` (Let's Encrypt in `letsencrypt/`) | data disk, certbot |
 | Cloudflare API token | `/var/mnt/mail/secrets/cloudflare.ini` | data disk, put by hand |
+| relay login (Brevo, docs/decisions/0018) | `/var/mnt/mail/secrets/relay` | data disk, put by hand |
+| webmail database and key | `/var/mnt/mail/roundcube/` | data disk, made on first boot |
 
 `mail-setup.service` prepares the disk on every boot: directories,
 SELinux labels, the DKIM key the first time, a self-signed certificate until
@@ -44,7 +46,8 @@ and only with the data disk mounted: mail never lands on the OS disk.
 | `files/usr/libexec/mail-setup` | prepares the data disk on every boot |
 | `files/usr/lib/systemd/system/mail-cert.*` | certbot twice a day, DNS-01 through Cloudflare |
 | `files/usr/bin/mail-user` | passwords |
-| `files/etc/firewalld/zones/public.xml` | mail ports for all, SSH from the LAN |
+| `files/etc/roundcubemail/config.inc.php`, `files/etc/nginx/conf.d/webmail.conf` | the webmail, https://mail.deverenozcan.com from the LAN (docs/decisions/0019) |
+| `files/etc/firewalld/zones/public.xml` | mail ports for all, SSH and the webmail from the LAN |
 
 ## First boot
 

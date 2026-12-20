@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The VM's only zone. SMTP (25), submission (465, 587) and IMAP (993) for
      everyone - the OPNsense port forward and rules decide who reaches it; SSH
-     only from the LAN segment, where the controller (the desktop) is. -->
+     only from the LAN segment, where the controller (the desktop) is. The
+     webmail (HTTPS) from the LAN segment only too. -->
 <zone>
   <short>Public</short>
   <service name="smtp"/>
@@ -12,6 +13,11 @@
   <rule family="ipv4">
     <source address="10.10.10.0/24"/>
     <service name="ssh"/>
+    <accept/>
+  </rule>
+  <rule family="ipv4">
+    <source address="10.10.10.0/24"/>
+    <service name="https"/>
     <accept/>
   </rule>
 </zone>

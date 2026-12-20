@@ -269,6 +269,19 @@ opnsense_rules:
     destination_net: DMZ_NET
     destination_port: DMZ_PORTS
 
+  # Roundcube on the mail server (docs/decisions/0019): every LAN device, not
+  # only the desktop. The home router forwards no 443, so not from outside.
+  - description: "LAN may reach the webmail"
+    interface: "{{ opnsense_if.lan }}"
+    sequence: 32
+    action: pass
+    direction: in
+    protocol: TCP
+    source_net: "{{ networks.lan.cidr }}"
+    destination_net: MAIL
+    destination_port: 443
+    feature: mail
+
   # Gatus: are the mail server's ports open. Not SSH.
   - description: "Runner may check the DMZ's services"
     interface: "{{ opnsense_if.lan }}"

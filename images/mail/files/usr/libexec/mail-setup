@@ -12,6 +12,7 @@
 #   /var/mnt/mail/letsencrypt/             certbot's account and certificates
 #   /var/mnt/mail/secrets/cloudflare.ini   Cloudflare API token, put by hand
 #   /var/mnt/mail/secrets/relay            the relay's login (Postfix), put by hand
+#   /var/mnt/mail/roundcube/               the webmail's database and des_key
 set -euo pipefail
 
 d=/var/mnt/mail
@@ -61,6 +62,23 @@ if [ -s "$d/secrets/relay" ]; then
     restorecon /etc/postfix/relay_passwd /etc/postfix/relay_passwd.lmdb
 else
     echo "no relay login yet ($d/secrets/relay): mail out waits in the queue"
+fi
+
+# The webmail (Roundcube): its key made once, its database made or brought
+# up to date with the installed version. php-fpm runs as apache.
+rc=$d/roundcube
+install -d -m 0750 -o root -g apache "$rc"
+if [ ! -s "$rc/secret.inc.php" ]; then
+    printf "<?php\n\$config['des_key'] = '%s';\n" "$(openssl rand -hex 12)" > "$rc/secret.inc.php"
+fi
+chown root:apache "$rc/secret.inc.php"
+chmod 0640 "$rc/secret.inc.php"
+chown apache:apache "$rc"
+restorecon -R "$rc"
+if [ ! -s "$rc/roundcube.db" ]; then
+    runuser -u apache -- /usr/share/roundcubemail/bin/initdb.sh --dir /usr/share/roundcubemail/SQL
+else
+    runuser -u apache -- /usr/share/roundcubemail/bin/updatedb.sh --package roundcube --dir /usr/share/roundcubemail/SQL
 fi
 
 restorecon -R "$d"

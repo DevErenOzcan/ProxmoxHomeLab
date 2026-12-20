@@ -2,10 +2,10 @@
 # labels, the DKIM key and a certificate the first time. Postfix, Dovecot
 # and rspamd wait for it (their drop-ins).
 [Unit]
-Description=Mail data disk: directories, DKIM key, certificate
+Description=Mail data disk: directories, DKIM key, certificate, webmail database
 RequiresMountsFor=/var/mnt/mail
 After=var-mnt-mail.mount systemd-sysusers.service
-Before=postfix.service dovecot.service rspamd.service
+Before=postfix.service dovecot.service rspamd.service nginx.service php-fpm.service
 
 [Service]
 Type=oneshot
