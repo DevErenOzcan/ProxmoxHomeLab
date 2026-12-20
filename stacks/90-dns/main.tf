@@ -59,13 +59,13 @@ resource "cloudflare_dns_record" "mx" {
   comment  = "ProxmoxHomeLab: mail for the domain goes to the home server"
 }
 
-# -all: mail from anywhere but the MX's address fails SPF. A second sender
-# (a newsletter service, ...) has to be added here before it sends.
+# -all: mail from anywhere but the MX's address and the relay (Brevo,
+# docs/decisions/0018) fails SPF. Another sender has to be added here first.
 resource "cloudflare_dns_record" "spf" {
   zone_id = data.cloudflare_zone.this.zone_id
   name    = local.domain
   type    = "TXT"
-  content = "\"v=spf1 mx -all\""
+  content = "\"v=spf1 mx include:${local.mail.relay.spf_include} -all\""
   ttl     = 3600
   comment = "ProxmoxHomeLab: SPF, only the MX sends"
 }
@@ -89,4 +89,28 @@ resource "cloudflare_dns_record" "dmarc" {
   content = "\"${local.mail.dmarc}\""
   ttl     = 3600
   comment = "ProxmoxHomeLab: DMARC, reports to dmarc@"
+}
+
+# --- The relay mail leaves through (docs/decisions/0018) -----------------------
+# Brevo sends as the domain only after it finds its code and its two DKIM
+# keys here. Ours (mail._domainkey) still signs every message.
+resource "cloudflare_dns_record" "relay_verification" {
+  zone_id = data.cloudflare_zone.this.zone_id
+  name    = local.domain
+  type    = "TXT"
+  content = "\"${local.mail.relay.verification}\""
+  ttl     = 3600
+  comment = "ProxmoxHomeLab: Brevo, the outgoing relay, may send as the domain"
+}
+
+resource "cloudflare_dns_record" "relay_dkim" {
+  for_each = local.mail.relay.dkim
+
+  zone_id = data.cloudflare_zone.this.zone_id
+  name    = "${each.key}.${local.domain}"
+  type    = "CNAME"
+  content = each.value
+  proxied = false
+  ttl     = 3600
+  comment = "ProxmoxHomeLab: Brevo's DKIM key for the outgoing relay"
 }

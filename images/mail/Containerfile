@@ -19,6 +19,7 @@ COPY mail/files/etc/yum.repos.d/rspamd.repo /etc/yum.repos.d/
 COPY mail/files/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
 
 # postfix, postfix-lmdb    SMTP in (25) and out, submission (465, 587)
+# cyrus-sasl-plain         Postfix's login to the relay mail leaves through
 # dovecot, -pigeonhole     IMAP (993), LMTP delivery, SASL for Postfix, Sieve
 #                          (spam to Junk)
 # rspamd, valkey           spam filter and DKIM signing as a Postfix milter;
@@ -28,7 +29,7 @@ COPY mail/files/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
 # qemu-guest-agent, cloud-init, firewalld, zram-generator: as every VM here
 RUN dnf -y install epel-release && \
     dnf -y install --setopt=install_weak_deps=0 \
-        postfix postfix-lmdb dovecot dovecot-pigeonhole rspamd valkey \
+        postfix postfix-lmdb cyrus-sasl-plain dovecot dovecot-pigeonhole rspamd valkey \
         certbot python3-certbot-dns-cloudflare \
         qemu-guest-agent cloud-init firewalld zram-generator \
         policycoreutils-python-utils && \

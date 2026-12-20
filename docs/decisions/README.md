@@ -19,7 +19,8 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0011](0011-remote-access-wireguard.md) | Remote access: WireGuard on the firewall | Superseded by 0013 (what the VPN reaches) |
 | [0012](0012-desktop-in-lan.md) | The desktop lives in the LAN segment | Accepted |
 | [0013](0013-network-model-2026-12.md) | Network model 2026-12: MGMT segment, VPN to the desktop only, closed DMZ | Accepted; centos-podman moved to the LAN by 0017 |
-| [0014](0014-mail-on-the-home-line.md) | Mail: our own server, straight on the home line | Accepted |
+| [0014](0014-mail-on-the-home-line.md) | Mail: our own server, straight on the home line | Accepted; mail out through a relay by 0018 |
 | [0015](0015-semaphore-on-the-desktop.md) | Semaphore UI on the desktop | Accepted |
 | [0016](0016-runner-vm-in-the-lan.md) | A runner VM in the LAN: registry mirror and status checks | Superseded by 0017 (where it runs) |
 | [0017](0017-runner-on-the-phone-apps-in-the-lan.md) | The runner on an old phone, centos-podman in the LAN | Accepted |
+| [0018](0018-mail-out-through-a-relay.md) | Mail out through a relay (Brevo): the ISP drops outgoing 25 | Accepted |

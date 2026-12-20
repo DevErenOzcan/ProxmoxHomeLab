@@ -11,6 +11,7 @@
 #   /var/mnt/mail/tls/                     the certificate Postfix and Dovecot use
 #   /var/mnt/mail/letsencrypt/             certbot's account and certificates
 #   /var/mnt/mail/secrets/cloudflare.ini   Cloudflare API token, put by hand
+#   /var/mnt/mail/secrets/relay            the relay's login (Postfix), put by hand
 set -euo pipefail
 
 d=/var/mnt/mail

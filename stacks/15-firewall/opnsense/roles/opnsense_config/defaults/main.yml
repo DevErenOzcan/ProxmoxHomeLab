@@ -123,8 +123,8 @@ opnsense_aliases:
     description: "SMTP, submission and IMAP, forwarded to the mail server"
   - name: MAIL_OUT_PORTS
     type: port
-    content: ["25", "443"]
-    description: "Where the mail server may go: other mail servers, HTTPS (Let's Encrypt, Cloudflare's API, ghcr.io, rspamd's maps)"
+    content: ["25", "587", "443"]
+    description: "Where the mail server may go: other mail servers, the relay (Brevo, 587), HTTPS (Let's Encrypt, Cloudflare's API, ghcr.io, rspamd's maps)"
   - name: RUNNER
     type: host
     content: ["{{ runner.address }}"]

@@ -51,9 +51,23 @@ smtpd_tls_mandatory_protocols = >=TLSv1.2
 smtpd_tls_protocols = >=TLSv1.2
 smtpd_tls_received_header = yes
 smtpd_tls_loglevel = 1
-smtp_tls_security_level = may
 smtp_tls_CAfile = /etc/pki/tls/certs/ca-bundle.crt
 smtp_tls_loglevel = 1
+
+# --- Mail out: through a relay ------------------------------------------------
+# Superonline drops outgoing TCP 25 on the home line, so other mail servers
+# are never reached directly: everything leaves through Brevo's relay on 587,
+# logged in, TLS required (docs/decisions/0018). The login is on the data disk,
+# put there by hand:
+#   /var/mnt/mail/secrets/relay   [smtp-relay.brevo.com]:587 <login>:<SMTP key>
+# Without it mail waits in the queue. Postfix opens the file as root, before
+# it drops privileges.
+relayhost = [smtp-relay.brevo.com]:587
+smtp_tls_security_level = encrypt
+smtp_sasl_auth_enable = yes
+smtp_sasl_password_maps = texthash:/var/mnt/mail/secrets/relay
+smtp_sasl_security_options = noanonymous
+smtp_sasl_tls_security_options = noanonymous
 
 # --- Login (submission only, master.cf turns it on) ---------------------------
 smtpd_sasl_type = dovecot
