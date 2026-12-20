@@ -7,7 +7,7 @@
 # is genuine.
 #
 #   mail.deverenozcan.com  A    the home line's public address
-#   deverenozcan.com       MX   mail.deverenozcan.com
+#   deverenozcan.com       MX   mail.deverenozcan.com (once mail.receive)
 #   deverenozcan.com       TXT  SPF: only the MX may send for the domain
 #   mail._domainkey        TXT  DKIM public key (rspamd signs with its pair)
 #   _dmarc                 TXT  what to do with mail failing both
@@ -43,9 +43,12 @@ resource "cloudflare_dns_record" "mail_a" {
   comment = "ProxmoxHomeLab: the mail server (stacks/90-dns)"
 }
 
-# Without the A record there is no server to point at: no MX either.
+# Without the A record there is no server to point at: no MX either. Until
+# mail.receive, the MX records Cloudflare Email Routing made stay in charge.
+# Switching: set receive, apply, then remove Email Routing's MX records
+# (route1-3.mx.cloudflare.net) in the dashboard.
 resource "cloudflare_dns_record" "mx" {
-  count = local.mail.public_address != "" ? 1 : 0
+  count = local.mail.public_address != "" && try(local.mail.receive, false) ? 1 : 0
 
   zone_id  = data.cloudflare_zone.this.zone_id
   name     = local.domain
