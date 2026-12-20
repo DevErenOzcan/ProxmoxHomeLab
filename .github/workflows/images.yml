@@ -4,8 +4,8 @@
 # `bootc upgrade`. A weekly run picks up the base images' own updates
 # (Bluefin, CentOS Stream, rspamd).
 #
-# The DMZ's VMs do not pull from ghcr.io themselves: the runner VM mirrors it
-# (images/runner, docs/decisions/0016).
+# The VMs pull our images through the runner's mirror first (the phone,
+# stacks/50-runner, docs/decisions/0016 and 0017).
 #
 # The qcow2 job turns an image into a disk for a VM built from nothing; it
 # only runs by hand.
@@ -45,7 +45,6 @@ jobs:
           - { image: desktop, package: bluefin-bootc-desktop }
           - { image: centos-podman, package: centos-bootc-podman }
           - { image: mail, package: centos-bootc-mail }
-          - { image: runner, package: centos-bootc-runner }
     outputs:
       tag: ${{ steps.tag.outputs.short }}
     env:
@@ -102,7 +101,7 @@ jobs:
   # desktop: user "ubuntu" (uid 1000, the owner of a home disk carried over)
   # with the controller's key and, if the DESKTOP_PASSWORD_HASH secret is set
   # (`openssl passwd -6`), that password; no password is ever in the repo.
-  # centos-podman, mail, runner: no user; cloud-init creates it from Terraform.
+  # centos-podman, mail: no user; cloud-init creates it from Terraform.
   qcow2:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.qcow2
@@ -116,7 +115,6 @@ jobs:
           - { image: desktop, package: bluefin-bootc-desktop }
           - { image: centos-podman, package: centos-bootc-podman }
           - { image: mail, package: centos-bootc-mail }
-          - { image: runner, package: centos-bootc-runner }
     steps:
       - name: Make room on the runner
         run: |

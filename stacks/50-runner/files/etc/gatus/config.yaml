@@ -1,10 +1,10 @@
-# Gatus: what the runner VM checks, every minute. The page is
+# Gatus: what the runner (the phone) checks, every minute. The page is
 # https://runner.deverenozcan.com from the LAN.
 #
 # The addresses are config/homelab.yml's. Each needs a way through the
-# firewall from the runner VM (docs/decisions/0016): the host's 8006 and the DMZ
-# ports have their own LAN rules; the desktop is next door in the LAN; DNS is
-# allowed to every LAN host.
+# firewall from the runner (docs/decisions/0016, 0017): the host's 8006 and the
+# mail ports have their own LAN rules; the desktop and centos-podman are next
+# door in the LAN; DNS is allowed to every LAN host.
 #
 # Not checked: Semaphore UI, which listens on the desktop's 127.0.0.1 only.
 
@@ -61,17 +61,17 @@ endpoints:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 72h"
 
-  # --- DMZ: centos-podman --------------------------------------------------------
+  # --- LAN: centos-podman ----------------------------------------------------------
   - name: centos-podman HTTP
-    group: dmz
-    url: "tcp://10.10.20.10:80"
+    group: lan
+    url: "tcp://10.10.10.30:80"
     interval: 1m
     conditions:
       - "[CONNECTED] == true"
 
   - name: centos-podman HTTPS
-    group: dmz
-    url: "tcp://10.10.20.10:443"
+    group: lan
+    url: "tcp://10.10.10.30:443"
     interval: 1m
     conditions:
       - "[CONNECTED] == true"

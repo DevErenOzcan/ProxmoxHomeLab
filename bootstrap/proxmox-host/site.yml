@@ -9,8 +9,9 @@
 #   storage   local's content types, backup/export volumes, vmdata, data disks
 #   backup    the nightly backup job and the export-backups command
 #   network   the host's route into the lab over MGMT, its IPv6 off on the
-#             guest bridges, guest isolation (the bridges themselves are
-#             Terraform's: stacks/10-network)
+#             guest bridges, guest isolation, the runner phone's USB link in
+#             the LAN bridge (tag phone alone: that last one; the bridges
+#             themselves are Terraform's: stacks/10-network)
 #   gpu       IOMMU, vfio-pci, vendor-reset (takes effect after a reboot)
 #   laptop    keep running with the lid closed
 #
@@ -48,6 +49,9 @@
       tags: [network]
     - role: guest_isolation
       tags: [network]
+    # The runner phone, plugged into the host, as a port of the LAN bridge.
+    - role: phone_link
+      tags: [network, phone]
 
 # One play on purpose: both roles notify the initramfs handler in pve_common,
 # and within one play it runs once.

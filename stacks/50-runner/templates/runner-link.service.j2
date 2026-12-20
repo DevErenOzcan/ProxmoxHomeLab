@@ -1,0 +1,27 @@
+# The phone's place in the LAN (docs/decisions/0017): its USB gadget is a
+# port of the host's LAN bridge. A fixed MAC (the gadget picks a random one
+# at boot, which would leave the firewall's ARP entry stale), the LAN
+# address, the old USB address for recovery, the firewall as gateway and DNS.
+# Not NetworkManager's: Nura marks usb0 unmanaged, and the initramfs has
+# already set it up by the time NetworkManager starts.
+[Unit]
+Description=The phone's USB link as the runner's LAN interface
+After=sys-subsystem-net-devices-usb0.device systemd-resolved.service
+Wants=sys-subsystem-net-devices-usb0.device
+Before=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/ip link set usb0 down
+ExecStart=/usr/sbin/ip link set usb0 address {{ runner.mac }}
+ExecStart=/usr/sbin/ip link set usb0 up
+ExecStart=/usr/sbin/ip -4 addr flush dev usb0
+ExecStart=/usr/sbin/ip addr add {{ runner.address }}/{{ networks.lan.cidr.split('/')[1] }} dev usb0
+ExecStart=/usr/sbin/ip addr add {{ runner.recovery }} dev usb0
+ExecStart=/usr/sbin/ip route replace default via {{ networks.lan.gateway }} dev usb0
+ExecStart=/usr/bin/resolvectl dns usb0 {{ networks.lan.gateway }}
+ExecStart=/usr/bin/resolvectl domain usb0 {{ domain }} ~.
+
+[Install]
+WantedBy=multi-user.target network-online.target

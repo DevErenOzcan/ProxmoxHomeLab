@@ -1,0 +1,9 @@
+#!/usr/sbin/nft -f
+# The runner's ports (docs/decisions/0016, 0017). SSH is open by Nura's own
+# 50_sshd.nft. Caddy is on the host network, so these rules see its ports.
+table inet filter {
+	chain input {
+		ip saddr {{ networks.lan.cidr }} tcp dport { 443, {{ runner.registry_port }} } accept comment "runner: status page and registry for the LAN"
+		ip saddr {{ networks.dmz.cidr }} tcp dport {{ runner.registry_port }} accept comment "runner: registry for the DMZ"
+	}
+}

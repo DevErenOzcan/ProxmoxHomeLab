@@ -79,9 +79,12 @@ module "desktop" {
   #   1-2    (empty)                  1-3    integrated camera
   #   1-4    MediaTek Bluetooth       3-3    ITE controller (8176)
   #   3-4    ITE controller (8295)    3-2    (empty)
-  #   1-1.1  external hub, port 1     1-1.2  external hub, port 2 (mouse)
-  # The ITE devices are the built-in keyboard and touchpad.
-  usb_ports = ["1-2", "1-3", "1-4", "3-3", "3-4", "3-2", "1-1.1", "1-1.2"]
+  #   1-1.2  external hub, port 2 (mouse)
+  # The ITE devices are the built-in keyboard and touchpad. 1-1.1, the hub's
+  # first port, stays with the host since 2026-12-20: the runner phone is
+  # plugged in there and is a port of the LAN bridge (docs/decisions/0017,
+  # bootstrap/proxmox-host role phone_link).
+  usb_ports = ["1-2", "1-3", "1-4", "3-3", "3-4", "3-2", "1-1.2"]
 
   vga = "none"
 

@@ -2,9 +2,9 @@
 # 30-centos-podman - CentOS Stream 10 bootc running Podman + Quadlet,
 # where the apps run
 # =============================================================================
-# In the DMZ: whatever gets published to the outside runs here, and a
-# compromised app reaches neither the LAN nor the home network (the
-# firewall's DMZ rules), nor its DMZ neighbours (guest isolation on the host).
+# In the LAN (docs/decisions/0017): the apps used from home and over the VPN.
+# Nothing that faces the internet runs here; that gets a VM of its own in the
+# DMZ, as the mail server has.
 #
 # The VM itself is generic; what it runs comes from images/centos-podman. Its identity
 # - address, user, SSH key - comes from cloud-init below.
@@ -15,7 +15,7 @@ module "globals" {
 
 locals {
   vm  = module.globals.vms["centos-podman"]
-  net = module.globals.networks.dmz
+  net = module.globals.networks.lan
 }
 
 module "centos_podman" {
@@ -25,10 +25,11 @@ module "centos_podman" {
   name        = local.vm.name
   node        = module.globals.proxmox.node
   description = "CentOS Stream 10 bootc image running the apps as Podman Quadlets with auto-update. Managed by Terraform (stacks/30-centos-podman)."
-  tags        = ["centos", "podman", "bootc", "dmz", "terraform"]
+  tags        = ["centos", "podman", "bootc", "lan", "terraform"]
 
-  cores     = 2
-  memory_mb = 4 * 1024
+  cores = 2
+  # Caddy and a few apps; 0017 took it from 4 GB to make room for mail.
+  memory_mb = 2 * 1024
 
   os_image        = var.os_image
   os_disk_size_gb = 20

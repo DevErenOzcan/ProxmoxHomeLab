@@ -1,0 +1,171 @@
+---
+# The runner phone's desired state (docs/decisions/0017), from this directory
+# with the venv active:
+#
+#   ansible-playbook site.yml --check --diff
+#   ansible-playbook site.yml
+#
+# The phone is a Xiaomi Redmi Note 9S running Nura (postmarketOS, Alpine,
+# systemd). It has no Python until the first play below gives it one, and no
+# way to the internet until its link is in the LAN: the first play uses raw
+# commands only. Values come from config/homelab.yml.
+
+- name: Link and Python
+  hosts: runner
+  gather_facts: false
+  vars_files: &shared
+    - ../../config/homelab.yml
+  tags: [link]
+  tasks:
+    # unudhcpd hands 172.16.42.2 to whatever asks on usb0: on a laptop's cable
+    # that is the laptop, in the LAN it would be anyone.
+    - name: No DHCP server on the USB link
+      ansible.builtin.raw: |
+        if systemctl is-enabled -q unudhcpd@usb0.service 2>/dev/null \
+           || systemctl is-active -q unudhcpd@usb0.service; then
+          systemctl disable --now unudhcpd@usb0.service && echo changed
+        fi
+      register: runner_dhcp
+      changed_when: "'changed' in runner_dhcp.stdout"
+      when: not ansible_check_mode
+
+    - name: The LAN link
+      ansible.builtin.raw: |
+        new=$(mktemp)
+        cat > "$new" <<'UNIT'
+        {{ lookup('ansible.builtin.template', 'runner-link.service.j2') }}
+        UNIT
+        if ! cmp -s "$new" /etc/systemd/system/runner-link.service; then
+          install -m 0644 "$new" /etc/systemd/system/runner-link.service
+          systemctl daemon-reload
+          systemctl enable runner-link.service
+          # Started without waiting: run over the USB link, it drops this
+          # connection for a moment.
+          systemctl --no-block restart runner-link.service
+          echo changed
+        fi
+        rm -f "$new"
+      register: runner_link
+      changed_when: "'changed' in runner_link.stdout"
+      when: not ansible_check_mode
+
+    - name: Wait for the link
+      ansible.builtin.wait_for_connection:
+        delay: 5
+        timeout: 120
+      when: runner_link is changed
+
+    - name: Python, for the modules below
+      ansible.builtin.raw: |
+        if [ ! -x /usr/bin/python3 ]; then
+          apk add --no-interactive python3 && echo changed
+        fi
+      register: runner_python
+      changed_when: "'changed' in runner_python.stdout"
+      when: not ansible_check_mode
+
+- name: The runner's services
+  hosts: runner
+  vars_files: *shared
+  handlers:
+    - name: Reload nftables
+      ansible.builtin.systemd_service:
+        name: nftables.service
+        state: reloaded
+      listen: runner_nftables
+      notify: runner_netavark
+
+    # nftables' reload flushes the whole ruleset, Podman's port forwards with
+    # it.
+    - name: Give Podman its rules back
+      ansible.builtin.command: podman network reload --all
+      listen: runner_netavark
+      changed_when: true
+
+    - name: Restart the services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: restarted
+        daemon_reload: true
+      loop: [zot.service, gatus.service, caddy.service]
+      listen: runner_restart
+
+  tasks:
+    - name: Its name
+      ansible.builtin.hostname:
+        name: runner
+        use: systemd
+
+    # A phone suspends when idle; a server does not.
+    - name: Never sleep
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        masked: true
+      loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target]
+
+    - name: Firewall rules for the runner's ports
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/nftables.d/{{ item }}"
+        mode: "0644"
+      loop: [51_usb_inet.nft, 60_runner.nft]
+      notify: runner_nftables
+
+    - name: Where the state lives
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /var/mnt/runnerdata
+        - /var/mnt/registry
+
+    - name: The services' settings
+      ansible.builtin.copy:
+        src: "files/etc/{{ item }}/"
+        dest: "/etc/{{ item }}/"
+        mode: "0644"
+        directory_mode: "0755"
+      loop: [zot, gatus, caddy]
+      notify: runner_restart
+
+    - name: The services (Quadlet)
+      ansible.builtin.copy:
+        src: files/etc/containers/systemd/
+        dest: /etc/containers/systemd/
+        mode: "0644"
+      register: runner_quadlets
+      notify: runner_restart
+
+    - name: Quadlet units generated
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: runner_quadlets is changed
+
+    - name: The services running
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+      loop: [zot.service, gatus.service, caddy.service]
+      when: not ansible_check_mode
+
+    - name: Image updates
+      ansible.builtin.systemd_service:
+        name: podman-auto-update.timer
+        enabled: true
+        state: started
+
+    # The images trust this CA for the registry only
+    # (images/common/registry-mirror). Copied into the repository: commit it.
+    - name: The CA's root certificate made
+      ansible.builtin.wait_for:
+        path: /var/mnt/runnerdata/caddy/data/caddy/pki/authorities/local/root.crt
+        timeout: 120
+      when: not ansible_check_mode
+
+    - name: The CA's root certificate into the repository
+      ansible.builtin.fetch:
+        src: /var/mnt/runnerdata/caddy/data/caddy/pki/authorities/local/root.crt
+        dest: "../../images/common/registry-mirror/etc/containers/certs.d/{{ runner.hostname }}:{{ runner.registry_port }}/ca.crt"
+        flat: true
+      when: not ansible_check_mode

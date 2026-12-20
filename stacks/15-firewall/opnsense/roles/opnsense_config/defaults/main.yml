@@ -59,8 +59,9 @@ opnsense_wg_enabled: true
 opnsense_mail_enabled: true
 
 # --- runner -------------------------------------------------------------------
-# The runner VM's way in from the DMZ (its registry mirror), its checks' way to
-# the host and the DMZ, and its DNS name (docs/decisions/0016); off with
+# The runner's way in from the DMZ (its registry mirror), its checks' way to
+# the host and the mail server, and its DNS name (docs/decisions/0016; since
+# 0017 the runner is an old phone in the LAN at the same address); off with
 # false, and everything marked feature: runner is left out.
 opnsense_runner_enabled: true
 opnsense_wg_instance: homelab
@@ -111,7 +112,7 @@ opnsense_aliases:
   - name: DMZ_PORTS
     type: port
     content: ["22", "80", "443", "465", "587", "993"]
-    description: "What the desktop may open in the DMZ (web, SSH, mail clients)"
+    description: "What the desktop may open in the DMZ (SSH, web, mail clients)"
   - name: MAIL
     type: host
     content: ["{{ vms.mail.address }}"]
@@ -126,12 +127,12 @@ opnsense_aliases:
     description: "Where the mail server may go: other mail servers, HTTPS (Let's Encrypt, Cloudflare's API, ghcr.io, rspamd's maps)"
   - name: RUNNER
     type: host
-    content: ["{{ vms.runner.address }}"]
-    description: "VM 104, the runner VM: registry mirror and status checks (docs/decisions/0016)"
+    content: ["{{ runner.address }}"]
+    description: "The runner, an old phone in the LAN: registry mirror and status checks (docs/decisions/0017)"
   - name: RUNNER_CHECK_PORTS
     type: port
-    content: "{{ (['80', '443'] + mail.ports | map('string') | list) | unique | list }}"
-    description: "What the runner VM's status checks open in the DMZ: web and mail"
+    content: "{{ mail.ports | map('string') | list }}"
+    description: "What the runner's status checks open in the DMZ: the mail server's ports"
   - name: DESKTOP_PORTS
     type: port
     content: ["22", "3389"]
@@ -248,7 +249,7 @@ opnsense_rules:
     destination_net: DMZ_NET
     destination_port: DMZ_PORTS
 
-  # Gatus: are the DMZ's web and mail ports open. Not SSH.
+  # Gatus: are the mail server's ports open. Not SSH.
   - description: "Runner may check the DMZ's services"
     interface: "{{ opnsense_if.lan }}"
     sequence: 35
@@ -474,8 +475,8 @@ opnsense_dns_host_overrides:
   # Only inside: the registry and status page have no public name.
   - hostname: "{{ runner.hostname.split('.')[0] }}"
     domain: "{{ runner.hostname.split('.', 1)[1] }}"
-    value: "{{ vms.runner.address }}"
-    description: "The runner VM: registry mirror and status page"
+    value: "{{ runner.address }}"
+    description: "The runner (the phone): registry mirror and status page"
     feature: runner
 
 # --- DHCP -------------------------------------------------------------------

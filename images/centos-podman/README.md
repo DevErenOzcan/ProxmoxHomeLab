@@ -1,7 +1,7 @@
 # centos-podman image (CentOS Stream 10 + Podman Quadlet)
 
-The operating system of `centos-podman` (VM 110, DMZ), the VM the apps are
-published from. There
+The operating system of `centos-podman` (VM 110, LAN, `10.10.10.30`), the VM
+the apps run on ([docs/decisions/0017](../../docs/decisions/0017-runner-on-the-phone-apps-in-the-lan.md)). There
 are two layers, changing at different speeds:
 
 | Layer | What | How it arrives |

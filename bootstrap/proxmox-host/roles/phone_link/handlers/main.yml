@@ -1,0 +1,18 @@
+---
+# Renames happen only when a device is added: replay the add events for the
+# phone, which names it, bridges it and starts the unit.
+- name: Re-run udev for the phone
+  listen: phone_link_udev
+  ansible.builtin.shell: |
+    udevadm control --reload
+    udevadm trigger --action=add --subsystem-match=net
+    udevadm settle
+  changed_when: true
+
+- name: Restart the phone's link if it is plugged in
+  listen: phone_link_restart
+  ansible.builtin.shell: |
+    if [ -e /sys/class/net/{{ runner.link_name }} ]; then
+      systemctl restart phone-link.service
+    fi
+  changed_when: true

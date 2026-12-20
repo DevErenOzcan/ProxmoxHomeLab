@@ -1,0 +1,8 @@
+#!/usr/sbin/nft -f
+# Nura's default accepts everything that arrives over USB: right for a phone
+# on a laptop's cable, wrong for one in the LAN. Emptied here; 60_runner.nft
+# opens what the runner serves (docs/decisions/0017).
+table inet filter {
+	chain input {
+	}
+}

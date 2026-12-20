@@ -54,7 +54,7 @@ networks:
     if: lan
     isolated: false
     dhcp: { from: 10.10.10.100, to: 10.10.10.245 }
-    comment: LAN 10.10.10.0/24 - the desktop, gateway on the firewall
+    comment: LAN 10.10.10.0/24 - the desktop, centos-podman and the phone, gateway on the firewall
   dmz:
     bridge: vmbr3
     cidr: 10.10.20.0/24
@@ -62,7 +62,7 @@ networks:
     firewall_nic: 3
     if: opt1
     isolated: true
-    comment: DMZ 10.10.20.0/24 - the apps; nothing in, nothing out but DNS
+    comment: DMZ 10.10.20.0/24 - what the internet reaches (the mail server)
 
 # --- Remote access -----------------------------------------------------------
 # WireGuard on the firewall (docs/decisions/0013): a full tunnel. A device in
@@ -92,13 +92,29 @@ remote_access:
         public_key: "77Stwumd8XXDfzgkQ4N/aHjjABmkidfWA0Ym5+JBc20="
 
 # --- Runner ---------------------------------------------------------------------
-# The runner VM's services (docs/decisions/0016, images/runner). The registry is a
-# read-only mirror of ghcr.io/deverenozcan (images/runner/files/etc/zot); the
-# DMZ reaches it on registry_port, and nothing else of the LAN. The status
-# page is on 443, for the LAN only.
+# The runner's services on an old phone (docs/decisions/0017, stacks/50-runner).
+# The registry is a read-only mirror of ghcr.io/deverenozcan
+# (stacks/50-runner/files/etc/zot); the DMZ reaches it on registry_port, and
+# nothing else of the LAN. The status page is on 443, for the LAN only.
+#
+# address:  the phone's address in the LAN, outside the DHCP pool.
+# usb:      the phone's USB gadget as the host sees it (lsusb): the host names
+#           its network interface link_name and makes it a port of the LAN
+#           bridge (bootstrap/proxmox-host, role phone_link).
+# mac:      the phone's own MAC on that link, fixed so the firewall's ARP
+#           entry survives a reboot of the phone (the gadget picks a random
+#           one otherwise). Locally administered.
+# recovery: the phone's old USB address, kept as a second address on the
+#           link: reachable from the host with `ip addr add 172.16.42.2/24 dev vmbr2`
+#           when the LAN address is not.
 runner:
   hostname: runner.deverenozcan.com
   registry_port: 5000
+  address: 10.10.10.20
+  usb: { vendor: "18d1", product: "d001" }
+  link_name: phone0
+  mac: "02:00:0a:0a:0a:14"
+  recovery: 172.16.42.1/24
 
 # --- Mail --------------------------------------------------------------------
 # deverenozcan.com's mail server, straight on the home line
@@ -140,17 +156,13 @@ vms:
     id: 102
     name: desktop
     address: 10.10.10.11
-  # CentOS Stream + Podman: where the apps run.
+  # CentOS Stream + Podman: where the apps run. In the LAN, outside the DHCP
+  # pool (docs/decisions/0017); nothing facing the internet runs here.
   centos-podman:
     id: 110
     name: centos-podman
-    address: 10.10.20.10
-  # The lab's own services in the LAN: a registry mirror of ghcr.io for the
-  # DMZ, and status checks (docs/decisions/0016). Outside the DHCP pool.
-  runner:
-    id: 104
-    name: runner
-    address: 10.10.10.20
+    address: 10.10.10.30
+  # The runner is no VM: it is the phone under runner: above.
   # deverenozcan.com's mail: Postfix, Dovecot, rspamd (docs/decisions/0014).
   mail:
     id: 120
@@ -189,16 +201,3 @@ data_disks:
       name: mail
       size_gb: 20
       backup: true
-    # The runner VM's own state: its registry CA and certificate, Gatus's history
-    # (images/runner). Small, and losing the CA means trusting a new one on every
-    # VM, so it is backed up.
-    - vm: runner
-      name: runnerdata
-      size_gb: 2
-      backup: true
-    # The registry's blobs: a copy of ghcr.io/deverenozcan, pulled again on
-    # demand when lost, so never backed up.
-    - vm: runner
-      name: registry
-      size_gb: 60
-      backup: false

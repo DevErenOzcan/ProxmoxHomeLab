@@ -1,5 +1,5 @@
-# Status checks of the lab (/etc/gatus/config.yaml); history in SQLite on the
-# runnerdata disk. Listens on 127.0.0.1 only; Caddy serves it on 443 to the LAN.
+# Status checks of the lab (/etc/gatus/config.yaml); history in SQLite in
+# /var/mnt/runnerdata. Listens on 127.0.0.1 only; Caddy serves it on 443 to the LAN.
 [Unit]
 Description=Gatus status checks
 RequiresMountsFor=/var/mnt/runnerdata

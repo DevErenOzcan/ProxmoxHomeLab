@@ -24,6 +24,7 @@ are created here.
 | `backup` | `pve_backup` | the nightly backup job; the `export-backups` command |
 | `network` | `mgmt_route` | the host's route to `10.10.0.0/16` through the firewall's MGMT leg (`10.10.1.1`) |
 | `network` | `guest_isolation` | no host IPv6 on the guest bridges; guests in the DMZ cannot see each other |
+| `network`, `phone` | `phone_link` | the runner phone's USB network, named `phone0`, as a port of the LAN bridge (`vmbr2`) whenever it is plugged in |
 | `gpu` | `gpu_passthrough` | IOMMU on, both GPUs (and the Wi-Fi card) bound to `vfio-pci` |
 | `gpu` | `vendor_reset` | the DKMS module for resetting AMD GPUs between VM starts (it does not cover the Cezanne iGPU: see below) |
 | `gpu` | `pve_common` | the GRUB/initramfs handlers both GPU roles share |
