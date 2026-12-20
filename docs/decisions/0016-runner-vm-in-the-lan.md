@@ -1,6 +1,6 @@
 # 0016 - A runner VM in the LAN: registry mirror and status checks
 
-**Status:** Proposed, 2026-12-17.
+**Status:** Superseded by [0017](0017-runner-on-the-phone-apps-in-the-lan.md), 2026-12-20: the services below run on an old phone at the same address, not in a VM.
 
 ## Context
 

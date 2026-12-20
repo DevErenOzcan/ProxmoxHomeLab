@@ -8,7 +8,7 @@ deleted; a new one is written and the old one marked "Superseded by".
 |---|---|---|
 | [0001](0001-bootc-everywhere.md) | Every VM's OS is a bootc image | Accepted |
 | [0002](0002-desktop-bluefin.md) | Desktop: Bluefin DX (nvidia-open) | Accepted |
-| [0003](0003-apps-podman-quadlet.md) | Apps: CentOS Stream 10 + Podman Quadlet + auto-update | Accepted |
+| [0003](0003-apps-podman-quadlet.md) | Apps: CentOS Stream 10 + Podman Quadlet + auto-update | Accepted; where the VM lives superseded by 0017 |
 | [0004](0004-independent-data-disks.md) | Data disks are named and independent of VMs | Accepted |
 | [0005](0005-backup-layout.md) | Backup layout: data on the Intel, backups on the Samsung | Accepted |
 | [0006](0006-no-nas.md) | No NAS; every VM gets its own block disks | Accepted |
@@ -18,7 +18,8 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0010](0010-proxmox-version.md) | Proxmox VE: 9.2 now, 9.3 when convenient, no opt-in 7.3 kernel | Accepted |
 | [0011](0011-remote-access-wireguard.md) | Remote access: WireGuard on the firewall | Superseded by 0013 (what the VPN reaches) |
 | [0012](0012-desktop-in-lan.md) | The desktop lives in the LAN segment | Accepted |
-| [0013](0013-network-model-2026-12.md) | Network model 2026-12: MGMT segment, VPN to the desktop only, closed DMZ | Accepted |
+| [0013](0013-network-model-2026-12.md) | Network model 2026-12: MGMT segment, VPN to the desktop only, closed DMZ | Accepted; centos-podman moved to the LAN by 0017 |
 | [0014](0014-mail-on-the-home-line.md) | Mail: our own server, straight on the home line | Accepted |
 | [0015](0015-semaphore-on-the-desktop.md) | Semaphore UI on the desktop | Accepted |
-| [0016](0016-runner-vm-in-the-lan.md) | A runner VM in the LAN: registry mirror and status checks | Proposed |
+| [0016](0016-runner-vm-in-the-lan.md) | A runner VM in the LAN: registry mirror and status checks | Superseded by 0017 (where it runs) |
+| [0017](0017-runner-on-the-phone-apps-in-the-lan.md) | The runner on an old phone, centos-podman in the LAN | Accepted |

@@ -42,7 +42,7 @@
       proto: 'any · to 10.10.1.2 or 192.168.1.200',
       sum: 'A guest that faces the internet never gets near the host.',
       hops: [
-        'centos-podman 10.10.20.10 sends to its gateway 10.10.20.1 on vmbr3.',
+        'mail 10.10.20.20 sends to its gateway 10.10.20.1 on vmbr3.',
         'OPNsense DMZ: only DNS to 10.10.20.1 passes (rule 10), so it ends at the <b class="rule">default deny</b>, logged.'
       ] },
 
@@ -120,12 +120,12 @@
     { group: 'From the desktop', id: 'desktop-dmz', ok: true, name: 'Desktop → DMZ',
       pts: cat(DESK_UP, [[680,512]], TO_DMZ), nodes: ['desk','pf','podman'],
       steps: [[233,700],[660,600],[599,700]],
-      proto: 'TCP 22, 80, 443 · to 10.10.20.10',
+      proto: 'TCP 22, 80, 443 · to 10.10.20.20',
       sum: 'Managing and testing the DMZ apps from the desktop.',
       hops: [
         'Desktop sends to 10.10.10.1.',
         'LAN rule 30: <b class="rule">DESKTOP → DMZ_NET · 22, 80, 443 · pass</b>.',
-        'Out of DMZ 10.10.20.1 onto vmbr3, to centos-podman.'
+        'Out of DMZ 10.10.20.1 onto vmbr3, to the mail server.'
       ] },
 
     { group: 'From the DMZ', id: 'dmz-internet', ok: false, name: 'DMZ → internet',
@@ -134,7 +134,7 @@
       proto: 'any · to a public address',
       sum: 'No egress at all, updates included. Names still resolve: DNS goes to 10.10.20.1.',
       hops: [
-        'centos-podman sends to 10.10.20.1.',
+        'mail sends to 10.10.20.1.',
         'OPNsense DMZ: rule 10 passes DNS to 10.10.20.1 only, so it ends at the <b class="rule">default deny</b>, logged.'
       ],
       note: 'Updates come through bootc when needed. Revisited with the mail setup.' },
@@ -167,7 +167,7 @@
       proto: 'any · to 192.168.1.0/24',
       sum: 'An internet-facing guest never reaches the home network.',
       hops: [
-        'centos-podman 10.10.20.10 sends to its gateway 10.10.20.1 on vmbr3.',
+        'mail 10.10.20.20 sends to its gateway 10.10.20.1 on vmbr3.',
         'OPNsense DMZ: only DNS to 10.10.20.1 passes (rule 10), so it ends at the <b class="rule">default deny</b>, logged.'
       ] },
 
@@ -178,7 +178,7 @@
       proto: 'TCP 443, 22 · to 10.10.20.1 or any other firewall address',
       sum: 'Every firewall address is private, so the DMZ reaches none of them.',
       hops: [
-        'centos-podman opens https://10.10.20.1.',
+        'mail opens https://10.10.20.1.',
         'OPNsense DMZ: rule 10 passes DNS (53) to 10.10.20.1 and nothing else; the GUI ports and every other firewall address end at the <b class="rule">default deny</b>, logged.'
       ] },
 
@@ -188,7 +188,7 @@
       proto: 'any · to 10.10.10.0/24',
       sum: 'The DMZ cannot start anything towards the LAN. The desktop reaching the DMZ is a different flow, and its replies come back.',
       hops: [
-        'centos-podman sends to 10.10.20.1: 10.10.10.11 is not on the DMZ.',
+        'mail sends to 10.10.20.1: 10.10.10.11 is not on the DMZ.',
         'OPNsense DMZ: only DNS to 10.10.20.1 passes (rule 10): <b class="rule">default deny</b>, logged. Replies to the desktop\'s own connections (LAN 30) still pass.'
       ] },
 
@@ -200,7 +200,7 @@
       hops: [
         'The host\'s guest_isolation rule (nftables, on vmbr3) drops every frame between two guest ports; a guest may only talk to the firewall\'s port. A DMZ guest that is taken over cannot reach the next one without going through OPNsense, where it ends at the DMZ default deny. This is the host\'s job, not OPNsense\'s.'
       ],
-      note: 'Today the DMZ has one VM, centos-podman. The rule matters as soon as a second one is added; isolating the containers inside the VM comes later, when apps are installed.' },
+      note: 'Today the DMZ has one VM, the mail server (mail moved to the LAN, 0017). The rule matters as soon as a second one is added.' },
 
 
     { group: 'From the VPN', id: 'vpn-internet', ok: true, name: 'VPN laptop → internet',

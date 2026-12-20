@@ -1,6 +1,7 @@
 # 0003 - Apps: CentOS Stream 10 + Podman Quadlet + auto-update
 
-**Status:** Accepted, 2026-12-04
+**Status:** Accepted, 2026-12-04. Where the VM lives: superseded by
+[0017](0017-runner-on-the-phone-apps-in-the-lan.md) (the LAN, 2 GB).
 
 ## Context
 

@@ -3,6 +3,8 @@
 **Status:** Accepted, 2026-12-10. Supersedes [0011](0011-remote-access-wireguard.md)
 for what the VPN reaches; closes questions 6 and the DNS part of 5 in
 [0007](0007-network-decisions-deferred.md) for now.
+`centos-podman` has since moved to the LAN and the DMZ holds the mail server
+only ([0017](0017-runner-on-the-phone-apps-in-the-lan.md)).
 
 The picture is [docs/network/network-map-2026-12.html](../network/network-map-2026-12.html).
 

@@ -1,7 +1,7 @@
 # ProxmoxHomeLab
 
 The self-hosted infrastructure behind deverenozcan.com: one Proxmox laptop, a
-few VMs on it, **all of it as code**. When a machine breaks there should be
+few VMs on it and an old phone next to it, **all of it as code**. When a machine breaks there should be
 no step anyone has to remember; this repository is enough to rebuild the host
 and every VM on it from nothing.
 
@@ -12,14 +12,15 @@ and every VM on it from nothing.
 | [`config/homelab.yml`](config/homelab.yml) | shared facts: networks, VM IDs and addresses, data disks | read by Ansible and Terraform |
 | [`bootstrap/proxmox-host/`](bootstrap/proxmox-host/README.md) | the Proxmox host's own OS: storage, backups, GPU passthrough, host firewall | Ansible |
 | [`modules/`](modules) | Terraform modules: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
-| [`stacks/`](stacks) | the VMs and bridges, each with its own state | Terraform |
-| [`images/`](images) | the VMs' operating systems: bootc images, on ghcr.io and mirrored for the DMZ by the runner VM | Containerfile, GitHub Actions |
+| [`stacks/`](stacks) | the VMs and bridges, each with its own state; `50-runner` is the phone's playbook | Terraform, Ansible |
+| [`images/`](images) | the VMs' operating systems: bootc images, on ghcr.io and mirrored by the runner | Containerfile, GitHub Actions |
 | [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration; `tools/semaphore` runs Semaphore UI on the desktop | bash, Python |
 | [`docs/`](docs) | the network map, decision records | |
 
 The rule: **whatever Terraform can do lives in Terraform**; Ansible only
-configures the host's own OS (packages, GRUB, vfio, LVM) and, over its API,
-the firewall's rules, DNS and DHCP (`stacks/15-firewall/opnsense`). There is no Ansible
+configures the host's own OS (packages, GRUB, vfio, LVM), over its API
+the firewall's rules, DNS and DHCP (`stacks/15-firewall/opnsense`), and the
+phone, which is no VM (`stacks/50-runner`). There is no Ansible
 inside the VMs: each VM's OS is a bootc image defined in git and updated with
 `bootc upgrade`.
 
@@ -31,9 +32,9 @@ stacks/
   10-network/        bridges vmbr1-vmbr3
   15-firewall/       VM 100, OPNsense (+ opnsense/: its rules over the API)
   20-desktop/        VM 102, workstation and controller
-  30-centos-podman/  VM 110, the apps (CentOS + Podman Quadlet)
-  40-mail/           VM 120, deverenozcan.com's mail (Postfix, Dovecot, rspamd)
-  50-runner/         VM 104, registry mirror of ghcr.io and status checks (Zot, Gatus)
+  30-centos-podman/  VM 110, the apps in the LAN (CentOS + Podman Quadlet)
+  40-mail/           VM 120, deverenozcan.com's mail in the DMZ (Postfix, Dovecot, rspamd)
+  50-runner/         the phone (Ansible): registry mirror of ghcr.io and status checks (Zot, Gatus)
   90-dns/            deverenozcan.com's public DNS records (Cloudflare)
 ```
 
@@ -59,13 +60,13 @@ too, but state and secrets also need a copy **off the laptop**.
    the official OPNsense image, `config.xml` generated from
    `config/homelab.yml` and imported at first boot, then rules, DNS and DHCP
    over the API ([its README](stacks/15-firewall/README.md)).
-3. **Images:** GitHub Actions builds the desktop, centos-podman, mail and runner
+3. **Images:** GitHub Actions builds the desktop, centos-podman and mail
    images; their qcow2 disks go into the host's `local:import/` (each stack's
    README).
 4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything
    after it runs from there.
-5. **runner:** `stacks/50-runner`, the registry mirror the DMZ pulls from, before
-   the DMZ VMs ([its README](stacks/50-runner/README.md)).
+5. **runner:** the phone, plugged into the host, and `stacks/50-runner`: the
+   registry mirror and the status checks ([its README](stacks/50-runner/README.md)).
 6. **centos-podman:** `stacks/30-centos-podman`, where the apps run.
 7. **mail:** `stacks/40-mail`, then `stacks/90-dns`
    ([its README](stacks/40-mail/README.md)).
