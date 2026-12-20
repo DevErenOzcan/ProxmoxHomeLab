@@ -11,7 +11,7 @@ mail server ([docs/decisions/0014](../../docs/decisions/0014-mail-on-the-home-li
 | 993 | IMAP over TLS | our clients |
 | 22 | SSH | the LAN segment (the desktop) |
 
-Logins are full addresses (`eren@deverenozcan.com`). A logged-in user may
+Logins are full addresses (`eren.ozcan@deverenozcan.com`). A logged-in user may
 send only as their own address and the aliases mapped to them, in the
 envelope (Postfix) and in `From:`/`Sender:` (rspamd).
 
@@ -61,7 +61,7 @@ ssh admin@10.10.20.20
 sudo cat /var/mnt/mail/dkim/deverenozcan.com.mail.pub
 
 # 2. A password for each mailbox
-sudo mail-user passwd eren@deverenozcan.com
+sudo mail-user passwd eren.ozcan@deverenozcan.com
 sudo mail-user list
 
 # 3. The Cloudflare token for the certificate (Zone / DNS / Edit, this zone
@@ -87,7 +87,7 @@ folders appear with the first message.
 journalctl -u postfix -u dovecot -u rspamd -f
 sudo postqueue -p                # what waits to go out
 sudo postqueue -f                # try again now
-sudo doveadm mailbox status -u eren@deverenozcan.com all INBOX
+sudo doveadm mailbox status -u eren.ozcan@deverenozcan.com all INBOX
 sudo rspamc stat
 ```
 

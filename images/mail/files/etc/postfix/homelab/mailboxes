@@ -4,4 +4,4 @@
 # send as it. The password is set on the VM, never in git:
 #   sudo mail-user passwd <address>
 # A new address is an image change (CI, bootc upgrade, reboot).
-eren@deverenozcan.com eren@deverenozcan.com
+eren.ozcan@deverenozcan.com eren.ozcan@deverenozcan.com

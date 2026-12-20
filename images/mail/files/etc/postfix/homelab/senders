@@ -1,4 +1,5 @@
 # Who may send as an alias: "<address> <login>[,<login>...]". The mailboxes
 # themselves are covered by homelab/mailboxes.
-postmaster@deverenozcan.com eren@deverenozcan.com
-abuse@deverenozcan.com eren@deverenozcan.com
+postmaster@deverenozcan.com eren.ozcan@deverenozcan.com
+abuse@deverenozcan.com eren.ozcan@deverenozcan.com
+eren@deverenozcan.com eren.ozcan@deverenozcan.com
