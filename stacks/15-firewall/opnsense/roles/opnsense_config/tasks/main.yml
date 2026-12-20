@@ -617,6 +617,19 @@
       changed_when: true
       when: opnsense_dnat_set is changed or opnsense_dnat_del is changed
 
+    # Last of the filter changes: an alias can only go once no rule or source
+    # NAT rule names it. Not in --check: the module's delete reads the API's
+    # answer, which a check run never asks for, and fails on it (1.2.16).
+    - name: opnsense_config | Remove unused aliases
+      ansibleguy.opnsense.alias:
+        name: "{{ item }}"
+        reload: true
+        state: absent
+      when: not ansible_check_mode
+      loop: "{{ opnsense_unused_aliases }}"
+      loop_control:
+        label: "{{ item }}"
+
     - name: opnsense_config | Unbound forwarders
       ansibleguy.opnsense.unbound_forward:
         domain: ""

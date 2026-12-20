@@ -86,6 +86,10 @@ remote_access:
       - name: work-laptop
         address: 10.10.30.2
         public_key: "KtPG5S4sEHREvQlIBgOpdDq49BlWOIxjLzv+0ROt+RM="
+      # The VPN panel's WireGuard container (split tunnel, wg + ip only).
+      - name: vpn-panel
+        address: 10.10.30.3
+        public_key: "77Stwumd8XXDfzgkQ4N/aHjjABmkidfWA0Ym5+JBc20="
 
 # --- Runner ---------------------------------------------------------------------
 # The runner VM's services (docs/decisions/0016, images/runner). The registry is a
