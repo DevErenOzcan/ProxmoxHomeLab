@@ -138,8 +138,13 @@ runner:
 #                  our own clients, 993 IMAP.
 mail:
   hostname: mail.deverenozcan.com
+  # Empty on purpose until the home line can carry mail: the router does not
+  # forward the mail ports yet, Superonline blocks outgoing 25 and the PTR is
+  # theirs (tools/mail/check-reachability.sh, 2026-12-20). The address today
+  # is 176.43.7.67; setting it here moves the MX from Cloudflare Email
+  # Routing to this server, so only once the check passes.
   public_address: ""
-  dkim_public_key: ""
+  dkim_public_key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAklRG25/3vC9U3iBylbgXVms2W9d5LD7J4PgK0yGG5YtPcmGVB5NZ1lxaiX4wUVhfzPnvsaVCyUXWd1StkUoBpBY1yyYJXZ8pqTL9K0wZn1JsEMRBoF40ilnuVvZOTMWyKmIuNQPu2LoRUIA9TusfkmTP0Qt9DQjSrIRHenOgm8tGB/QOp3PWSiEUiKEQbFQ0BBWyVBR5zpR6mIV6QR1szJJ+uNGgmqiKehXtsiWZv2+Jqq+qNbAZzIkpQra2zX7IUkvLHNszr6rhsYZYyO7bz6m6rWJ69OarVx3j0GBrJA0HCi5NBxOebuRXMAwur5yGieZOBBpAV8jchcshkzuPswIDAQAB"
   dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@deverenozcan.com; adkim=s; aspf=s"
   ports: [25, 465, 587, 993]
 
