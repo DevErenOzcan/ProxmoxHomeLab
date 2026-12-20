@@ -20,7 +20,8 @@ Volume=/var/mnt/runnerdata/caddy/data:/data:Z
 Volume=/var/mnt/runnerdata/caddy/config:/config:Z
 HealthCmd=wget -q -O /dev/null http://127.0.0.1:2019/config/
 AutoUpdate=registry
-Notify=healthy
+# Not Notify=healthy: on the phone Podman schedules no health-check timer,
+# so the unit would wait for a check that never runs.
 
 [Service]
 ExecStartPre=/usr/bin/mkdir -p /var/mnt/runnerdata/caddy/data /var/mnt/runnerdata/caddy/config

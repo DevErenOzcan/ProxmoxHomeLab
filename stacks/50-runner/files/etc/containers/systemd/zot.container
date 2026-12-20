@@ -1,5 +1,7 @@
 # The registry mirror (/etc/zot/config.json): ghcr.io/deverenozcan, read-only,
-# no login. Listens on 127.0.0.1 only; Caddy puts TLS in front of it on 5000.
+# no login. Listens on 127.0.0.1:5001 only; Caddy puts TLS in front of it on
+# 5000. On the host network: the phone's kernel lacks the nftables fib module
+# Podman's port forwarding needs (nft_fib_inet), and loopback needs none.
 [Unit]
 Description=Zot registry mirror of ghcr.io/deverenozcan
 RequiresMountsFor=/var/mnt/registry
@@ -9,7 +11,7 @@ RequiresMountsFor=/var/mnt/registry
 Image=ghcr.io/project-zot/zot-linux-arm64:v2.1.24
 ContainerName=zot
 Exec=serve /etc/zot/config.json
-PublishPort=127.0.0.1:5001:5000
+Network=host
 Volume=/etc/zot/config.json:/etc/zot/config.json:ro,Z
 Volume=/var/mnt/registry/zot:/var/lib/registry:Z
 ReadOnly=true

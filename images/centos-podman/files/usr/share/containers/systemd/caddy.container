@@ -13,9 +13,11 @@ Network=apps.network
 PublishPort=80:80
 PublishPort=443:443
 Volume=/etc/caddy:/etc/caddy:ro,Z
-# Certificates and ACME state: rebuilt on their own if lost.
-Volume=caddy-data:/data
-Volume=caddy-config:/config
+# Certificates and ACME state: rebuilt on their own if lost. :U hands them
+# to the container's user each start: UserNS=auto may pick another range
+# after a reboot, and the files of the old one are then out of reach.
+Volume=caddy-data:/data:U
+Volume=caddy-config:/config:U
 UserNS=auto
 # Binding 80/443 inside its own user namespace.
 AddCapability=CAP_NET_BIND_SERVICE

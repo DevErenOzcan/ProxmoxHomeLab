@@ -12,8 +12,10 @@ storage:
   type: sqlite
   path: /data/data.db
 
+# Loopback only: Caddy serves it on 443 (both on the host network).
 web:
-  port: 8080
+  address: 127.0.0.1
+  port: 8081
 
 ui:
   title: Homelab status
@@ -59,7 +61,9 @@ endpoints:
       insecure: true # Caddy's own CA; checked here only for being up
     conditions:
       - "[STATUS] == 200"
-      - "[CERTIFICATE_EXPIRATION] > 72h"
+      # Caddy's internal certificates live 12 hours and are renewed with a
+      # third left; under 2 hours means renewal is stuck.
+      - "[CERTIFICATE_EXPIRATION] > 2h"
 
   # --- LAN: centos-podman ----------------------------------------------------------
   - name: centos-podman HTTP
