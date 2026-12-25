@@ -3,7 +3,7 @@
 # 50_sshd.nft. Forgejo is on the host network, so these rules see its port.
 table inet filter {
 	chain input {
-		ip saddr {{ networks.lan.cidr }} tcp dport 443 accept comment "runner: Forgejo for the LAN"
+		ip saddr {{ networks.lan.cidr }} tcp dport { 443, {{ runner.git_ssh_port }} } accept comment "runner: Forgejo for the LAN, web and git over SSH"
 		# The registry mirror is gone, the VMs' images still ask it first: say
 		# no at once, so that they go on to ghcr.io without waiting.
 		ip saddr { {{ networks.lan.cidr }}, {{ networks.dmz.cidr }} } tcp dport {{ runner.registry_port }} reject with tcp reset comment "runner: no registry mirror"

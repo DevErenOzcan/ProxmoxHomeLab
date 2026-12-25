@@ -29,9 +29,12 @@ Environment=FORGEJO__server__DOMAIN={{ runner.hostname }}
 Environment=FORGEJO__server__ROOT_URL=https://{{ runner.hostname }}/
 Environment=FORGEJO__server__CERT_FILE=/run/forgejo/cert.pem
 Environment=FORGEJO__server__KEY_FILE=/run/forgejo/key.pem
-# Git over HTTPS only; port 22 is the phone's own SSH.
-Environment=FORGEJO__server__DISABLE_SSH=true
-Environment=FORGEJO__server__START_SSH_SERVER=false
+# Git over SSH by Forgejo's own server; port 22 is the phone's own SSH.
+Environment=FORGEJO__server__DISABLE_SSH=false
+Environment=FORGEJO__server__START_SSH_SERVER=true
+Environment=FORGEJO__server__SSH_DOMAIN={{ runner.hostname }}
+Environment=FORGEJO__server__SSH_PORT={{ runner.git_ssh_port }}
+Environment=FORGEJO__server__SSH_LISTEN_PORT={{ runner.git_ssh_port }}
 Environment=FORGEJO__security__INSTALL_LOCK=true
 Environment=FORGEJO__security__SECRET_KEY_URI=file:/run/forgejo/secret_key
 # No reverse proxy: believe nobody's X-Forwarded-For.

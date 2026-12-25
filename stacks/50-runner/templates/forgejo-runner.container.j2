@@ -1,0 +1,25 @@
+# Runs Forgejo's jobs (docs/decisions/0020), as an unprivileged user, inside
+# this one container: no access to Podman, Forgejo's data or the phone.
+[Unit]
+Description=Forgejo runner
+RequiresMountsFor=/var/mnt/runnerdata
+Wants=forgejo.service
+After=forgejo.service
+
+[Container]
+Image=localhost/homelab-runner:latest
+Pull=never
+ContainerName=forgejo-runner
+Network=host
+Exec=/bin/forgejo-runner daemon --config /etc/forgejo-runner/config.yaml
+Volume={{ runner_dir }}/config:/etc/forgejo-runner:ro,Z
+Volume={{ runner_dir }}/data:/data:Z
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+# The Forgejo runner's settings (stacks/50-runner/site.yml).
+log:
+  level: info
+runner:
+  # Two at a time, so that a long check does not hold up a deployment.
+  capacity: 2
+  timeout: 30m
+  shutdown_timeout: 5m
+  fetch_interval: 2s
+cache:
+  enabled: false
+server:
+  connections:
+    homelab:
+      url: https://{{ runner.hostname }}/
+      uuid: {{ runner_uuid }}
+      token_url: file:/etc/forgejo-runner/token
+      labels:
+        - homelab:host

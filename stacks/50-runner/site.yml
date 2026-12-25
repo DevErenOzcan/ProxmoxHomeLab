@@ -71,6 +71,7 @@
     # Open only while the first account, the admin, is made (README.md).
     forgejo_registration_open: false
     forgejo_dir: /var/mnt/runnerdata/forgejo
+    runner_dir: /var/mnt/runnerdata/forgejo-runner
   handlers:
     - name: Reload nftables
       ansible.builtin.systemd_service:
@@ -80,6 +81,12 @@
     - name: Restart Forgejo
       ansible.builtin.systemd_service:
         name: forgejo.service
+        state: restarted
+        daemon_reload: true
+
+    - name: Restart the runner
+      ansible.builtin.systemd_service:
+        name: forgejo-runner.service
         state: restarted
         daemon_reload: true
 
@@ -182,6 +189,98 @@
       until: forgejo_health.status == 200
       retries: 24
       delay: 5
+      when: not ansible_check_mode
+
+    # The runner: its image is built here, for ARM64 (files/forgejo-runner).
+    - name: Where the runner lives
+      ansible.builtin.file:
+        path: "{{ runner_dir }}/{{ item }}"
+        state: directory
+        owner: "1001"
+        group: "1001"
+        mode: "0700"
+      loop: [build, config, data, data/terraform-plugins]
+
+    - name: What the runner's image is built from
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ runner_dir }}/build/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: files/forgejo-runner/Containerfile, dest: Containerfile }
+        - { src: ../../requirements.txt, dest: requirements.txt }
+        - { src: ../../bootstrap/proxmox-host/requirements.yml, dest: collections-host.yml }
+        - { src: ../15-firewall/opnsense/requirements.yml, dest: collections-firewall.yml }
+      register: runner_context
+
+    - name: Forgejo's certificate for it
+      ansible.builtin.copy:
+        src: "{{ forgejo_dir }}/secrets/cert.pem"
+        dest: "{{ runner_dir }}/build/forgejo.pem"
+        remote_src: true
+        mode: "0644"
+      register: runner_cert
+      when: not ansible_check_mode
+
+    - name: Is the runner's image there
+      ansible.builtin.command: podman image exists localhost/homelab-runner:latest
+      register: runner_image
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: The runner's image
+      ansible.builtin.command: >-
+        podman build --network host --tag localhost/homelab-runner:latest {{ runner_dir }}/build
+      changed_when: true
+      when: runner_context is changed or runner_cert is changed or runner_image.rc != 0
+      notify: Restart the runner
+
+    # Shared between the two: made once, on the phone. Registering again with
+    # the same secret changes nothing and tells the runner's uuid.
+    - name: The runner's secret
+      ansible.builtin.shell: |
+        umask 077
+        python3 -c 'import secrets; print(secrets.token_hex(20), end="")' > {{ runner_dir }}/config/token
+        chown 1001:1001 {{ runner_dir }}/config/token
+      args:
+        creates: "{{ runner_dir }}/config/token"
+
+    - name: The runner registered
+      ansible.builtin.shell: >-
+        podman exec -i forgejo forgejo forgejo-cli actions register
+        --name phone --labels homelab --secret-stdin < {{ runner_dir }}/config/token
+      register: runner_registered
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: The runner's settings
+      ansible.builtin.template:
+        src: forgejo-runner.yaml.j2
+        dest: "{{ runner_dir }}/config/config.yaml"
+        owner: "1001"
+        group: "1001"
+        mode: "0600"
+      vars:
+        runner_uuid: "{{ runner_registered.stdout | trim }}"
+      when: not ansible_check_mode
+      notify: Restart the runner
+
+    - name: The runner (Quadlet)
+      ansible.builtin.template:
+        src: forgejo-runner.container.j2
+        dest: /etc/containers/systemd/forgejo-runner.container
+        mode: "0644"
+      notify: Restart the runner
+
+    - name: Runner changes in effect
+      ansible.builtin.meta: flush_handlers
+
+    - name: The runner running
+      ansible.builtin.systemd_service:
+        name: forgejo-runner.service
+        state: started
+        daemon_reload: true
       when: not ansible_check_mode
 
     - name: Image updates

@@ -94,8 +94,8 @@ remote_access:
         public_key: "77Stwumd8XXDfzgkQ4N/aHjjABmkidfWA0Ym5+JBc20="
 
 # --- Runner ---------------------------------------------------------------------
-# Forgejo on an old phone (docs/decisions/0020, stacks/50-runner), on 443 for
-# the LAN only. registry_port was the registry mirror's: nothing serves it now,
+# Forgejo on an old phone (docs/decisions/0020, stacks/50-runner), on 443 and,
+# for git over SSH, git_ssh_port; for the LAN only. registry_port was the registry mirror's: nothing serves it now,
 # the phone refuses it so that the VMs' images fall back to ghcr.io at once.
 #
 # address:  the phone's address in the LAN, outside the DHCP pool.
@@ -110,6 +110,7 @@ remote_access:
 #           when the LAN address is not.
 runner:
   hostname: runner.deverenozcan.com
+  git_ssh_port: 2222
   registry_port: 5000
   address: 10.10.10.20
   usb: { vendor: "18d1", product: "d001" }
