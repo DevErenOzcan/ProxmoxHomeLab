@@ -32,7 +32,7 @@ the internet reaches.
   and Caddy as the same Quadlet units, rootful, on the phone's own systemd.
   Its address stays `10.10.10.20` and its name `runner.deverenozcan.com`, so
   the firewall's `RUNNER` rules and the DMZ's mirror settings do not change.
-  [`stacks/50-runner`](../../stacks/50-runner/README.md) is an Ansible
+  [`ansible/telephone`](../../ansible/telephone/README.md) is an Ansible
   playbook for the phone; the `runner` image, its VM and its two data disks
   are gone.
 - **The phone is a port of the LAN bridge.** It is plugged into the host
@@ -66,7 +66,7 @@ the internet reaches.
   go there (above).
 - **The phone's state is not in a backup.** The CA's root is in git; its key
   and Gatus's history are on the phone only. A lost phone means a new CA and
-  a new commit of its root (images/common/registry-mirror).
+  a new commit of its root (bootc/common/registry-mirror).
 - **The battery stays at 100 %.** The phone's charger exposes no charge limit;
   a swollen battery is the phone's way of failing. Check it now and then.
 - **USB 2.0:** the link is 480 Mbit/s; the mirror serves the DMZ at that

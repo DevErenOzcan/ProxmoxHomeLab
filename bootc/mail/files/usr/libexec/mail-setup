@@ -1,0 +1,88 @@
+#!/usr/bin/bash
+# mail-setup - make the "mail" data disk ready for Postfix, Dovecot and
+# rspamd. Runs on every boot (mail-setup.service) and changes only what is
+# missing, so a blank disk, a rebuilt VM and an ordinary reboot all end the
+# same way:
+#
+#   /var/mnt/mail/vmail/<domain>/<user>/   the mailboxes (vmail, 5000)
+#   /var/mnt/mail/users                    passwords (mail-user passwd)
+#   /var/mnt/mail/dkim/<domain>.mail.key   DKIM private key, made once
+#   /var/mnt/mail/dkim/<domain>.mail.pub   ... its public half, for DNS
+#   /var/mnt/mail/tls/                     the certificate Postfix and Dovecot use
+#   /var/mnt/mail/letsencrypt/             certbot's account and certificates
+#   /var/mnt/mail/secrets/cloudflare.ini   Cloudflare API token, put by hand
+#   /var/mnt/mail/secrets/relay            the relay's login (Postfix), put by hand
+#   /var/mnt/mail/roundcube/               the webmail's database and des_key
+set -euo pipefail
+
+d=/var/mnt/mail
+domain=$(postconf -h mydomain)
+host=$(postconf -h myhostname)
+
+install -d -m 0755 "$d"
+install -d -m 0750 -o vmail -g vmail "$d/vmail"
+install -d -m 0700 "$d/secrets" "$d/letsencrypt"
+install -d -m 0750 -g _rspamd "$d/dkim"
+install -d -m 0755 "$d/tls"
+
+# Dovecot reads the passwords as its own user.
+[ -e "$d/users" ] || : > "$d/users"
+chown root:dovecot "$d/users"
+chmod 0640 "$d/users"
+
+# DKIM: one key, made the first time and then kept for good - a new key
+# needs a new DNS record before it signs anything.
+key=$d/dkim/$domain.mail.key
+if [ ! -s "$key" ]; then
+    echo "no DKIM key yet: making $key"
+    rspamadm dkim_keygen -b 2048 -s mail -d "$domain" -k "$key" -o plain > "$d/dkim/$domain.mail.pub"
+    echo "publish its public half: terraform/config/homelab.yml, mail.dkim_public_key:"
+    cat "$d/dkim/$domain.mail.pub"
+fi
+chown root:_rspamd "$key"
+chmod 0640 "$key"
+
+# The certificate: Let's Encrypt's when certbot has one (a rebuilt VM finds it
+# on the disk), otherwise a self-signed one so the services can start.
+if [ -s "$d/letsencrypt/live/mail/fullchain.pem" ]; then
+    RENEWED_LINEAGE=$d/letsencrypt/live/mail /usr/libexec/mail-cert-deploy
+elif [ ! -s "$d/tls/fullchain.pem" ]; then
+    echo "no certificate yet: a self-signed one for $host until certbot has run"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj "/CN=$host" \
+        -addext "subjectAltName=DNS:$host" \
+        -keyout "$d/tls/privkey.pem" -out "$d/tls/fullchain.pem" 2>/dev/null
+    chmod 0600 "$d/tls/privkey.pem"
+fi
+
+# The relay's login (docs/decisions/0018): Postfix's SMTP client may not read
+# the data disk under SELinux, so a copy goes where Postfix's tables live.
+if [ -s "$d/secrets/relay" ]; then
+    install -m 0600 "$d/secrets/relay" /etc/postfix/relay_passwd
+    postmap lmdb:/etc/postfix/relay_passwd
+    restorecon /etc/postfix/relay_passwd /etc/postfix/relay_passwd.lmdb
+else
+    echo "no relay login yet ($d/secrets/relay): mail out waits in the queue"
+fi
+
+# The webmail (Roundcube): its key made once, its database made or brought
+# up to date with the installed version. php-fpm runs as apache.
+rc=$d/roundcube
+install -d -m 0750 -o root -g apache "$rc"
+if [ ! -s "$rc/secret.inc.php" ]; then
+    printf "<?php\n\$config['des_key'] = '%s';\n" "$(openssl rand -hex 12)" > "$rc/secret.inc.php"
+fi
+chown root:apache "$rc/secret.inc.php"
+chmod 0640 "$rc/secret.inc.php"
+chown apache:apache "$rc"
+restorecon -R "$rc"
+# A failure here leaves the webmail broken, never the mail: no exit.
+rcbin=/usr/share/roundcubemail/bin
+if [ ! -s "$rc/roundcube.db" ]; then
+    runuser -u apache -- php "$rcbin/initdb.sh" --dir /usr/share/roundcubemail/SQL ||
+        echo "webmail: making the database failed"
+else
+    runuser -u apache -- php "$rcbin/updatedb.sh" --package roundcube --dir /usr/share/roundcubemail/SQL ||
+        echo "webmail: updating the database failed"
+fi
+
+restorecon -R "$d"

@@ -1,0 +1,43 @@
+# =============================================================================
+# The desktop VM's OS image - Bluefin DX with the open NVIDIA module, plus the
+# changes this machine needs. Everything the OS is lives here, in files/ and
+# in ../common; what is yours (projects, browser profiles, settings) lives on
+# the "home" data disk and never in the image.
+#
+# Built from the bootc/ directory (the build context), so ../common is in
+# reach: buildah build -f desktop/Containerfile bootc/
+# and pushed to ghcr.io/deverenozcan/bluefin-bootc-desktop (../README.md).
+# The running VM follows it with `bootc upgrade`; README.md has the rest.
+# =============================================================================
+
+# Universal Blue's developer edition of Bluefin (GNOME): Docker, Podman, VS
+# Code, the NVIDIA container toolkit - built with the open NVIDIA kernel
+# module, which the RTX 3050 Ti (Ampere) supports. "stable" follows Fedora's
+# current release, rebuilt weekly.
+ARG BASE_IMAGE=ghcr.io/ublue-os/bluefin-dx-nvidia-open:stable
+FROM ${BASE_IMAGE}
+
+# Proxmox's guest agent: clean shutdowns from the host, the guest's addresses
+# in the GUI, frozen filesystems while a backup starts. Fedora starts it from
+# a udev rule when the VM's virtio-serial port appears; nothing to enable.
+RUN dnf5 -y install qemu-guest-agent nmap && \
+    dnf5 clean all
+
+# What every image here shares (data disks, zram, memory tuning), then what
+# is this machine's: the home and postgres disks, the read-only database,
+# GNOME defaults, the network profile, the Flathub apps installed at boot,
+# the ubuntu-claude distrobox definition and the power profile.
+COPY common/files/ /
+COPY desktop/files/ /
+
+# The network profile holds no secret, but NetworkManager ignores a keyfile
+# that anyone besides root can read. postgres.container needs no enabling:
+# Quadlet turns it into postgres.service at boot. sshd is off in Bluefin;
+# here it is on, with the keys in /etc/ssh/homelab-authorized-keys so they
+# still work when the home disk hides ~/.ssh (sshd_config.d/40-homelab-keys).
+RUN chmod 0600 /etc/NetworkManager/system-connections/lan.nmconnection && \
+    chmod 0644 /etc/ssh/homelab-authorized-keys/* && \
+    systemctl enable sshd.service var-home.mount var-mnt-postgres.mount home-init.service && \
+    dconf update
+
+RUN bootc container lint

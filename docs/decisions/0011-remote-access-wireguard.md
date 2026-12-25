@@ -28,20 +28,20 @@ Two ways were weighed:
 WireGuard on the firewall, as a road-warrior tunnel:
 
 - One instance, `homelab`, on UDP `51820`, tunnel `10.10.40.0/24`, the
-  firewall at `10.10.40.1`; settings in `config/homelab.yml`,
+  firewall at `10.10.40.1`; settings in `terraform/config/homelab.yml`,
   `remote_access.wireguard`.
 - Every device is a peer with its own key pair and one `/32` in the tunnel.
   Only its public key is in git; the private key never leaves the device.
 - The instance's own key pair is made by the firewall's generator the first
   time and kept on the controller beside `api.env`
-  (`stacks/15-firewall/.generated/wireguard-server.json`), so a rebuilt
+  (`terraform/stacks/15-firewall/.generated/wireguard-server.json`), so a rebuilt
   firewall comes back with the same key and no device needs a new config.
 - Through the tunnel a device reaches what the home network reaches: the
   firewall, the home network, the LAN segment. Not the DMZ or LAB.
 - Traffic to the home network leaves the WAN leg source-NATed to the
   firewall's address: the devices there answer through the home router,
   which does not know the tunnel.
-- All of it is written over the API by `stacks/15-firewall/opnsense`, like
+- All of it is written over the API by `terraform/stacks/16-firewall-rules`, like
   the other rules. The port forward on the home router is the one step
   outside the repository.
 
@@ -50,7 +50,7 @@ WireGuard on the firewall, as a road-warrior tunnel:
 - A down firewall VM means no remote access. Getting into the host from
   outside then needs someone at home.
 - If the ISP puts the line behind CGNAT, this does not work at all; check
-  before relying on it (`stacks/15-firewall/README.md`, "Remote access").
+  before relying on it (`terraform/stacks/15-firewall/README.md`, "Remote access").
 - The home's public address can change. Until a DDNS name exists, a device's
   `Endpoint` has to be updated by hand when it does.
 - Coming in through the tunnel, the Proxmox host sees the firewall's WAN

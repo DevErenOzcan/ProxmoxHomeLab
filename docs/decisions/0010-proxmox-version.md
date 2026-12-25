@@ -9,7 +9,7 @@ The host runs Proxmox VE 9.2 (pve-manager 9.2.21) on the 7.0 kernel series.
 opt-in 7.3 kernel is offered alongside it.
 
 The host depends on an out-of-tree module, vendor-reset, built with DKMS
-(`bootstrap/proxmox-host`, role `vendor_reset`). It needs source patches for
+(`ansible/proxmox-host`, role `vendor_reset`). It needs source patches for
 newer kernels, and a kernel it does not build for is only noticed at the next
 reboot.
 

@@ -13,7 +13,7 @@ with fake VMs.
 ## Decision
 
 - Data disks are created by the host's Ansible from one list in
-  `config/homelab.yml` as `vm-9000-<vm>-<name>`. There is no VM 9000; IDs
+  `terraform/config/homelab.yml` as `vm-9000-<vm>-<name>`. There is no VM 9000; IDs
   9000-9999 are off limits for VMs (the Terraform module refuses them too).
 - Terraform attaches each disk to its VM by path and passes its name as the
   disk's serial.

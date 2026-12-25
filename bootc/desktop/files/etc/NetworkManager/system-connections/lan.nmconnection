@@ -1,0 +1,21 @@
+# The desktop's address in the LAN segment (terraform/config/homelab.yml, vms.desktop);
+# gateway and DNS are the firewall (docs/decisions/0012).
+# Bound to VM 102's MAC (terraform/stacks/20-desktop), so a test VM
+# with another MAC ignores it and takes DHCP.
+[connection]
+id=lan
+uuid=6781d8ad-bc10-5fae-b75d-edc30bebad60
+type=ethernet
+autoconnect=true
+autoconnect-priority=100
+
+[ethernet]
+mac-address=BC:24:11:B8:0E:F8
+
+[ipv4]
+method=manual
+address1=10.10.10.11/24,10.10.10.1
+dns=10.10.10.1;
+
+[ipv6]
+method=disabled

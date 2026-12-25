@@ -53,7 +53,7 @@ states, wants 8 GB of RAM.
   reach. The refusal (`60_runner.nft`) and the firewall's rule for the DMZ go
   once the VMs run images built without it.
 - **The VMs get no OS updates** until `GHCR_TOKEN` and `IMAGES_LATEST` are set
-  ([images/README.md](../../images/README.md)). `IMAGES_LATEST` waits until a
+  ([bootc/README.md](../../bootc/README.md)). `IMAGES_LATEST` waits until a
   VM has booted an image built on the phone.
 - **The images are not signed.** They were not on GitHub either: there is no key
   yet.

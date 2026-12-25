@@ -41,7 +41,7 @@ The picture is [docs/network/network-map-2026-12.html](../network/network-map-20
 
 - Renumbering the bridges moves every guest's NIC and changes OPNsense's
   interface assignment, which the API cannot write: the firewall is rebuilt
-  from a new `config.xml` (stacks/15-firewall/README.md). Its API key and the
+  from a new `config.xml` (terraform/stacks/15-firewall/README.md). Its API key and the
   WireGuard key pair are kept, so no device has to change its server key.
 - `bootc upgrade` and podman auto-update ([0003](0003-apps-podman-quadlet.md))
   cannot reach `ghcr.io` from the DMZ. An update needs a temporary egress
@@ -49,5 +49,3 @@ The picture is [docs/network/network-map-2026-12.html](../network/network-map-20
   qcow2. Both directions of the DMZ are revisited with the mail setup.
 - From the home network the desktop is not reachable at all; away or at home,
   the way to it is the VPN.
-- `ansibleguy.opnsense.nat_source` cannot read 26.7's source NAT API; the role
-  writes source NAT with `uri`.

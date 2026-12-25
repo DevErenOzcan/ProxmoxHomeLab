@@ -1,0 +1,31 @@
+# terraform/stacks/40-mail - VM 120
+
+`mail`: deverenozcan.com's mail server, CentOS Stream 10 with Postfix, Dovecot
+and rspamd ([docs/decisions/0014](../../../docs/decisions/0014-mail-on-the-home-line.md)).
+Its OS comes from the [`bootc/mail`](../../../bootc/mail/README.md) image; this
+stack defines only the VM:
+
+- 2 cores, 1.5 GB RAM, a 20 GB OS disk (`local-lvm`, not backed up)
+- in the DMZ (`vmbr3`), `10.10.20.20`: the firewall forwards 25, 465, 587 and
+  993 here from the WAN and lets it out on 25 and 443 only
+- the `mail` data disk from `terraform/config/homelab.yml` (20 GB, backed up):
+  mailboxes, passwords, DKIM key, certificate
+- identity by cloud-init: address, user `admin`, the controller's SSH key
+
+## Building from nothing
+
+1. The data disk on the host: `terraform apply` in
+   `terraform/stacks/05-storage` (it creates `vm-9000-mail-mail`).
+2. The image's qcow2 on the host:
+   `/var/lib/vz/import/centos-bootc-mail.qcow2` ([how to make
+   it](../../../bootc/README.md)).
+3. `terraform init && terraform apply`.
+4. The firewall: `terraform apply` in `terraform/stacks/16-firewall-rules`
+   (port forwards, rules, the inside DNS name).
+5. The image's [first boot](../../../bootc/mail/README.md#first-boot): DKIM key,
+   passwords, Cloudflare token.
+6. DNS: [`terraform/stacks/90-dns`](../90-dns/README.md).
+7. The home router: forward TCP 25, 465, 587, 993 to `192.168.1.201`.
+8. The ISP: static address, port 25, PTR
+   ([0014](../../../docs/decisions/0014-mail-on-the-home-line.md#what-only-the-isp-can-give-outside-this-repository));
+   `scripts/check-reachability.sh` checks them.

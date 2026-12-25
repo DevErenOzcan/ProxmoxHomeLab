@@ -1,0 +1,70 @@
+---
+# The runner phone's USB network as a port of the LAN bridge
+# (docs/decisions/0017). The phone is a USB gadget (NCM): plugged into the
+# host, it appears as a network interface whose name the kernel makes up and
+# which comes and goes with the cable. A udev rule gives it a fixed name and
+# starts a unit that puts it into the bridge, at boot or whenever it is
+# plugged in again. The phone's address and MAC are the phone's own
+# (ansible/telephone); the host only switches its frames, as for a VM's NIC.
+# The name comes from a .link file, as Proxmox names its own NICs
+# (/usr/local/lib/systemd/network/50-pmx-nic*.link): a NAME= in a udev rule
+# loses to 73-usb-net-by-mac.link, which calls a USB NIC enx<mac>.
+- name: phone_link | Name the phone's interface
+  ansible.builtin.copy:
+    dest: /etc/systemd/network/10-phone-link.link
+    mode: "0644"
+    content: |
+      # The runner phone (terraform/config/homelab.yml, runner.usb), whatever MAC it has.
+      [Match]
+      Property=ID_USB_VENDOR_ID={{ runner.usb.vendor }} ID_USB_MODEL_ID={{ runner.usb.product }}
+
+      [Link]
+      Name={{ runner.link_name }}
+  notify: phone_link_udev
+
+# Then phone-link.service puts it into the bridge, whenever it appears: the
+# unit is wanted by the interface's device unit, so systemd starts it at boot
+# and on every replug. A udev rule (SYSTEMD_WANTS on ACTION=="add") did this
+# before and missed the boot of 2026-12-25: the add event renames the
+# interface, the rename's "move" event rewrites its udev entry without the
+# rule's property, and the unit never ran.
+- name: phone_link | No udev rule of this role
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/udev/rules.d/70-phone-link.rules
+    - /etc/udev/rules.d/90-phone-link.rules
+  notify: phone_link_udev
+
+- name: phone_link | Install the unit that bridges it
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/phone-link.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=The runner phone's USB network as a port of {{ networks.lan.bridge }}
+      # Gone with the cable, back with it (the device unit wants this one).
+      BindsTo=sys-subsystem-net-devices-{{ runner.link_name }}.device
+      After=sys-subsystem-net-devices-{{ runner.link_name }}.device networking.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      # No host address on the port, IPv4 or IPv6: the host stays off the LAN
+      # as it is off its bridge (guest_isolation).
+      ExecStart=/usr/sbin/sysctl -q -w net.ipv6.conf.{{ runner.link_name }}.disable_ipv6=1
+      ExecStart=/usr/sbin/ip link set {{ runner.link_name }} master {{ networks.lan.bridge }}
+      ExecStart=/usr/sbin/ip link set {{ runner.link_name }} up
+      ExecStop=-/usr/sbin/ip link set {{ runner.link_name }} nomaster
+
+      [Install]
+      WantedBy=sys-subsystem-net-devices-{{ runner.link_name }}.device
+  register: phone_link_unit
+  notify: phone_link_restart
+
+- name: phone_link | Unit known to systemd, started with the interface
+  ansible.builtin.systemd_service:
+    name: phone-link.service
+    enabled: true
+    daemon_reload: "{{ phone_link_unit is changed }}"

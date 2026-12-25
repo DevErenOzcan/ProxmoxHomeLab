@@ -34,8 +34,8 @@ Where it runs:
 ## Decision
 
 A VM `runner` (104, `10.10.10.20`, outside the DHCP pool) in the LAN, CentOS
-Stream 10 bootc like the others ([images/runner](../../images/runner/README.md),
-[stacks/50-runner](../../stacks/50-runner/README.md)), with three Quadlet services:
+Stream 10 bootc like the others (its image, removed since;
+[ansible/telephone](../../ansible/telephone/README.md)), with three Quadlet services:
 
 - **Zot**, a read-only mirror of `ghcr.io/deverenozcan`: anything on request,
   the `centos-bootc-*` OS images ahead of time. No login, nothing can be
@@ -48,9 +48,9 @@ Stream 10 bootc like the others ([images/runner](../../images/runner/README.md),
 
 `centos-podman` and `mail` pull `ghcr.io/deverenozcan/*` through the mirror
 first and from `ghcr.io` if it does not answer
-(`images/common/registry-mirror`, removed since).
+(`bootc/common/registry-mirror`, removed since).
 
-The firewall (feature `runner`, `stacks/15-firewall/opnsense`):
+The firewall (feature `runner`, `terraform/stacks/16-firewall-rules`):
 
 - **DMZ → RUNNER, TCP 5000.** The first and only way from the DMZ into the LAN:
   one host, one port, a service that only serves reads.

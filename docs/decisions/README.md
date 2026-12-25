@@ -26,3 +26,4 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0018](0018-mail-out-through-a-relay.md) | Mail out through a relay (Brevo): the ISP drops outgoing 25 | Accepted |
 | [0019](0019-webmail-in-the-lan.md) | Webmail (Roundcube) on the mail server, from the LAN only | Accepted |
 | [0020](0020-forgejo-on-the-runner.md) | Forgejo on the runner, and nothing else | Accepted |
+| [0021](0021-terraform-or-ansible.md) | Terraform for what has an API, Ansible for the host's and the phone's own OS | Accepted |

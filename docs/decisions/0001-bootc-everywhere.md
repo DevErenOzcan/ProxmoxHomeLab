@@ -12,7 +12,7 @@ lost at the next install or drifted from git.
 
 ## Decision
 
-Every VM's OS is a bootc image built from a Containerfile under `images/`. CI
+Every VM's OS is a bootc image built from a Containerfile under `bootc/`. CI
 builds it and pushes it to ghcr; the VM follows with `bootc upgrade` and goes
 back with `bootc rollback`. No Ansible inside the VMs. What is specific to a
 VM (address, user, key) is not in the image but in cloud-init, or in a profile

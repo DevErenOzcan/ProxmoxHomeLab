@@ -32,7 +32,7 @@ firewall (`10.10.10.1`).
   desktop, as building from nothing already is.
 - Moving it is an outage of the controller itself: the NIC changes bridge
   and the new image sets the new address. Done from the host's console or
-  another machine, not from the desktop (see stacks/20-desktop/README.md).
+  another machine, not from the desktop (see terraform/stacks/20-desktop/README.md).
 - The home network reaches the desktop through the firewall's WAN rule 11
   ("Home network may reach the LAN segment"); RDP and SSH to it from the
   house keep working, at `10.10.10.11` with a route via `192.168.1.201`.

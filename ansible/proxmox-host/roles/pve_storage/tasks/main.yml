@@ -1,0 +1,85 @@
+---
+# The volumes Proxmox's storages are on:
+#   backup     an ext4 volume on the system disk, mounted
+#   export     a 32 GB volume on the system disk, unmounted, for copy-outs
+#   vmdata     the second NVMe as an LVM-thin pool
+# The storages themselves, the data disks and the backup job are Terraform's:
+# terraform/stacks/05-storage.
+#
+# Nothing here ever wipes, shrinks or deletes. A disk with something
+# unexpected on it stops the run.
+
+# ---- backup and export, on the system disk ----------------------------------
+- name: pve_storage | Backup and export volumes
+  community.general.lvol:
+    vg: "{{ pve_storage_system_vg }}"
+    lv: "{{ item.lv }}"
+    size: "{{ item.size }}"
+    # Grow when the size here grows; never shrink.
+    resizefs: false
+    shrink: false
+  loop:
+    - { lv: "{{ pve_storage_backup_lv }}", size: "{{ pve_storage_backup_size }}" }
+    - { lv: "{{ pve_storage_export_lv }}", size: "{{ pve_storage_export_size }}" }
+  loop_control:
+    label: "{{ item.lv }}"
+
+# filesystem only creates one where blkid finds none; an existing one is left.
+- name: pve_storage | Filesystems on them
+  community.general.filesystem:
+    dev: "/dev/{{ pve_storage_system_vg }}/{{ item.lv }}"
+    fstype: ext4
+    opts: "-L {{ item.label }}"
+  loop:
+    - { lv: "{{ pve_storage_backup_lv }}", label: "pve-backup" }
+    - { lv: "{{ pve_storage_export_lv }}", label: "{{ pve_storage_export_label }}" }
+  loop_control:
+    label: "{{ item.lv }}"
+  when: not ansible_check_mode
+
+- name: pve_storage | Mount the backup volume
+  ansible.posix.mount:
+    path: "{{ pve_storage_backup_path }}"
+    src: "/dev/{{ pve_storage_system_vg }}/{{ pve_storage_backup_lv }}"
+    fstype: ext4
+    opts: defaults
+    state: mounted
+
+# ---- vmdata, the second NVMe -----------------------------------------------
+- name: pve_storage | The data disk is configured
+  ansible.builtin.assert:
+    that: pve_storage_data_device | length > 0
+    quiet: true
+    fail_msg: pve_storage_data_device is empty; set it in host_vars.
+
+- name: pve_storage | Read what is on the data disk
+  ansible.builtin.command: "blkid -p -o export {{ pve_storage_data_device }}"
+  register: pve_storage_data_probe
+  changed_when: false
+  failed_when: pve_storage_data_probe.rc not in [0, 2]
+  check_mode: false
+
+- name: pve_storage | The data disk is blank or already a physical volume
+  ansible.builtin.assert:
+    that: pve_storage_data_probe.rc == 2 or 'TYPE=LVM2_member' in pve_storage_data_probe.stdout_lines
+    quiet: true
+    fail_msg: >-
+      {{ pve_storage_data_device }} is not blank:
+      {{ pve_storage_data_probe.stdout_lines | join(' ') }}. This role never
+      wipes a disk. If what is on it can go, wipe it by hand (README.md,
+      "The Intel disk") and run again. Nothing has been changed.
+
+- name: pve_storage | Volume group on the data disk
+  community.general.lvg:
+    vg: "{{ data_disks.storage }}"
+    pvs: "{{ pve_storage_data_device }}"
+    state: present
+
+# A thin pool: a data disk takes only what has been written to it, and
+# Proxmox can snapshot it. Thick LVM can do neither.
+- name: pve_storage | Thin pool on it
+  community.general.lvol:
+    vg: "{{ data_disks.storage }}"
+    thinpool: "{{ pve_storage_data_thinpool }}"
+    size: "{{ pve_storage_data_thinpool_size }}"
+    shrink: false

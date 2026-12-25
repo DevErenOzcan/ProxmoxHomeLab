@@ -1,0 +1,13 @@
+---
+# The runner phone (docs/decisions/0017). Its address is terraform/config/homelab.yml's
+# runner.address; before its first run it is still on its old USB address:
+#   ansible-playbook site.yml -e ansible_host=172.16.42.1
+# (from a machine the phone is plugged into, README.md "Building from nothing").
+all:
+  hosts:
+    runner:
+      ansible_host: 10.10.10.20
+      ansible_user: redmi
+      ansible_become: true
+      ansible_become_method: sudo
+      ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new"

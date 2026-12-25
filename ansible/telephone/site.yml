@@ -1,0 +1,403 @@
+---
+# The runner phone's desired state (docs/decisions/0017, 0020), from this directory
+# with the venv active:
+#
+#   ansible-playbook site.yml --check --diff
+#   ansible-playbook site.yml
+#
+# The phone is a Xiaomi Redmi Note 9S running Nura (postmarketOS, Alpine,
+# systemd). It has no Python until the first play below gives it one, and no
+# way to the internet until its link is in the LAN: the first play uses raw
+# commands only. Values come from terraform/config/homelab.yml.
+
+- name: Link and Python
+  hosts: runner
+  gather_facts: false
+  vars_files: &shared
+    - ../../terraform/config/homelab.yml
+  tags: [link]
+  tasks:
+    # unudhcpd hands 172.16.42.2 to whatever asks on usb0: on a laptop's cable
+    # that is the laptop, in the LAN it would be anyone.
+    - name: No DHCP server on the USB link
+      ansible.builtin.raw: |
+        if systemctl is-enabled -q unudhcpd@usb0.service 2>/dev/null \
+           || systemctl is-active -q unudhcpd@usb0.service; then
+          systemctl disable --now unudhcpd@usb0.service && echo changed
+        fi
+      register: runner_dhcp
+      changed_when: "'changed' in runner_dhcp.stdout"
+      when: not ansible_check_mode
+
+    - name: The LAN link
+      ansible.builtin.raw: |
+        new=$(mktemp)
+        cat > "$new" <<'UNIT'
+        {{ lookup('ansible.builtin.template', 'runner-link.service.j2') | trim }}
+        UNIT
+        if ! cmp -s "$new" /etc/systemd/system/runner-link.service; then
+          install -m 0644 "$new" /etc/systemd/system/runner-link.service
+          systemctl daemon-reload
+          systemctl enable runner-link.service
+          # Started without waiting: run over the USB link, it drops this
+          # connection for a moment.
+          systemctl --no-block restart runner-link.service
+          echo changed
+        fi
+        rm -f "$new"
+      register: runner_link
+      changed_when: "'changed' in runner_link.stdout"
+      when: not ansible_check_mode
+
+    - name: Wait for the link
+      ansible.builtin.wait_for_connection:
+        delay: 5
+        timeout: 120
+      when: runner_link is changed
+
+    - name: Python, for the modules below
+      ansible.builtin.raw: |
+        if [ ! -x /usr/bin/python3 ]; then
+          apk add --no-interactive python3 && echo changed
+        fi
+      register: runner_python
+      changed_when: "'changed' in runner_python.stdout"
+      when: not ansible_check_mode
+
+- name: Forgejo
+  hosts: runner
+  vars_files: *shared
+  vars:
+    # Open only while the first account, the admin, is made (README.md).
+    forgejo_registration_open: false
+    forgejo_dir: /var/mnt/runnerdata/forgejo
+    runner_dir: /var/mnt/runnerdata/forgejo-runner
+    builder_dir: /var/mnt/runnerdata/builder
+  handlers:
+    - name: Reload nftables
+      ansible.builtin.systemd_service:
+        name: nftables.service
+        state: reloaded
+
+    - name: Restart Forgejo
+      ansible.builtin.systemd_service:
+        name: forgejo.service
+        state: restarted
+        daemon_reload: true
+
+    - name: Restart the runner
+      ansible.builtin.systemd_service:
+        name: forgejo-runner.service
+        state: restarted
+        daemon_reload: true
+
+    - name: Restart the builder
+      ansible.builtin.systemd_service:
+        name: builder.service
+        state: restarted
+        daemon_reload: true
+
+  tasks:
+    - name: Its name
+      ansible.builtin.hostname:
+        name: runner
+        use: systemd
+
+    # A phone suspends when idle; a server does not.
+    - name: Never sleep
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        masked: true
+      loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target]
+
+    - name: Firewall rules for the runner's port
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/nftables.d/{{ item }}"
+        mode: "0644"
+      loop: [51_usb_inet.nft, 60_runner.nft]
+      notify: Reload nftables
+
+    - name: Where Forgejo's data lives
+      ansible.builtin.file:
+        path: "{{ forgejo_dir }}/{{ item }}"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: "0700"
+      loop: [data, secrets]
+
+    # Encrypts what Forgejo stores (the Actions secrets among it). Made once,
+    # on the phone; without it they cannot be read again.
+    - name: The key Forgejo encrypts with
+      ansible.builtin.shell: |
+        umask 077
+        python3 -c 'import secrets; print(secrets.token_hex(32), end="")' > {{ forgejo_dir }}/secrets/secret_key
+        chown 1000:1000 {{ forgejo_dir }}/secrets/secret_key
+      args:
+        creates: "{{ forgejo_dir }}/secrets/secret_key"
+
+    # Self-signed, for 825 days. To renew: delete cert.pem, run this again,
+    # restart forgejo.service.
+    - name: The certificate
+      ansible.builtin.command: >-
+        podman run --rm --network none --workdir /out
+        --volume {{ forgejo_dir }}/secrets:/out:Z
+        --entrypoint forgejo codeberg.org/forgejo/forgejo:15.0-rootless
+        cert --host {{ runner.hostname }},{{ runner.address }} --ecdsa-curve P256 --duration 19800h
+      args:
+        creates: "{{ forgejo_dir }}/secrets/cert.pem"
+
+    - name: Forgejo (Quadlet)
+      ansible.builtin.template:
+        src: forgejo.container.j2
+        dest: /etc/containers/systemd/forgejo.container
+        mode: "0644"
+      notify: Restart Forgejo
+
+    - name: Changes in effect
+      ansible.builtin.meta: flush_handlers
+
+    - name: Forgejo running
+      ansible.builtin.systemd_service:
+        name: forgejo.service
+        state: started
+        daemon_reload: true
+      when: not ansible_check_mode
+
+    - name: Forgejo answers
+      ansible.builtin.uri:
+        url: "https://{{ runner.address }}/api/healthz"
+        validate_certs: false
+      register: forgejo_health
+      until: forgejo_health.status == 200
+      retries: 24
+      delay: 5
+      when: not ansible_check_mode
+
+    # The runner: its image is built here, for ARM64 (files/Containerfile).
+    - name: Where the runner lives
+      ansible.builtin.file:
+        path: "{{ runner_dir }}/{{ item }}"
+        state: directory
+        owner: "1001"
+        group: "1001"
+        mode: "0700"
+      loop: [build, config, data, data/terraform-plugins]
+
+    - name: What the runner's image is built from
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ runner_dir }}/build/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: files/Containerfile, dest: Containerfile }
+        - { src: ../../requirements.txt, dest: requirements.txt }
+        - { src: ../proxmox-host/requirements.yml, dest: collections-host.yml }
+      register: runner_context
+
+    - name: Forgejo's certificate for it
+      ansible.builtin.copy:
+        src: "{{ forgejo_dir }}/secrets/cert.pem"
+        dest: "{{ runner_dir }}/build/forgejo.pem"
+        remote_src: true
+        mode: "0644"
+      register: runner_cert
+      when: not ansible_check_mode
+
+    - name: Is the runner's image there
+      ansible.builtin.command: podman image exists localhost/homelab-runner:latest
+      register: runner_image
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: The runner's image
+      when: runner_context is changed or runner_cert is changed or runner_image.rc != 0
+      block:
+        - name: Build it
+          ansible.builtin.command: >-
+            podman build --network host --tag localhost/homelab-runner:latest {{ runner_dir }}/build
+          changed_when: true
+          notify: Restart the runner
+      rescue:
+        # Its files are in place by now, so the next run would see no change
+        # and keep the old image. Without this one it builds again.
+        - name: Build again on the next run
+          ansible.builtin.file:
+            path: "{{ runner_dir }}/build/Containerfile"
+            state: absent
+        - name: Stop here
+          ansible.builtin.fail:
+            msg: The runner's image did not build; the output is above.
+
+    # Shared between the two: made once, on the phone. Registering again with
+    # the same secret changes nothing and tells the runner's uuid.
+    - name: The runner's secret
+      ansible.builtin.shell: |
+        umask 077
+        python3 -c 'import secrets; print(secrets.token_hex(20), end="")' > {{ runner_dir }}/config/token
+        chown 1001:1001 {{ runner_dir }}/config/token
+      args:
+        creates: "{{ runner_dir }}/config/token"
+
+    - name: The runner registered
+      ansible.builtin.shell: >-
+        podman exec -i forgejo forgejo forgejo-cli actions register
+        --name phone --labels homelab --secret-stdin < {{ runner_dir }}/config/token
+      register: runner_registered
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: The runner's settings
+      ansible.builtin.template:
+        src: forgejo-runner.yaml.j2
+        dest: "{{ runner_dir }}/config/config.yaml"
+        owner: "1001"
+        group: "1001"
+        mode: "0600"
+      vars:
+        runner_uuid: "{{ runner_registered.stdout | trim }}"
+      when: not ansible_check_mode
+      notify: Restart the runner
+
+    - name: The runner (Quadlet)
+      ansible.builtin.template:
+        src: forgejo-runner.container.j2
+        dest: /etc/containers/systemd/forgejo-runner.container
+        mode: "0644"
+      notify: Restart the runner
+
+    - name: Runner changes in effect
+      ansible.builtin.meta: flush_handlers
+
+    - name: The runner running
+      ansible.builtin.systemd_service:
+        name: forgejo-runner.service
+        state: started
+        daemon_reload: true
+      when: not ansible_check_mode
+
+    # The image builder: templates/builder.service.j2 says why it is apart.
+    # qemu-x86_64 runs the VMs' amd64 programs on this ARM64 phone; its
+    # package registers it with the kernel (binfmt_misc).
+    - name: What building needs
+      ansible.builtin.command: apk add --no-interactive bash git libcap-setcap qemu-x86_64 shadow-subids skopeo
+      register: builder_packages
+      changed_when: "'Installing' in builder_packages.stdout"
+      when: not ansible_check_mode
+
+    - name: The builder's group
+      ansible.builtin.group:
+        name: builder
+        gid: 1002
+
+    - name: The builder's user
+      ansible.builtin.user:
+        name: builder
+        uid: 1002
+        group: builder
+        home: "{{ builder_dir }}"
+        shell: /sbin/nologin
+        password: "!"
+
+    - name: Its range of ids for rootless Podman
+      ansible.builtin.lineinfile:
+        path: "{{ item }}"
+        regexp: "^builder:"
+        line: "builder:200000:65536"
+        create: true
+        mode: "0644"
+      loop: [/etc/subuid, /etc/subgid]
+
+    - name: Its settings' places
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/etc/forgejo-builder, /etc/forgejo-ca]
+
+    - name: Forgejo's certificate for git and the builder
+      ansible.builtin.copy:
+        src: "{{ forgejo_dir }}/secrets/cert.pem"
+        dest: /etc/forgejo-ca/forgejo.pem
+        remote_src: true
+        mode: "0644"
+      when: not ansible_check_mode
+      notify: Restart the builder
+
+    - name: Git trusts it for Forgejo only
+      ansible.builtin.copy:
+        dest: /etc/gitconfig
+        mode: "0644"
+        content: |
+          [http "https://{{ runner.hostname }}/"]
+          	sslCAInfo = /etc/forgejo-ca/forgejo.pem
+
+    # The program out of the runner's image: one static file, one version.
+    - name: The runner's program
+      ansible.builtin.shell: |
+        id=$(podman create --network none localhost/homelab-runner:latest) || exit 1
+        podman cp "$id:/bin/forgejo-runner" /usr/local/bin/forgejo-runner.new
+        podman rm "$id" > /dev/null
+        if cmp -s /usr/local/bin/forgejo-runner.new /usr/local/bin/forgejo-runner; then
+          rm /usr/local/bin/forgejo-runner.new
+        else
+          chmod 0755 /usr/local/bin/forgejo-runner.new
+          mv /usr/local/bin/forgejo-runner.new /usr/local/bin/forgejo-runner
+          echo changed
+        fi
+      register: builder_program
+      changed_when: "'changed' in builder_program.stdout"
+      when: not ansible_check_mode
+      notify: Restart the builder
+
+    - name: The builder's secret
+      ansible.builtin.shell: |
+        umask 077
+        python3 -c 'import secrets; print(secrets.token_hex(20), end="")' > /etc/forgejo-builder/token
+        chown builder:builder /etc/forgejo-builder/token
+      args:
+        creates: /etc/forgejo-builder/token
+
+    - name: The builder registered
+      ansible.builtin.shell: >-
+        podman exec -i forgejo forgejo forgejo-cli actions register
+        --name phone-builder --labels builder --secret-stdin < /etc/forgejo-builder/token
+      register: builder_registered
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: The builder's settings
+      ansible.builtin.template:
+        src: forgejo-builder.yaml.j2
+        dest: /etc/forgejo-builder/config.yaml
+        mode: "0644"
+      vars:
+        builder_uuid: "{{ builder_registered.stdout | trim }}"
+      when: not ansible_check_mode
+      notify: Restart the builder
+
+    - name: The builder's unit
+      ansible.builtin.template:
+        src: builder.service.j2
+        dest: /etc/systemd/system/builder.service
+        mode: "0644"
+      notify: Restart the builder
+
+    - name: Builder changes in effect
+      ansible.builtin.meta: flush_handlers
+
+    - name: The builder running
+      ansible.builtin.systemd_service:
+        name: builder.service
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: not ansible_check_mode
+
+    - name: Image updates
+      ansible.builtin.systemd_service:
+        name: podman-auto-update.timer
+        enabled: true
+        state: started

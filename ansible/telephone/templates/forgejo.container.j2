@@ -1,0 +1,52 @@
+# Forgejo (docs/decisions/0020): the lab's git mirrors and the pages its
+# CI/CD runs are followed on. It serves HTTPS itself, nothing in front of it.
+# On the host network: the phone's kernel lacks the nftables fib module that
+# Podman's own networks need (nft_fib_inet), and so the phone's nftables rules
+# (/etc/nftables.d/60_runner.nft) see its port. Settings are environment
+# variables: the image writes them into app.ini at every start.
+[Unit]
+Description=Forgejo
+RequiresMountsFor=/var/mnt/runnerdata
+
+[Container]
+# The LTS line, its patch releases by podman auto-update (security fixes).
+Image=codeberg.org/forgejo/forgejo:15.0-rootless
+ContainerName=forgejo
+AutoUpdate=registry
+Network=host
+# uid 1000 in the image, nobody's on the phone.
+Volume=/var/mnt/runnerdata/forgejo/data:/var/lib/gitea:Z
+Volume=/var/mnt/runnerdata/forgejo/secrets:/run/forgejo:ro,Z
+DropCapability=ALL
+# 443 as an unprivileged user.
+AddCapability=NET_BIND_SERVICE
+NoNewPrivileges=true
+
+Environment=FORGEJO____APP_NAME=Homelab
+Environment=FORGEJO__server__PROTOCOL=https
+Environment=FORGEJO__server__HTTP_PORT=443
+Environment=FORGEJO__server__DOMAIN={{ runner.hostname }}
+Environment=FORGEJO__server__ROOT_URL=https://{{ runner.hostname }}/
+Environment=FORGEJO__server__CERT_FILE=/run/forgejo/cert.pem
+Environment=FORGEJO__server__KEY_FILE=/run/forgejo/key.pem
+# Git over SSH by Forgejo's own server; port 22 is the phone's own SSH.
+Environment=FORGEJO__server__DISABLE_SSH=false
+Environment=FORGEJO__server__START_SSH_SERVER=true
+Environment=FORGEJO__server__SSH_DOMAIN={{ runner.hostname }}
+Environment=FORGEJO__server__SSH_PORT={{ runner.git_ssh_port }}
+Environment=FORGEJO__server__SSH_LISTEN_PORT={{ runner.git_ssh_port }}
+Environment=FORGEJO__security__INSTALL_LOCK=true
+Environment=FORGEJO__security__SECRET_KEY_URI=file:/run/forgejo/secret_key
+# No reverse proxy: believe nobody's X-Forwarded-For.
+Environment=FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES=127.0.0.0/8
+# Closed but for making the first account, which is the admin (README.md).
+Environment=FORGEJO__service__DISABLE_REGISTRATION={{ (not forgejo_registration_open) | string | lower }}
+Environment=FORGEJO__service__REQUIRE_SIGNIN_VIEW=true
+
+[Service]
+Restart=always
+# The first start pulls the image.
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

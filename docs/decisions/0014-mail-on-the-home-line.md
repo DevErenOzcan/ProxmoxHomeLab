@@ -29,15 +29,15 @@ Three ways were weighed:
 
 Straight on the home line.
 
-- **The VM:** `mail`, VM 120, CentOS Stream 10 bootc (`images/mail`), in the
-  DMZ at `10.10.20.20`, 2 cores, 2 GB RAM (`stacks/40-mail`). Postfix for
+- **The VM:** `mail`, VM 120, CentOS Stream 10 bootc (`bootc/mail`), in the
+  DMZ at `10.10.20.20`, 2 cores, 2 GB RAM (`terraform/stacks/40-mail`). Postfix for
   SMTP, Dovecot for IMAP, delivery and passwords, rspamd for spam and DKIM,
   valkey for rspamd's state, certbot for the certificate.
 - **State on its own data disk** `mail` ([0004](0004-independent-data-disks.md)):
   mailboxes, passwords, the DKIM key, the certificate, the Cloudflare token.
   Backed up nightly ([0005](0005-backup-layout.md)).
 - **Addresses in git, passwords not:** which mailboxes and aliases exist is in
-  the image (`images/mail/files/etc/postfix/homelab/`); passwords are set on
+  the image (`bootc/mail/files/etc/postfix/homelab/`); passwords are set on
   the VM (`mail-user passwd`) and stay on the data disk.
 - **In:** the home router forwards TCP 25, 465, 587, 993 to the firewall's
   WAN address; port forwards on the firewall send them to the VM, and WAN 40
@@ -49,8 +49,8 @@ Straight on the home line.
   phones and laptops use the public address on 465/587/993.
 - **Certificate:** Let's Encrypt, proven with a DNS record through
   Cloudflare's API (DNS-01), so port 80 stays shut.
-- **DNS** as code in `stacks/90-dns` (Cloudflare): A, MX, SPF (`mx -all`),
-  DKIM (selector `mail`), DMARC, from `config/homelab.yml` → `mail`.
+- **DNS** as code in `terraform/stacks/90-dns` (Cloudflare): A, MX, SPF (`mx -all`),
+  DKIM (selector `mail`), DMARC, from `terraform/config/homelab.yml` → `mail`.
 
 ## What only the ISP can give (outside this repository)
 
@@ -62,7 +62,7 @@ Straight on the home line.
    once the address is static with a proper PTR, it can be removed at
    spamhaus.org; the ISP may have to declare it static.
 
-`tools/mail/check-reachability.sh` checks 1-3 from the desktop.
+`terraform/stacks/40-mail/scripts/check-reachability.sh` checks 1-3 from the desktop.
 
 ## Consequences
 

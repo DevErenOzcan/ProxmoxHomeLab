@@ -7,34 +7,37 @@ and every VM on it from nothing.
 
 ## What is where
 
+Two halves describe a VM: `terraform/` the machine around it (CPU, memory,
+disks, network), `bootc/` the operating system inside it.
+
 | Directory | What | Tool |
 |---|---|---|
-| [`config/homelab.yml`](config/homelab.yml) | shared facts: networks, VM IDs and addresses, data disks | read by Ansible and Terraform |
-| [`bootstrap/proxmox-host/`](bootstrap/proxmox-host/README.md) | the Proxmox host's own OS: storage, backups, GPU passthrough, host firewall | Ansible |
-| [`modules/`](modules) | Terraform modules: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
-| [`stacks/`](stacks) | the VMs and bridges, each with its own state; `50-runner` is the phone's playbook | Terraform, Ansible |
-| [`images/`](images) | the VMs' operating systems: bootc images, on ghcr.io ([built by the runner](images/README.md)) | Containerfile |
-| [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration | bash, Python |
+| [`terraform/stacks/`](terraform/stacks) | the VMs, the bridges, public DNS, each with its own state | Terraform |
+| [`terraform/modules/`](terraform/modules) | what the stacks share: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
+| [`bootc/`](bootc/README.md) | the VMs' operating systems: packages, services, settings | bootc, Containerfile |
+| [`ansible/proxmox-host/`](ansible/proxmox-host/README.md) | the Proxmox host's own OS: disks, packages, GPU passthrough, its network | Ansible |
+| [`ansible/telephone/`](ansible/telephone/README.md) | the phone: Forgejo and the pipelines | Ansible |
+| [`terraform/config/homelab.yml`](terraform/config/homelab.yml) | shared facts: networks, VM IDs and addresses, data disks | read by Terraform and Ansible |
 | [`docs/`](docs) | the network map, decision records | |
 
-The rule: **whatever Terraform can do lives in Terraform**; Ansible only
-configures the host's own OS (packages, GRUB, vfio, LVM), over its API
-the firewall's rules, DNS and DHCP (`stacks/15-firewall/opnsense`), and the
-phone, which is no VM (`stacks/50-runner`). There is no Ansible
-inside the VMs: each VM's OS is a bootc image defined in git and updated with
+The rule: **what has an API is Terraform's, what is files on a machine is
+Ansible's** ([0021](docs/decisions/0021-terraform-or-ansible.md)). Ansible sets
+up two machines' own OS, the Proxmox host and the phone. Inside the VMs there is
+neither: each VM's OS is a bootc image defined in git and updated with
 `bootc upgrade`.
 
 Each stack is its own Terraform state. A change to the desktop cannot touch
 the firewall; a `terraform apply` changes only what is in its own directory.
 
 ```
-stacks/
+terraform/stacks/
+  05-storage/        Proxmox's storages, the data disks, the nightly backup job
   10-network/        bridges vmbr1-vmbr3
-  15-firewall/       VM 100, OPNsense (+ opnsense/: its rules over the API)
+  15-firewall/       VM 100, OPNsense
+  16-firewall-rules/ what OPNsense does: rules, NAT, WireGuard, DNS, DHCP
   20-desktop/        VM 102, workstation and controller
   30-centos-podman/  VM 110, the apps in the LAN (CentOS + Podman Quadlet)
   40-mail/           VM 120, deverenozcan.com's mail in the DMZ (Postfix, Dovecot, rspamd)
-  50-runner/         the phone (Ansible): Forgejo, for the lab's CI/CD
   90-dns/            deverenozcan.com's public DNS records (Cloudflare)
 ```
 
@@ -53,23 +56,25 @@ too, but state and secrets also need a copy **off the laptop**.
 
 ## Building from nothing
 
-1. **Host:** [bootstrap/proxmox-host/README.md](bootstrap/proxmox-host/README.md):
-   install Proxmox, then `ansible-playbook site.yml`. Storage, data disks and
-   the backup job are created here.
-2. **Bridges and firewall:** `stacks/10-network`, then `stacks/15-firewall`:
+1. **Host:** [ansible/proxmox-host/README.md](ansible/proxmox-host/README.md):
+   install Proxmox, then `ansible-playbook site.yml`. The disks'
+   volumes are made here; `terraform/stacks/05-storage` then makes the storages,
+   the data disks and the backup job.
+2. **Bridges and firewall:** `terraform/stacks/10-network`, then `terraform/stacks/15-firewall`:
    the official OPNsense image, `config.xml` generated from
-   `config/homelab.yml` and imported at first boot, then rules, DNS and DHCP
-   over the API ([its README](stacks/15-firewall/README.md)).
+   `terraform/config/homelab.yml` and imported at first boot, then rules, DNS and DHCP
+   over the API by `terraform/stacks/16-firewall-rules`
+   ([its README](terraform/stacks/15-firewall/README.md)).
 3. **Images:** build the desktop, centos-podman and mail
-   images ([images/README.md](images/README.md)); their qcow2 disks go into the host's `local:import/` (each stack's
+   images ([bootc/README.md](bootc/README.md)); their qcow2 disks go into the host's `local:import/` (each stack's
    README).
-4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything
+4. **Desktop:** `terraform/stacks/20-desktop`. This VM is the controller; everything
    after it runs from there.
-5. **runner:** the phone, plugged into the host, and `stacks/50-runner`: the
-   repository's home and its pipelines ([its README](stacks/50-runner/README.md)).
-6. **centos-podman:** `stacks/30-centos-podman`, where the apps run.
-7. **mail:** `stacks/40-mail`, then `stacks/90-dns`
-   ([its README](stacks/40-mail/README.md)).
+5. **runner:** the phone, plugged into the host, and `ansible/telephone`: the
+   repository's home and its pipelines ([its README](ansible/telephone/README.md)).
+6. **centos-podman:** `terraform/stacks/30-centos-podman`, where the apps run.
+7. **mail:** `terraform/stacks/40-mail`, then `terraform/stacks/90-dns`
+   ([its README](terraform/stacks/40-mail/README.md)).
 
 Before the first desktop there is no controller: steps 1-4 run from another
 Linux machine (or from the host itself).
@@ -86,7 +91,7 @@ disk: the checkout, the Terraform states and the secrets survive a rebuilt VM.
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 . .venv/bin/activate
-ansible-galaxy collection install -r bootstrap/proxmox-host/requirements.yml
+ansible-galaxy collection install -r ansible/proxmox-host/requirements.yml
 ```
 
 Terraform connects to Proxmox as `root@pam` (passing a PCI device through by

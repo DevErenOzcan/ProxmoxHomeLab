@@ -1,0 +1,18 @@
+# The image builder's settings (ansible/telephone).
+log:
+  level: info
+runner:
+  capacity: 1
+  timeout: 2h
+  shutdown_timeout: 1m
+  fetch_interval: 2s
+cache:
+  enabled: false
+server:
+  connections:
+    homelab:
+      url: https://{{ runner.hostname }}/
+      uuid: {{ builder_uuid }}
+      token_url: file:/etc/forgejo-builder/token
+      labels:
+        - builder:host
