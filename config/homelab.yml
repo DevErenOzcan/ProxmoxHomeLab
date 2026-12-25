@@ -95,8 +95,9 @@ remote_access:
 
 # --- Runner ---------------------------------------------------------------------
 # Forgejo on an old phone (docs/decisions/0020, stacks/50-runner), on 443 and,
-# for git over SSH, git_ssh_port; for the LAN only. registry_port was the registry mirror's: nothing serves it now,
-# the phone refuses it so that the VMs' images fall back to ghcr.io at once.
+# for git over SSH, git_ssh_port; for the LAN only. registry_port was the
+# registry mirror's: nothing serves it now, the phone refuses it so that the
+# VMs' images fall back to ghcr.io at once.
 #
 # address:  the phone's address in the LAN, outside the DHCP pool.
 # usb:      the phone's USB gadget as the host sees it (lsusb): the host names

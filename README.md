@@ -66,7 +66,7 @@ too, but state and secrets also need a copy **off the laptop**.
 4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything
    after it runs from there.
 5. **runner:** the phone, plugged into the host, and `stacks/50-runner`: the
-   registry mirror and the status checks ([its README](stacks/50-runner/README.md)).
+   repository's home and its pipelines ([its README](stacks/50-runner/README.md)).
 6. **centos-podman:** `stacks/30-centos-podman`, where the apps run.
 7. **mail:** `stacks/40-mail`, then `stacks/90-dns`
    ([its README](stacks/40-mail/README.md)).
@@ -96,6 +96,18 @@ environment, never from a file:
 ```bash
 export PROXMOX_VE_USERNAME=root@pam
 read -rs PROXMOX_VE_PASSWORD && export PROXMOX_VE_PASSWORD
+```
+
+## Where the code lives
+
+In Forgejo on the phone, `https://runner.deverenozcan.com`, reachable from the
+LAN ([0020](docs/decisions/0020-forgejo-on-the-runner.md)). Each push runs
+`.forgejo/workflows`; Forgejo then copies the repository to GitHub, which still
+builds the OS images (`.github/workflows`). Never push to GitHub directly: the
+next copy overwrites it.
+
+```bash
+git clone ssh://git@runner.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
 ```
 
 ## Habits

@@ -17,6 +17,7 @@ is no VM.
 | Port | What | Who |
 |---|---|---|
 | 443 | Forgejo, `https://runner.deverenozcan.com` | the LAN |
+| 2222 | git over SSH, by Forgejo | the LAN |
 | 22 | the phone's SSH, user `redmi`, keys | the LAN |
 | 5000 | refused at once: the registry mirror that was here (0020) | |
 
@@ -43,6 +44,20 @@ Sign up on `https://runner.deverenozcan.com/user/sign_up`, then close it:
 ```bash
 ansible-playbook site.yml
 ```
+
+## The runner
+
+`forgejo-runner.service` takes the jobs labelled `homelab`, two at a time, and
+runs them inside its own container. Its image is built on the phone from
+`files/forgejo-runner/Containerfile`, `requirements.txt` and the playbooks'
+collections: change one, run the playbook, and it is built again (about two
+minutes) and restarted. The playbook also registers it with Forgejo.
+
+## The copy on GitHub
+
+Repository settings, "Mirror settings", a push mirror over SSH: Forgejo makes
+the key pair, its public half is a deploy key with write access on GitHub. Each
+push is copied at once, and everything again every 8 hours.
 
 ## Building from nothing
 
@@ -75,6 +90,8 @@ When the phone is not answering on `10.10.10.20`, from the host:
 | Forgejo's unit and settings | `/etc/containers/systemd/forgejo.container` | `templates/`, git |
 | repositories, database, `app.ini` | `/var/mnt/runnerdata/forgejo/data/` | Forgejo |
 | the key it encrypts with, the certificate | `/var/mnt/runnerdata/forgejo/secrets/` | made on the phone by the playbook |
+| the runner's unit and settings | `/etc/containers/systemd/forgejo-runner.container`, `/var/mnt/runnerdata/forgejo-runner/config/` | `templates/`, git; `token` made on the phone |
+| what its jobs keep (Terraform providers) | `/var/mnt/runnerdata/forgejo-runner/data/` | the jobs |
 | the LAN link | `/etc/systemd/system/runner-link.service` | `templates/`, git |
 | the firewall rules | `/etc/nftables.d/{51_usb_inet,60_runner}.nft` | `templates/`, git |
 
