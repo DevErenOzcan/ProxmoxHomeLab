@@ -72,6 +72,7 @@
     forgejo_registration_open: false
     forgejo_dir: /var/mnt/runnerdata/forgejo
     runner_dir: /var/mnt/runnerdata/forgejo-runner
+    builder_dir: /var/mnt/runnerdata/builder
   handlers:
     - name: Reload nftables
       ansible.builtin.systemd_service:
@@ -87,6 +88,12 @@
     - name: Restart the runner
       ansible.builtin.systemd_service:
         name: forgejo-runner.service
+        state: restarted
+        daemon_reload: true
+
+    - name: Restart the builder
+      ansible.builtin.systemd_service:
+        name: builder.service
         state: restarted
         daemon_reload: true
 
@@ -256,6 +263,124 @@
     - name: The runner running
       ansible.builtin.systemd_service:
         name: forgejo-runner.service
+        state: started
+        daemon_reload: true
+      when: not ansible_check_mode
+
+    # The image builder: templates/builder.service.j2 says why it is apart.
+    # qemu-x86_64 runs the VMs' amd64 programs on this ARM64 phone; its
+    # package registers it with the kernel (binfmt_misc).
+    - name: What building needs
+      ansible.builtin.command: apk add --no-interactive bash git libcap-setcap qemu-x86_64 shadow-subids skopeo
+      register: builder_packages
+      changed_when: "'Installing' in builder_packages.stdout"
+      when: not ansible_check_mode
+
+    - name: The builder's group
+      ansible.builtin.group:
+        name: builder
+        gid: 1002
+
+    - name: The builder's user
+      ansible.builtin.user:
+        name: builder
+        uid: 1002
+        group: builder
+        home: "{{ builder_dir }}"
+        shell: /sbin/nologin
+        password: "!"
+
+    - name: Its range of ids for rootless Podman
+      ansible.builtin.lineinfile:
+        path: "{{ item }}"
+        regexp: "^builder:"
+        line: "builder:200000:65536"
+        create: true
+        mode: "0644"
+      loop: [/etc/subuid, /etc/subgid]
+
+    - name: Its settings' places
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/etc/forgejo-builder, /etc/forgejo-ca]
+
+    - name: Forgejo's certificate for git and the builder
+      ansible.builtin.copy:
+        src: "{{ forgejo_dir }}/secrets/cert.pem"
+        dest: /etc/forgejo-ca/forgejo.pem
+        remote_src: true
+        mode: "0644"
+      when: not ansible_check_mode
+      notify: Restart the builder
+
+    - name: Git trusts it for Forgejo only
+      ansible.builtin.copy:
+        dest: /etc/gitconfig
+        mode: "0644"
+        content: |
+          [http "https://{{ runner.hostname }}/"]
+          	sslCAInfo = /etc/forgejo-ca/forgejo.pem
+
+    # The program out of the runner's image: one static file, one version.
+    - name: The runner's program
+      ansible.builtin.shell: |
+        id=$(podman create --network none localhost/homelab-runner:latest) || exit 1
+        podman cp "$id:/bin/forgejo-runner" /usr/local/bin/forgejo-runner.new
+        podman rm "$id" > /dev/null
+        if cmp -s /usr/local/bin/forgejo-runner.new /usr/local/bin/forgejo-runner; then
+          rm /usr/local/bin/forgejo-runner.new
+        else
+          chmod 0755 /usr/local/bin/forgejo-runner.new
+          mv /usr/local/bin/forgejo-runner.new /usr/local/bin/forgejo-runner
+          echo changed
+        fi
+      register: builder_program
+      changed_when: "'changed' in builder_program.stdout"
+      when: not ansible_check_mode
+      notify: Restart the builder
+
+    - name: The builder's secret
+      ansible.builtin.shell: |
+        umask 077
+        python3 -c 'import secrets; print(secrets.token_hex(20), end="")' > /etc/forgejo-builder/token
+        chown builder:builder /etc/forgejo-builder/token
+      args:
+        creates: /etc/forgejo-builder/token
+
+    - name: The builder registered
+      ansible.builtin.shell: >-
+        podman exec -i forgejo forgejo forgejo-cli actions register
+        --name phone-builder --labels builder --secret-stdin < /etc/forgejo-builder/token
+      register: builder_registered
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: The builder's settings
+      ansible.builtin.template:
+        src: forgejo-builder.yaml.j2
+        dest: /etc/forgejo-builder/config.yaml
+        mode: "0644"
+      vars:
+        builder_uuid: "{{ builder_registered.stdout | trim }}"
+      when: not ansible_check_mode
+      notify: Restart the builder
+
+    - name: The builder's unit
+      ansible.builtin.template:
+        src: builder.service.j2
+        dest: /etc/systemd/system/builder.service
+        mode: "0644"
+      notify: Restart the builder
+
+    - name: Builder changes in effect
+      ansible.builtin.meta: flush_handlers
+
+    - name: The builder running
+      ansible.builtin.systemd_service:
+        name: builder.service
+        enabled: true
         state: started
         daemon_reload: true
       when: not ansible_check_mode

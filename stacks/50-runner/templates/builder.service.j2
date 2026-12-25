@@ -1,0 +1,36 @@
+# Builds container images for Forgejo's jobs labelled "builder"
+# (docs/decisions/0020): a second runner, straight on the phone, as the user
+# "builder" with rootless Podman. Not in a container like the other one: it
+# has to start containers itself. It has no sudo, no secrets of the
+# deployments and nothing of Forgejo's.
+[Unit]
+Description=Forgejo runner that builds images
+Wants=forgejo.service network-online.target
+After=forgejo.service network-online.target
+
+[Service]
+User=builder
+Group=builder
+WorkingDirectory={{ builder_dir }}
+Environment=HOME={{ builder_dir }}
+Environment=XDG_RUNTIME_DIR=/run/builder
+Environment=SSL_CERT_DIR=/etc/ssl/certs:/etc/forgejo-ca
+RuntimeDirectory=builder
+RuntimeDirectoryMode=0700
+# Rootless Podman maps its ids with these two, which need the right to; Nura's
+# package comes without it. As root, at every start: an update removes it.
+ExecStartPre=+/usr/sbin/setcap cap_setuid+ep /usr/bin/newuidmap
+ExecStartPre=+/usr/sbin/setcap cap_setgid+ep /usr/bin/newgidmap
+ExecStart=/usr/local/bin/forgejo-runner daemon --config /etc/forgejo-builder/config.yaml
+Restart=always
+RestartSec=5
+# Podman makes its containers' cgroups below this unit.
+Delegate=yes
+# Behind Forgejo and the deployments, and never all of the memory.
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryMax=3G
+
+[Install]
+WantedBy=multi-user.target
