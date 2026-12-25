@@ -2,6 +2,7 @@
 # (stacks/50-runner) and pushed to ghcr.io as :<short sha>. A change under
 # images/ builds the images it touches, images/common all of them; once a week
 # all are built without the cache, for the base images' and packages' updates.
+# Repeat a failed run from its page: the next push builds only what it touches.
 #
 # :latest is what the VMs install by themselves, with a reboot. It moves only
 # when the repository variable IMAGES_LATEST is "true".
