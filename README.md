@@ -34,7 +34,7 @@ stacks/
   20-desktop/        VM 102, workstation and controller
   30-centos-podman/  VM 110, the apps in the LAN (CentOS + Podman Quadlet)
   40-mail/           VM 120, deverenozcan.com's mail in the DMZ (Postfix, Dovecot, rspamd)
-  50-runner/         the phone (Ansible): registry mirror of ghcr.io and status checks (Zot, Gatus)
+  50-runner/         the phone (Ansible): Forgejo, for the lab's CI/CD
   90-dns/            deverenozcan.com's public DNS records (Cloudflare)
 ```
 

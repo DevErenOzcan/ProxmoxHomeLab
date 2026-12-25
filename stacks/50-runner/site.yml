@@ -1,5 +1,5 @@
 ---
-# The runner phone's desired state (docs/decisions/0017), from this directory
+# The runner phone's desired state (docs/decisions/0017, 0020), from this directory
 # with the venv active:
 #
 #   ansible-playbook site.yml --check --diff
@@ -64,31 +64,24 @@
       changed_when: "'changed' in runner_python.stdout"
       when: not ansible_check_mode
 
-- name: The runner's services
+- name: Forgejo
   hosts: runner
   vars_files: *shared
+  vars:
+    # Open only while the first account, the admin, is made (README.md).
+    forgejo_registration_open: false
+    forgejo_dir: /var/mnt/runnerdata/forgejo
   handlers:
     - name: Reload nftables
       ansible.builtin.systemd_service:
         name: nftables.service
         state: reloaded
-      listen: runner_nftables
-      notify: runner_netavark
 
-    # nftables' reload flushes the whole ruleset, Podman's port forwards with
-    # it.
-    - name: Give Podman its rules back
-      ansible.builtin.command: podman network reload --all
-      listen: runner_netavark
-      changed_when: true
-
-    - name: Restart the services
+    - name: Restart Forgejo
       ansible.builtin.systemd_service:
-        name: "{{ item }}"
+        name: forgejo.service
         state: restarted
         daemon_reload: true
-      loop: [zot.service, gatus.service, caddy.service]
-      listen: runner_restart
 
   tasks:
     - name: Its name
@@ -103,50 +96,92 @@
         masked: true
       loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target]
 
-    - name: Firewall rules for the runner's ports
+    # What ran here before Forgejo (docs/decisions/0017). Their data stays in
+    # /var/mnt/registry and /var/mnt/runnerdata/{caddy,gatus}.
+    - name: The old services stopped
+      ansible.builtin.shell: |
+        if [ -e /etc/containers/systemd/{{ item }}.container ]; then
+          systemctl stop {{ item }}.service && echo changed
+        fi
+      register: runner_old
+      changed_when: "'changed' in runner_old.stdout"
+      loop: [caddy, gatus, zot]
+
+    - name: The old services gone
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/containers/systemd/caddy.container
+        - /etc/containers/systemd/gatus.container
+        - /etc/containers/systemd/zot.container
+        - /etc/caddy
+        - /etc/gatus
+        - /etc/zot
+
+    - name: Firewall rules for the runner's port
       ansible.builtin.template:
         src: "{{ item }}.j2"
         dest: "/etc/nftables.d/{{ item }}"
         mode: "0644"
       loop: [51_usb_inet.nft, 60_runner.nft]
-      notify: runner_nftables
+      notify: Reload nftables
 
-    - name: Where the state lives
+    - name: Where Forgejo's data lives
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ forgejo_dir }}/{{ item }}"
         state: directory
-        mode: "0755"
-      loop:
-        - /var/mnt/runnerdata
-        - /var/mnt/registry
+        owner: "1000"
+        group: "1000"
+        mode: "0700"
+      loop: [data, secrets]
 
-    - name: The services' settings
-      ansible.builtin.copy:
-        src: "files/etc/{{ item }}/"
-        dest: "/etc/{{ item }}/"
+    # Encrypts what Forgejo stores (the Actions secrets among it). Made once,
+    # on the phone; without it they cannot be read again.
+    - name: The key Forgejo encrypts with
+      ansible.builtin.shell: |
+        umask 077
+        python3 -c 'import secrets; print(secrets.token_hex(32), end="")' > {{ forgejo_dir }}/secrets/secret_key
+        chown 1000:1000 {{ forgejo_dir }}/secrets/secret_key
+      args:
+        creates: "{{ forgejo_dir }}/secrets/secret_key"
+
+    # Self-signed, for 825 days. To renew: delete cert.pem, run this again,
+    # restart forgejo.service.
+    - name: The certificate
+      ansible.builtin.command: >-
+        podman run --rm --network none --workdir /out
+        --volume {{ forgejo_dir }}/secrets:/out:Z
+        --entrypoint forgejo codeberg.org/forgejo/forgejo:15.0-rootless
+        cert --host {{ runner.hostname }},{{ runner.address }} --ecdsa-curve P256 --duration 19800h
+      args:
+        creates: "{{ forgejo_dir }}/secrets/cert.pem"
+
+    - name: Forgejo (Quadlet)
+      ansible.builtin.template:
+        src: forgejo.container.j2
+        dest: /etc/containers/systemd/forgejo.container
         mode: "0644"
-        directory_mode: "0755"
-      loop: [zot, gatus, caddy]
-      notify: runner_restart
+      notify: Restart Forgejo
 
-    - name: The services (Quadlet)
-      ansible.builtin.copy:
-        src: files/etc/containers/systemd/
-        dest: /etc/containers/systemd/
-        mode: "0644"
-      register: runner_quadlets
-      notify: runner_restart
+    - name: Changes in effect
+      ansible.builtin.meta: flush_handlers
 
-    - name: Quadlet units generated
+    - name: Forgejo running
       ansible.builtin.systemd_service:
-        daemon_reload: true
-      when: runner_quadlets is changed
-
-    - name: The services running
-      ansible.builtin.systemd_service:
-        name: "{{ item }}"
+        name: forgejo.service
         state: started
-      loop: [zot.service, gatus.service, caddy.service]
+        daemon_reload: true
+      when: not ansible_check_mode
+
+    - name: Forgejo answers
+      ansible.builtin.uri:
+        url: "https://{{ runner.address }}/api/healthz"
+        validate_certs: false
+      register: forgejo_health
+      until: forgejo_health.status == 200
+      retries: 24
+      delay: 5
       when: not ansible_check_mode
 
     - name: Image updates
@@ -154,18 +189,3 @@
         name: podman-auto-update.timer
         enabled: true
         state: started
-
-    # The images trust this CA for the registry only
-    # (images/common/registry-mirror). Copied into the repository: commit it.
-    - name: The CA's root certificate made
-      ansible.builtin.wait_for:
-        path: /var/mnt/runnerdata/caddy/data/caddy/pki/authorities/local/root.crt
-        timeout: 120
-      when: not ansible_check_mode
-
-    - name: The CA's root certificate into the repository
-      ansible.builtin.fetch:
-        src: /var/mnt/runnerdata/caddy/data/caddy/pki/authorities/local/root.crt
-        dest: "../../images/common/registry-mirror/etc/containers/certs.d/{{ runner.hostname }}:{{ runner.registry_port }}/ca.crt"
-        flat: true
-      when: not ansible_check_mode

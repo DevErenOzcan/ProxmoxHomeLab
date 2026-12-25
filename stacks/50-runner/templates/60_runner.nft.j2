@@ -1,9 +1,11 @@
 #!/usr/sbin/nft -f
-# The runner's ports (docs/decisions/0016, 0017). SSH is open by Nura's own
-# 50_sshd.nft. Caddy is on the host network, so these rules see its ports.
+# The runner's ports (docs/decisions/0020). SSH is open by Nura's own
+# 50_sshd.nft. Forgejo is on the host network, so these rules see its port.
 table inet filter {
 	chain input {
-		ip saddr {{ networks.lan.cidr }} tcp dport { 443, {{ runner.registry_port }} } accept comment "runner: status page and registry for the LAN"
-		ip saddr {{ networks.dmz.cidr }} tcp dport {{ runner.registry_port }} accept comment "runner: registry for the DMZ"
+		ip saddr {{ networks.lan.cidr }} tcp dport 443 accept comment "runner: Forgejo for the LAN"
+		# The registry mirror is gone, the VMs' images still ask it first: say
+		# no at once, so that they go on to ghcr.io without waiting.
+		ip saddr { {{ networks.lan.cidr }}, {{ networks.dmz.cidr }} } tcp dport {{ runner.registry_port }} reject with tcp reset comment "runner: no registry mirror"
 	}
 }

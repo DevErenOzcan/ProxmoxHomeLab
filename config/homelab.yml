@@ -94,10 +94,9 @@ remote_access:
         public_key: "77Stwumd8XXDfzgkQ4N/aHjjABmkidfWA0Ym5+JBc20="
 
 # --- Runner ---------------------------------------------------------------------
-# The runner's services on an old phone (docs/decisions/0017, stacks/50-runner).
-# The registry is a read-only mirror of ghcr.io/deverenozcan
-# (stacks/50-runner/files/etc/zot); the DMZ reaches it on registry_port, and
-# nothing else of the LAN. The status page is on 443, for the LAN only.
+# Forgejo on an old phone (docs/decisions/0020, stacks/50-runner), on 443 for
+# the LAN only. registry_port was the registry mirror's: nothing serves it now,
+# the phone refuses it so that the VMs' images fall back to ghcr.io at once.
 #
 # address:  the phone's address in the LAN, outside the DHCP pool.
 # usb:      the phone's USB gadget as the host sees it (lsusb): the host names

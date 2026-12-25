@@ -1,6 +1,7 @@
 # 0017 - The runner on an old phone, centos-podman in the LAN
 
-**Status:** Accepted, 2026-12-20. Supersedes [0016](0016-runner-vm-in-the-lan.md)
+**Status:** Accepted, 2026-12-20; the phone's services replaced by
+[0020](0020-forgejo-on-the-runner.md). Supersedes [0016](0016-runner-vm-in-the-lan.md)
 (where the runner runs) and [0003](0003-apps-podman-quadlet.md) and
 [0013](0013-network-model-2026-12.md) (where `centos-podman` lives).
 
