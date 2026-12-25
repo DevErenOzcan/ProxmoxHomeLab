@@ -22,21 +22,19 @@
       Name={{ runner.link_name }}
   notify: phone_link_udev
 
-# Then phone-link.service puts it into the bridge, whenever it appears. Late
-# (90-) and by the USB IDs: the rename happens in 80-net-setup-link.
-- name: phone_link | No earlier rule of this role
+# Then phone-link.service puts it into the bridge, whenever it appears: the
+# unit is wanted by the interface's device unit, so systemd starts it at boot
+# and on every replug. A udev rule (SYSTEMD_WANTS on ACTION=="add") did this
+# before and missed the boot of 2026-12-25: the add event renames the
+# interface, the rename's "move" event rewrites its udev entry without the
+# rule's property, and the unit never ran.
+- name: phone_link | No udev rule of this role
   ansible.builtin.file:
-    path: /etc/udev/rules.d/70-phone-link.rules
+    path: "{{ item }}"
     state: absent
-
-- name: phone_link | Bridge it when it appears
-  ansible.builtin.copy:
-    dest: /etc/udev/rules.d/90-phone-link.rules
-    mode: "0644"
-    content: |
-      # The runner phone's interface (named by 10-phone-link.link): start
-      # phone-link.service, which puts it into {{ networks.lan.bridge }}.
-      SUBSYSTEM=="net", ACTION=="add", ENV{ID_USB_VENDOR_ID}=="{{ runner.usb.vendor }}", ENV{ID_USB_MODEL_ID}=="{{ runner.usb.product }}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="phone-link.service"
+  loop:
+    - /etc/udev/rules.d/70-phone-link.rules
+    - /etc/udev/rules.d/90-phone-link.rules
   notify: phone_link_udev
 
 - name: phone_link | Install the unit that bridges it
@@ -46,7 +44,7 @@
     content: |
       [Unit]
       Description=The runner phone's USB network as a port of {{ networks.lan.bridge }}
-      # Gone with the cable, back with it (the udev rule wants this unit).
+      # Gone with the cable, back with it (the device unit wants this one).
       BindsTo=sys-subsystem-net-devices-{{ runner.link_name }}.device
       After=sys-subsystem-net-devices-{{ runner.link_name }}.device networking.service
 
@@ -61,11 +59,12 @@
       ExecStop=-/usr/sbin/ip link set {{ runner.link_name }} nomaster
 
       [Install]
-      WantedBy=multi-user.target
+      WantedBy=sys-subsystem-net-devices-{{ runner.link_name }}.device
   register: phone_link_unit
   notify: phone_link_restart
 
-- name: phone_link | Unit known to systemd
+- name: phone_link | Unit known to systemd, started with the interface
   ansible.builtin.systemd_service:
-    daemon_reload: true
-  when: phone_link_unit is changed and not ansible_check_mode
+    name: phone-link.service
+    enabled: true
+    daemon_reload: "{{ phone_link_unit is changed }}"
