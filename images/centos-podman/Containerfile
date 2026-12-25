@@ -6,7 +6,7 @@
 # every 3 minutes and restarts a unit whose tag moved (README.md).
 #
 # Built from the images/ directory: buildah build -f centos-podman/Containerfile images/
-# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/centos-bootc-podman.
+# and pushed to ghcr.io/deverenozcan/centos-bootc-podman (../README.md).
 # =============================================================================
 
 FROM quay.io/centos-bootc/centos-bootc:stream10
@@ -25,9 +25,6 @@ RUN dnf -y install qemu-guest-agent cloud-init firewalld && \
 
 COPY common/files/ /
 COPY centos-podman/files/ /
-# Our own images through the runner's mirror first, ghcr.io if it does not
-# answer (common/registry-mirror, docs/decisions/0016, 0017).
-COPY common/registry-mirror/etc/ /etc/
 
 # Signature enforcement for our own images turns on once the cosign public
 # key is in files/etc/pki/containers/homelab-cosign.pub. Until then a missing

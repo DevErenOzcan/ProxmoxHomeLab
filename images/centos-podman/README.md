@@ -29,21 +29,12 @@ image can run on more than one VM.
 
 ## Publishing an app
 
-The app lives in its own repository and calls the shared release pipeline:
-
-```yaml
-jobs:
-  release:
-    uses: DevErenOzcan/ProxmoxHomeLab/.github/workflows/app-release.yml@main
-    with:
-      image: myapp
-      test: make test
-    secrets: inherit
-```
-
-test → build → `ghcr.io/deverenozcan/myapp:<sha>` → cosign signature →
-approval in the `production` environment → `:prod`. `:<sha>` never moves;
-`:prod` does, and moving it is the deploy.
+The app lives in its own repository, which builds
+`ghcr.io/deverenozcan/myapp:<sha>` and moves `:prod` to it. `:<sha>` never
+moves; `:prod` does, and moving it is the deploy. The pipeline that did this
+for every app was GitHub Actions and is gone
+([0020](../../docs/decisions/0020-forgejo-on-the-runner.md)); its Forgejo
+successor is not written yet.
 
 Once, in this repository, `files/usr/share/containers/systemd/myapp.container`:
 
@@ -75,8 +66,8 @@ journalctl -u podman-auto-update
 
 ### Rolling back
 
-The `app-rollback` workflow points `:prod` back at an earlier `:<sha>`; the
-VM follows within 3 minutes.
+Point `:prod` back at an earlier `:<sha>` (`skopeo copy`); the VM follows
+within 3 minutes.
 
 ### Persistent data
 
@@ -110,9 +101,8 @@ image (without it every pull would fail). To turn it on:
 cosign generate-key-pair
 ```
 
-`cosign.key` and its password become the GitHub secrets `COSIGN_PRIVATE_KEY`
-/ `COSIGN_PASSWORD` (here and in the app repositories); `cosign.pub` is
-committed as `files/etc/pki/containers/homelab-cosign.pub`. From the next
+`cosign.key` and its password go to whatever builds the images, never into git;
+`cosign.pub` is committed as `files/etc/pki/containers/homelab-cosign.pub`. From the next
 image on, an unsigned image does not run on the VM. **Order matters:** signed
 images first, then the key; otherwise the existing unsigned `:prod` tags can
 no longer be pulled.

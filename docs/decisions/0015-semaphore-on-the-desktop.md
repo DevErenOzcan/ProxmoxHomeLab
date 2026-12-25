@@ -1,6 +1,6 @@
 # 0015 - Semaphore UI on the desktop
 
-**Status:** Accepted, 2026-12-17.
+**Status:** Superseded by [0020](0020-forgejo-on-the-runner.md), 2026-12-25.
 
 ## Context
 
@@ -25,7 +25,7 @@ Where it runs:
 ## Decision
 
 Semaphore UI runs on the desktop (VM 102) as a rootless Podman Quadlet of the
-desktop user ([tools/semaphore](../../tools/semaphore/README.md)): image
+desktop user (`tools/semaphore`, removed since): image
 pinned to a version, SQLite in a named volume, listening on
 `127.0.0.1:3000` only, started at boot through linger. The admin password
 and the key store's encryption key are Podman secrets, never files in git.

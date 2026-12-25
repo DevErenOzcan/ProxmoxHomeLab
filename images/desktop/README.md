@@ -91,8 +91,8 @@ sudo systemctl start postgres
 ## Updating
 
 1. Change `images/desktop/` or `images/common/` and push to `main`.
-2. GitHub Actions (`images`) builds the image, signs it and pushes it to
-   `ghcr.io/deverenozcan/bluefin-bootc-desktop` as `:latest` and `:<sha>`.
+2. Build the image and push it to `ghcr.io/deverenozcan/bluefin-bootc-desktop`
+   as `:latest` and `:<sha>` ([by hand for now](../README.md)).
 3. On the VM:
 
    ```bash
@@ -100,7 +100,7 @@ sudo systemctl start postgres
    sudo systemctl reboot
    ```
 
-Bluefin's own updates come the same way: the workflow also runs weekly.
+Bluefin's own updates come the same way: with the next build.
 
 ## Rolling back
 
@@ -118,10 +118,9 @@ menu.
 
 ## Building from nothing
 
-Run the workflow by hand with `qcow2: true`: it builds a bootable qcow2 from
-the image and uploads it as an artifact. User `ubuntu` (UID 1000) comes with
-the controller's SSH key; its password is from the `DESKTOP_PASSWORD_HASH`
-secret (`openssl passwd -6` output), not in the repository.
+Make a bootable qcow2 from the image ([../README.md](../README.md)). User
+`ubuntu` (UID 1000) comes with the controller's SSH key and the password hash
+given there, which is not in the repository.
 
 Put the qcow2 on the host as `/var/lib/vz/import/bluefin-bootc-desktop.qcow2`, then
 [`stacks/20-desktop`](../../stacks/20-desktop/README.md).

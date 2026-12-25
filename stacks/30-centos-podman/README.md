@@ -9,7 +9,7 @@ only the VM:
 - in the LAN (`vmbr2`), `10.10.10.30`, outside the DHCP pool: the apps used
   from home and over the VPN. Nothing that faces the internet runs here
   ([docs/decisions/0017](../../docs/decisions/0017-runner-on-the-phone-apps-in-the-lan.md));
-  it reaches `ghcr.io` like any LAN host, the runner's mirror first
+  it reaches `ghcr.io` like any LAN host
 - identity by cloud-init: address, user `admin`, the controller's SSH key
 - data disks: those with `vm: centos-podman` in `config/homelab.yml` (none yet)
 
@@ -24,7 +24,7 @@ terraform plan
 
 1. The centos-podman image's qcow2 on the host:
    `/var/lib/vz/import/centos-bootc-podman.qcow2`
-   (the images workflow, `qcow2: true`).
+   ([how to make it](../../images/README.md)).
 2. `terraform apply`.
 
 ## SSH from the desktop

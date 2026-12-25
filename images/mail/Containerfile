@@ -8,7 +8,7 @@
 # live on the "mail" data disk (/var/mnt/mail), README.md says what is where.
 #
 # Built from the images/ directory: buildah build -f mail/Containerfile images/
-# CI: .github/workflows/images.yml -> ghcr.io/deverenozcan/centos-bootc-mail.
+# and pushed to ghcr.io/deverenozcan/centos-bootc-mail (../README.md).
 # =============================================================================
 
 FROM quay.io/centos-bootc/centos-bootc:stream10
@@ -41,9 +41,6 @@ RUN dnf -y install epel-release && \
 
 COPY common/files/ /
 COPY mail/files/ /
-# Our own images through the runner VM's mirror: the DMZ cannot reach ghcr.io
-# (common/registry-mirror, docs/decisions/0016).
-COPY common/registry-mirror/etc/ /etc/
 
 # Our settings over the package's main.cf, one `postconf -e` per line
 # (files/etc/postfix/homelab/main.cf).

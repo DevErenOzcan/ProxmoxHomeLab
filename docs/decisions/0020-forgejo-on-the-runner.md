@@ -34,16 +34,20 @@ states, wants 8 GB of RAM.
 - **`.forgejo/workflows/check.yml` is the first pipeline**, on every push: what
   GitHub's `validate` did, without secrets. Plans and applies come next, and
   need a place for the Terraform states.
-- **The OS images stay with GitHub Actions** (`.github/workflows`) until there
-  is a runner for amd64: the phone is ARM64.
+- **No GitHub Actions.** The workflows that built the OS images and released
+  apps are removed. The phone cannot take the images over: it is ARM64, the
+  VMs are amd64. They need an amd64 runner; until then they are built by hand
+  ([images/README.md](../../images/README.md)).
 - **Zot, Gatus and Caddy are gone.**
 
 ## Consequences
 
-- **No registry mirror.** The VMs' images still name it first
-  (`images/common/registry-mirror`); the phone refuses the port at once and
-  they go on to `ghcr.io`, which both VMs reach. The configuration, and the
-  firewall's rule for the DMZ, go when the images are next changed.
+- **No registry mirror.** The VMs run images that still name it first; the
+  phone refuses the port at once and they go on to `ghcr.io`, which both VMs
+  reach. The refusal (`60_runner.nft`) and the firewall's rule for the DMZ go
+  once the VMs run images built without it.
+- **The VMs get no OS updates** until someone builds an image: the weekly
+  build on GitHub was what brought them.
 - **No status checks** until something replaces Gatus.
 - **Jobs share one container.** Whoever can push to a repository here can read
   what another job left in it, so Forgejo is for the owner's repositories.

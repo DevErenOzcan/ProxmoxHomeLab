@@ -48,7 +48,7 @@ Stream 10 bootc like the others ([images/runner](../../images/runner/README.md),
 
 `centos-podman` and `mail` pull `ghcr.io/deverenozcan/*` through the mirror
 first and from `ghcr.io` if it does not answer
-([images/common/registry-mirror](../../images/common/registry-mirror/README.md)).
+(`images/common/registry-mirror`, removed since).
 
 The firewall (feature `runner`, `stacks/15-firewall/opnsense`):
 

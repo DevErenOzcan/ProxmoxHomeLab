@@ -13,8 +13,8 @@ and every VM on it from nothing.
 | [`bootstrap/proxmox-host/`](bootstrap/proxmox-host/README.md) | the Proxmox host's own OS: storage, backups, GPU passthrough, host firewall | Ansible |
 | [`modules/`](modules) | Terraform modules: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
 | [`stacks/`](stacks) | the VMs and bridges, each with its own state; `50-runner` is the phone's playbook | Terraform, Ansible |
-| [`images/`](images) | the VMs' operating systems: bootc images, on ghcr.io and mirrored by the runner | Containerfile, GitHub Actions |
-| [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration; `tools/semaphore` runs Semaphore UI on the desktop | bash, Python |
+| [`images/`](images) | the VMs' operating systems: bootc images, on ghcr.io ([built by hand for now](images/README.md)) | Containerfile |
+| [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration | bash, Python |
 | [`docs/`](docs) | the network map, decision records | |
 
 The rule: **whatever Terraform can do lives in Terraform**; Ansible only
@@ -60,8 +60,8 @@ too, but state and secrets also need a copy **off the laptop**.
    the official OPNsense image, `config.xml` generated from
    `config/homelab.yml` and imported at first boot, then rules, DNS and DHCP
    over the API ([its README](stacks/15-firewall/README.md)).
-3. **Images:** GitHub Actions builds the desktop, centos-podman and mail
-   images; their qcow2 disks go into the host's `local:import/` (each stack's
+3. **Images:** build the desktop, centos-podman and mail
+   images ([images/README.md](images/README.md)); their qcow2 disks go into the host's `local:import/` (each stack's
    README).
 4. **Desktop:** `stacks/20-desktop`. This VM is the controller; everything
    after it runs from there.
@@ -102,9 +102,8 @@ read -rs PROXMOX_VE_PASSWORD && export PROXMOX_VE_PASSWORD
 
 In Forgejo on the phone, `https://runner.deverenozcan.com`, reachable from the
 LAN ([0020](docs/decisions/0020-forgejo-on-the-runner.md)). Each push runs
-`.forgejo/workflows`; Forgejo then copies the repository to GitHub, which still
-builds the OS images (`.github/workflows`). Never push to GitHub directly: the
-next copy overwrites it.
+`.forgejo/workflows`; Forgejo then copies the repository to GitHub, where
+nothing runs. Never push to GitHub directly: the next copy overwrites it.
 
 ```bash
 git clone ssh://git@runner.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git

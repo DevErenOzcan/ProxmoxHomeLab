@@ -38,7 +38,7 @@ the state the last one left. Restarting VM 102 itself is fine.
 1. The host must be ready: `bootstrap/proxmox-host` (GPU passthrough and data
    disks included).
 2. The desktop image's qcow2 on the host: `/var/lib/vz/import/bluefin-bootc-desktop.qcow2`
-   (the images workflow, `qcow2: true`).
+   ([how to make it](../../images/README.md)).
 3. `terraform apply`.
 
 On first boot blank data disks get a filesystem and the homes are created. An
