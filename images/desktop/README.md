@@ -91,8 +91,9 @@ sudo systemctl start postgres
 ## Updating
 
 1. Change `images/desktop/` or `images/common/` and push to `main`.
-2. Build the image and push it to `ghcr.io/deverenozcan/bluefin-bootc-desktop`
-   as `:latest` and `:<sha>` ([by hand for now](../README.md)).
+2. The runner phone builds the image and pushes it to
+   `ghcr.io/deverenozcan/bluefin-bootc-desktop` ([../README.md](../README.md)
+   says when `:latest` moves too).
 3. On the VM:
 
    ```bash
@@ -100,7 +101,7 @@ sudo systemctl start postgres
    sudo systemctl reboot
    ```
 
-Bluefin's own updates come the same way: with the next build.
+Bluefin's own updates come the same way: all images are built weekly.
 
 ## Rolling back
 

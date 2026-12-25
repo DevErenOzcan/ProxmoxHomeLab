@@ -6,11 +6,19 @@
 | `centos-podman` | `centos-bootc-podman` |
 | `mail` | `centos-bootc-mail` |
 
-**Nothing builds them automatically now** (2026-12-25,
-[docs/decisions/0020](../docs/decisions/0020-forgejo-on-the-runner.md)): GitHub
-Actions is gone and the runner phone is ARM64, the VMs are not. Until there is
-an amd64 runner, a change here, and the base images' updates, reach a VM only
-after a build by hand. The commands are the ones the workflow ran.
+The runner phone builds them
+([build-images.yml](../.forgejo/workflows/build-images.yml),
+[docs/decisions/0020](../docs/decisions/0020-forgejo-on-the-runner.md)): the
+ones a push to `main` touches, and all of them on Mondays without the cache,
+for the base images' updates. Two settings of the repository in Forgejo,
+under "Actions", decide how far an image goes:
+
+| Setting | Without it | With it |
+|---|---|---|
+| secret `GHCR_TOKEN`: a GitHub token (classic) with `write:packages` | the image stays on the phone | pushed as `:<short sha>` |
+| variable `IMAGES_LATEST` = `true` | `:latest` stays where it is, no VM changes | `:latest` moves too, and the VMs follow |
+
+## By hand
 
 On an amd64 Linux machine with room (the desktop image unpacks to well over
 10 GB), from the repository's root, for example for `mail`:

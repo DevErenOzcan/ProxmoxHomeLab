@@ -35,9 +35,15 @@ states, wants 8 GB of RAM.
   GitHub's `validate` did, without secrets. Plans and applies come next, and
   need a place for the Terraform states.
 - **No GitHub Actions.** The workflows that built the OS images and released
-  apps are removed. The phone cannot take the images over: it is ARM64, the
-  VMs are amd64. They need an amd64 runner; until then they are built by hand
-  ([images/README.md](../../images/README.md)).
+  apps are removed.
+- **The phone builds the OS images too.** It is ARM64 and the VMs are amd64,
+  so the builds' programs run under qemu: 4 to 10 minutes an image, where
+  GitHub took 3 to 5. A build VM would have cost the host 4 GB of RAM, and the
+  desktop is not always on.
+- **Builds have a runner of their own** (`builder.service`), outside a
+  container because it starts containers itself: an unprivileged user with
+  rootless Podman, at low priority, with at most 3 GB of RAM. A build stops
+  when the phone reaches 80 degrees C.
 - **Zot, Gatus and Caddy are gone.**
 
 ## Consequences
@@ -46,8 +52,11 @@ states, wants 8 GB of RAM.
   phone refuses the port at once and they go on to `ghcr.io`, which both VMs
   reach. The refusal (`60_runner.nft`) and the firewall's rule for the DMZ go
   once the VMs run images built without it.
-- **The VMs get no OS updates** until someone builds an image: the weekly
-  build on GitHub was what brought them.
+- **The VMs get no OS updates** until `GHCR_TOKEN` and `IMAGES_LATEST` are set
+  ([images/README.md](../../images/README.md)). `IMAGES_LATEST` waits until a
+  VM has booted an image built on the phone.
+- **The images are not signed.** They were not on GitHub either: there is no key
+  yet.
 - **No status checks** until something replaces Gatus.
 - **Jobs share one container.** Whoever can push to a repository here can read
   what another job left in it, so Forgejo is for the owner's repositories.

@@ -6,8 +6,8 @@
 #   tools/build-image.sh <name> <tag> [--fresh]
 #
 # --fresh ignores the layer cache, so that dnf looks for updates again.
-# Stops when the machine gets hotter than MAX_TEMP (80 degrees C): the phone
-# has no fan and sits on a full battery.
+# Stops, with exit code 3, when the machine reaches MAX_TEMP (80 degrees C):
+# the phone has no fan and sits on a full battery.
 set -euo pipefail
 
 name=${1:?image, a directory under images/}
@@ -43,7 +43,7 @@ while kill -0 "$build" 2>/dev/null; do
         echo "stopped: $now degrees C, the limit is $max_temp" >&2
         kill "$build"
         wait "$build" || true
-        exit 1
+        exit 3
     fi
     sleep 5
 done

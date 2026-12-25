@@ -76,21 +76,35 @@ jobs:
           echo "images=$images" >> "$FORGEJO_OUTPUT"
           echo "tag=$(git rev-parse HEAD | cut -c1-7)" >> "$FORGEJO_OUTPUT"
 
+      # Package mirrors fail now and then, so each image gets a second try, and
+      # one that fails does not keep the others back. Heat ends it all.
       - name: Build
+        id: build
         env:
           IMAGES: ${{ steps.which.outputs.images }}
           TAG: ${{ steps.which.outputs.tag }}
           FRESH: ${{ (forge.event_name == 'schedule' || inputs.fresh) && '--fresh' || '' }}
         run: |
+          built=""
+          failed=""
           for i in $IMAGES; do
-            echo "== $i"
-            tools/build-image.sh "$i" "$TAG" $FRESH
+            for try in 1 2; do
+              echo "== $i, try $try"
+              code=0
+              tools/build-image.sh "$i" "$TAG" $FRESH || code=$?
+              if [ "$code" = 0 ]; then built="$built $i"; break; fi
+              if [ "$code" = 3 ]; then failed="$failed $i"; break 2; fi
+              if [ "$try" = 2 ]; then failed="$failed $i"; else sleep 120; fi
+            done
           done
+          echo "built=$built" >> "$FORGEJO_OUTPUT"
+          echo "built:$built"
+          if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
 
       - name: Push
-        if: env.GHCR_TOKEN != ''
+        if: always() && env.GHCR_TOKEN != '' && steps.build.outputs.built != ''
         env:
-          IMAGES: ${{ steps.which.outputs.images }}
+          IMAGES: ${{ steps.build.outputs.built }}
           TAG: ${{ steps.which.outputs.tag }}
           LATEST: ${{ vars.IMAGES_LATEST }}
         run: |

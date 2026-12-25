@@ -13,7 +13,7 @@ and every VM on it from nothing.
 | [`bootstrap/proxmox-host/`](bootstrap/proxmox-host/README.md) | the Proxmox host's own OS: storage, backups, GPU passthrough, host firewall | Ansible |
 | [`modules/`](modules) | Terraform modules: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
 | [`stacks/`](stacks) | the VMs and bridges, each with its own state; `50-runner` is the phone's playbook | Terraform, Ansible |
-| [`images/`](images) | the VMs' operating systems: bootc images, on ghcr.io ([built by hand for now](images/README.md)) | Containerfile |
+| [`images/`](images) | the VMs' operating systems: bootc images, on ghcr.io ([built by the runner](images/README.md)) | Containerfile |
 | [`tools/`](tools) | small commands run by hand on the host or the controller; `tools/opnsense` builds the firewall's first-boot configuration | bash, Python |
 | [`docs/`](docs) | the network map, decision records | |
 

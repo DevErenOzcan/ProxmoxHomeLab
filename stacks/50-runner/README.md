@@ -53,6 +53,18 @@ runs them inside its own container. Its image is built on the phone from
 collections: change one, run the playbook, and it is built again (about two
 minutes) and restarted. The playbook also registers it with Forgejo.
 
+## The image builder
+
+`builder.service` is a second runner, for the jobs labelled `builder`: it
+builds the VMs' OS images ([images/README.md](../../images/README.md)), one job
+at a time. It runs straight on the phone as the user `builder`, with rootless
+Podman and `qemu-x86_64` for the images' amd64 programs. Its layers are the
+cache; what is older than two weeks is removed after each build.
+
+```bash
+sudo journalctl -u builder -f
+```
+
 ## The copy on GitHub
 
 Repository settings, "Mirror settings", a push mirror over SSH: Forgejo makes
@@ -92,6 +104,8 @@ When the phone is not answering on `10.10.10.20`, from the host:
 | the key it encrypts with, the certificate | `/var/mnt/runnerdata/forgejo/secrets/` | made on the phone by the playbook |
 | the runner's unit and settings | `/etc/containers/systemd/forgejo-runner.container`, `/var/mnt/runnerdata/forgejo-runner/config/` | `templates/`, git; `token` made on the phone |
 | what its jobs keep (Terraform providers) | `/var/mnt/runnerdata/forgejo-runner/data/` | the jobs |
+| the builder's unit and settings | `/etc/systemd/system/builder.service`, `/etc/forgejo-builder/` | `templates/`, git; `token` made on the phone |
+| the builder's images and layers | `/var/mnt/runnerdata/builder/` | the builds |
 | the LAN link | `/etc/systemd/system/runner-link.service` | `templates/`, git |
 | the firewall rules | `/etc/nftables.d/{51_usb_inet,60_runner}.nft` | `templates/`, git |
 
