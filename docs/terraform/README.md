@@ -23,7 +23,7 @@ flowchart LR
 | `05-storage` | Proxmox's storages, the data disks, the nightly backup job | Forgejo | phone |
 | [`10-network`](10-network.md) | bridges `vmbr1`-`vmbr3` | controller | none yet: import first |
 | [`15-firewall`](15-firewall.md) | VM 100, OPNsense; how remote access works | controller | none yet: import first |
-| [`16-firewall-rules`](16-firewall-rules.md) | what OPNsense does: aliases, rules, NAT, WireGuard, DNS, DHCP | controller | controller |
+| [`16-firewall-rules`](16-firewall-rules.md) | what OPNsense does: aliases, rules, NAT, WireGuard, DNS, DHCP | Forgejo | phone |
 | [`20-desktop`](20-desktop.md) | VM 102, workstation and controller | controller, `root@pam` | none yet: import first |
 | [`30-centos-podman`](30-centos-podman.md) | VM 110, the apps in the LAN | Forgejo | phone |
 | [`40-mail`](40-mail.md) | VM 120, the mail server in the DMZ | Forgejo | phone |

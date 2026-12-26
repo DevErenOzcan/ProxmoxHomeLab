@@ -3,11 +3,12 @@
 # button, so re-running the apply job is the approval: it is skipped the first
 # time, and makes exactly the plan that was shown when it is run again.
 #
-# Not here yet: 10-network, 15-firewall and 20-desktop (to be imported) and
-# 16-firewall-rules (needs a new API key and a way to the firewall's API).
+# Not here yet: 10-network, 15-firewall and 20-desktop (to be imported).
 #
 # Secrets of the repository: PROXMOX_API_TOKEN_ID (terraform@pam!<name>) and
-# PROXMOX_API_TOKEN_SECRET, a token that is not root's.
+# PROXMOX_API_TOKEN_SECRET, a token that is not root's; OPNSENSE_API_KEY and
+# OPNSENSE_API_SECRET, of the firewall's user terraform;
+# WIREGUARD_PRIVATE_KEY, once the VPN has a key pair (homelab.yml).
 name: terraform-apply
 
 on:
@@ -21,6 +22,7 @@ on:
         options:
           - all stacks
           - 05-storage
+          - 16-firewall-rules
           - 30-centos-podman
           - 40-mail
 
@@ -31,10 +33,13 @@ concurrency:
 
 env:
   # In the order they are applied.
-  STACKS: ${{ inputs.stack == 'all stacks' && '05-storage 30-centos-podman 40-mail' || inputs.stack }}
+  STACKS: ${{ inputs.stack == 'all stacks' && '05-storage 16-firewall-rules 30-centos-podman 40-mail' || inputs.stack }}
   # Next to the states: a plan can hold the same secrets.
   PLANS: /var/mnt/terraform-state/plans
   PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_API_TOKEN_ID }}=${{ secrets.PROXMOX_API_TOKEN_SECRET }}
+  OPNSENSE_API_KEY: ${{ secrets.OPNSENSE_API_KEY }}
+  OPNSENSE_API_SECRET: ${{ secrets.OPNSENSE_API_SECRET }}
+  TF_VAR_wireguard_private_key: ${{ secrets.WIREGUARD_PRIVATE_KEY }}
 
 jobs:
   plan:

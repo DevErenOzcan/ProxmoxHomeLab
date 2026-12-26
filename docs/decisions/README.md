@@ -28,3 +28,4 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0020](0020-forgejo-on-the-runner.md) | Forgejo on the runner, and nothing else | Accepted |
 | [0021](0021-terraform-or-ansible.md) | Terraform for what has an API, Ansible for the host's and the phone's own OS | Accepted |
 | [0022](0022-public-dns-by-hand.md) | Public DNS by hand, in Cloudflare | Accepted |
+| [0023](0023-firewall-rules-from-forgejo.md) | The firewall's rules from Forgejo | Accepted |

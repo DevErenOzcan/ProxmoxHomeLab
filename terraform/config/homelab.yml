@@ -8,6 +8,12 @@
 
 domain: deverenozcan.com
 
+# Names for the lab only, <name>.<local_domain>, answered by the firewall
+# (terraform/stacks/16-firewall-rules, services.tf). .internal is reserved for
+# private networks. Not .local: that is mDNS, and most devices never ask a DNS
+# server for it.
+local_domain: deverenozcan.internal
+
 proxmox:
   node: pve
   address: 192.168.1.200
@@ -75,6 +81,9 @@ networks:
 # The home router forwards UDP <port> to the firewall's WAN address
 # (vms.firewall.address); that one step is outside this repository.
 #
+# public_key: the firewall's own, its private half is the secret
+# WIREGUARD_PRIVATE_KEY in Forgejo. Empty: no tunnel is made.
+#
 # peers: one entry per device. public_key is the device's own WireGuard
 # public key (never its private key; that stays on the device). A peer with
 # an empty public_key is skipped, so a device can be listed before its key
@@ -84,14 +93,16 @@ remote_access:
     port: 51820
     cidr: 10.10.30.0/24
     address: 10.10.30.1
+    public_key: ""
     peers:
       - name: work-laptop
         address: 10.10.30.2
         public_key: "KtPG5S4sEHREvQlIBgOpdDq49BlWOIxjLzv+0ROt+RM="
       # The VPN panel's WireGuard container (split tunnel, wg + ip only).
+      # Its old key pair leaked: it needs a new one.
       - name: vpn-panel
         address: 10.10.30.3
-        public_key: "77Stwumd8XXDfzgkQ4N/aHjjABmkidfWA0Ym5+JBc20="
+        public_key: ""
 
 # --- Runner ---------------------------------------------------------------------
 # Forgejo on an old phone (docs/decisions/0020, ansible/telephone), on 443 and,

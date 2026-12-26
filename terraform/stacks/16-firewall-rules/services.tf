@@ -1,8 +1,12 @@
 # --- WireGuard: remote access (docs/decisions/0013) --------------------------
 
 locals {
+  # No instance and no peers until the firewall's own key pair exists: the
+  # public half in homelab.yml, the private one a secret in Forgejo.
+  wg_on = local.wg.public_key != ""
+
   # The rest wait for their device's key.
-  wg_peers = { for p in local.wg.peers : p.name => p if try(p.public_key, "") != "" && try(p.public_key, null) != null }
+  wg_peers = { for p in local.wg.peers : p.name => p if local.wg_on && p.public_key != "" }
 }
 
 resource "opnsense_wireguard_settings" "this" {
@@ -18,11 +22,13 @@ resource "opnsense_wireguard_client" "peer" {
 }
 
 resource "opnsense_wireguard_server" "homelab" {
+  count = local.wg_on ? 1 : 0
+
   name           = "homelab"
   port           = local.wg.port
   tunnel_address = ["${local.wg.address}/${split("/", local.wg.cidr)[1]}"]
-  private_key    = var.wireguard_key.private_key
-  public_key     = var.wireguard_key.public_key
+  private_key    = var.wireguard_private_key
+  public_key     = local.wg.public_key
   mtu            = 1420
   peers          = [for p in opnsense_wireguard_client.peer : p.id]
 }
@@ -52,6 +58,29 @@ resource "opnsense_unbound_host_override" "runner" {
   domain      = join(".", slice(split(".", local.runner.hostname), 1, length(split(".", local.runner.hostname))))
   server      = local.runner.address
   description = "The runner (the phone): registry mirror and status page"
+}
+
+# One name per machine or app, for the lab only: <name>.deverenozcan.internal.
+# An app on centos-podman gets a line of its own, with that VM's address. The
+# firewall's web UI also has to be told its name (docs/dns.md).
+locals {
+  local_names = {
+    forgejo = local.runner.address
+    mail    = local.vms.mail.address
+    pve     = local.net.mgmt.host_address
+    fw      = local.net.lan.gateway
+    desktop = local.vms.desktop.address
+    podman  = local.vms["centos-podman"].address
+  }
+}
+
+resource "opnsense_unbound_host_override" "local" {
+  for_each = local.local_names
+
+  hostname    = each.key
+  domain      = module.globals.local_domain
+  server      = each.value
+  description = "Only inside the lab"
 }
 
 # --- DHCP: Dnsmasq, on the segments with a pool in homelab.yml ---------------

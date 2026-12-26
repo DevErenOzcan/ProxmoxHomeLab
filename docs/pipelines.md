@@ -11,7 +11,7 @@ flowchart LR
 
   manual1(["by hand"]) --> apply["terraform-apply<br/>plan, approval, apply"]
   forgejo -.-> apply
-  apply --> pve["Proxmox"]
+  apply --> pve["Proxmox · OPNsense"]
 
   forgejo -->|"bootc/** · Mondays"| build["bootc-build"]
   build --> reg[("Forgejo registry")]
@@ -32,8 +32,8 @@ jobs in its own container, `build-agent` builds with rootless Podman and
 
 ## Terraform plan and apply
 
-`05-storage`, `30-centos-podman` and `40-mail` are planned and applied
-by the phone, not from the controller. A push changes nothing:
+`05-storage`, `16-firewall-rules`, `30-centos-podman` and `40-mail` are planned
+and applied by the phone, not from the controller. A push changes nothing:
 **terraform-apply** is started by hand, from the Actions page, for one stack or
 all of them.
 
@@ -50,8 +50,10 @@ Their states are on the phone, `/var/mnt/runnerdata/terraform-state`; on the
 controller `terraform plan` stops there with "Error acquiring the state lock".
 The pipeline needs secrets in Forgejo's repository settings:
 `PROXMOX_API_TOKEN_ID` (`terraform@pam!terraform_api`) with
-`PROXMOX_API_TOKEN_SECRET`. The token has a role of
-its own instead of root's password; only `20-desktop` needs that, for the GPU.
+`PROXMOX_API_TOKEN_SECRET`, and `OPNSENSE_API_KEY` with `OPNSENSE_API_SECRET`
+([whose](terraform/16-firewall-rules.md#the-api-key)). The Proxmox token has a
+role of its own instead of root's password; only `20-desktop` needs that, for
+the GPU.
 
 - **A new data disk** (`05-storage`) is made over SSH to the host, which the
   phone has no key for: that apply fails there until it has.

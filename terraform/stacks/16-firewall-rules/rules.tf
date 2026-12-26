@@ -64,7 +64,8 @@ locals {
     # the default deny; its replies to the desktop pass by state.
 
     # ---- LAN -----------------------------------------------------------------
-    # With anti-lockout off (config.xml), the only LAN device that reaches the GUI.
+    # With anti-lockout off (config.xml), only the desktop and the runner reach
+    # the GUI.
     lan_admin = {
       description = "Desktop may reach this firewall's web UI and SSH"
       interface   = local.net.lan.if
@@ -73,6 +74,18 @@ locals {
       source      = "DESKTOP"
       destination = local.net.lan.gateway
       port        = "FW_ADMIN_PORTS"
+    }
+
+    # The pipelines apply this stack over the API (docs/decisions/0023). 443
+    # only - SSH stays the desktop's.
+    lan_runner_firewall = {
+      description = "Runner may reach this firewall's API"
+      interface   = local.net.lan.if
+      sequence    = 12
+      protocol    = "TCP"
+      source      = "RUNNER"
+      destination = local.net.lan.gateway
+      port        = "443"
     }
 
     lan_host = {

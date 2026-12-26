@@ -125,7 +125,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | everything rebuilt from git | this repository, the image registry | rebuild it |
 | 2 | home directories, app data, mail | data disks on `vmdata` | **restore from backup** |
-| 3 | Terraform state and secrets | states of 05, 30, 40 on the phone, the rest on the controller; never in git | needs a copy by hand |
+| 3 | Terraform state and secrets | states of 05, 16, 30, 40 on the phone, the rest on the controller; never in git | needs a copy by hand |
 
 Class 2 is backed up every night to the `backup` storage, on the other NVMe
 than the data ([0005](decisions/0005-backup-layout.md));

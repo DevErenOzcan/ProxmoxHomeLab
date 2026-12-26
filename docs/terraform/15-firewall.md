@@ -48,9 +48,9 @@ terraform import module.firewall.proxmox_virtual_environment_vm.this pve/100
 ```
 
 The plan then also shows the image download (harmless: the file is only
-used when a VM is created). `16-firewall-rules` needs an API key on the running
-firewall: create one under System > Access > Users and put it in
-`16-firewall-rules/.generated/api.env`.
+used when a VM is created). `16-firewall-rules` needs an API key of
+the firewall's user `terraform`, as secrets in Forgejo
+([how](16-firewall-rules.md#the-api-key)).
 
 ## Remote access (WireGuard)
 
@@ -90,7 +90,7 @@ and source NAT are written by `16-firewall-rules`.
    DNS = 1.1.1.1
 
    [Peer]
-   PublicKey = <public_key from 16-firewall-rules/.generated/wireguard-server.json>
+   PublicKey = <remote_access.wireguard.public_key in homelab.yml>
    Endpoint = <the home's public address>:51820
    AllowedIPs = 0.0.0.0/0
    PersistentKeepalive = 25
@@ -104,11 +104,9 @@ host (`10.10.1.2`), the firewall and the DMZ.
 
 ### Good to know
 
-- The instance's key pair is in
-  `16-firewall-rules/.generated/wireguard-server.json` on the
-  controller (git-ignored), made once
-  ([`16-firewall-rules`](16-firewall-rules.md)). Keep a copy with `api.env`: with it, a rebuilt firewall gets the
-  same key and no device has to change.
+- The instance's private key is the secret `WIREGUARD_PRIVATE_KEY` in Forgejo,
+  its public half is in `homelab.yml`. While that is empty there is no tunnel.
+  A rebuilt firewall gets the same pair and no device has to change.
 - When VM 100 is down, there is no way in.
 - The public address can change; until a DDNS name exists, update the
   device's `Endpoint` by hand.
