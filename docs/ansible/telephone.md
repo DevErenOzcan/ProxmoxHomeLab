@@ -13,12 +13,12 @@ API, so Ansible sets it up, over SSH.
   a postmarketOS build: Alpine with systemd and Podman
 - plugged into the host's USB port `1-1.1`; its USB network is a port of the
   LAN bridge (`ansible/proxmox-host`, role `phone_link`)
-- `10.10.10.20`, outside the DHCP pool, `runner.deverenozcan.com` inside;
+- `10.10.10.20`, outside the DHCP pool, `git.deverenozcan.com` inside;
   `172.16.42.1` stays on the link for recovery
 
 | Port | What | Who |
 |---|---|---|
-| 443 | Forgejo, `https://runner.deverenozcan.com` | the LAN |
+| 443 | Forgejo; browsers come through Traefik, `https://forgejo.deverenozcan.com` ([0024](../decisions/0024-traefik-on-centos-podman.md)) | the LAN |
 | 2222 | git over SSH, by Forgejo | the LAN |
 | 22 | the phone's SSH, user `redmi`, keys | the LAN |
 | 5000 | refused at once: the registry mirror that was here (0020) | |
@@ -46,7 +46,7 @@ only for that:
 ansible-playbook site.yml -e '{"forgejo_registration_open": true}'
 ```
 
-Sign up on `https://runner.deverenozcan.com/user/sign_up`, then close it:
+Sign up on `https://10.10.10.20/user/sign_up`, then close it:
 
 ```bash
 ansible-playbook site.yml
@@ -94,8 +94,8 @@ push is copied at once, and everything again every 8 hours.
    stops at Python, which needs the internet.
 4. Plug the phone into the host's port `1-1.1` (not passed to any VM) and run
    the host's `ansible-playbook site.yml --tags phone` in `ansible/proxmox-host`.
-5. The firewall (`terraform/stacks/16-firewall-rules`): the name
-   `runner.deverenozcan.com`.
+5. The firewall (`terraform/stacks/16-firewall-rules`): the names
+   `git.deverenozcan.com` and `forgejo.deverenozcan.com`.
 6. `ansible-playbook site.yml`: Python and Forgejo, with "The
    first account" above.
 
@@ -123,8 +123,8 @@ None of it is backed up. Losing the Terraform states means importing
 everything again; losing `secrets/secret_key` makes the secrets stored
 in Forgejo unreadable.
 
-The certificate is self-signed, for 825 days: browsers warn once. To renew
-it, delete `cert.pem`, run the playbook and restart
+Forgejo's own certificate is self-signed, for 825 days: only the pipelines and
+Traefik see it. To renew it, delete `cert.pem`, run the playbook and restart
 `forgejo.service`.
 
 ## The phone itself

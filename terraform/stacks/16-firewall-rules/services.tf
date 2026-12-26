@@ -62,29 +62,25 @@ resource "opnsense_unbound_host_override" "mail" {
   description = "The mail server, from inside"
 }
 
-# Only inside: it has no public name.
-resource "opnsense_unbound_host_override" "runner" {
-  hostname    = split(".", local.runner.hostname)[0]
-  domain      = join(".", slice(split(".", local.runner.hostname), 1, length(split(".", local.runner.hostname))))
-  server      = local.runner.address
-  description = "The runner (the phone): registry mirror and status page"
-}
-
 # One name per machine or app: <name>.deverenozcan.com, written here and not in
-# Cloudflare, so only the lab can look it up. An app on centos-podman gets a
-# line of its own, with that VM's address. The mail server's is above.
+# Cloudflare, so only the lab can look it up. The mail server's is above.
 locals {
-  local_names = {
-    forgejo = local.runner.address
-    pve     = local.net.mgmt.host_address
-    fw      = local.net.lan.gateway
+  # Web pages, through Traefik on centos-podman (docs/decisions/0024): each has
+  # its route in bootc/centos-podman/files/etc/traefik/routes.yml.
+  web_names = {
+    for name in ["forgejo", "fw", "pve"] : name => local.vms["centos-podman"].address
+  }
+
+  # The machines themselves.
+  machine_names = {
+    git     = local.runner.address # git over SSH
     desktop = local.vms.desktop.address
     podman  = local.vms["centos-podman"].address
   }
 }
 
 resource "opnsense_unbound_host_override" "local" {
-  for_each = local.local_names
+  for_each = merge(local.web_names, local.machine_names)
 
   hostname    = each.key
   domain      = module.globals.domain
@@ -93,7 +89,7 @@ resource "opnsense_unbound_host_override" "local" {
 }
 
 # Unbound gives the firewall's own name the address of every interface, and a
-# machine may reach only one of them: the name fw above is the only answer.
+# machine may reach only one of them: the names above are the only answers.
 resource "opnsense_unbound_settings" "this" {
   general = {
     enabled                  = true

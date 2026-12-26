@@ -1,0 +1,41 @@
+# Traefik's own settings; what it serves is in routes.yml
+# (docs/decisions/0024).
+global:
+  checkNewVersion: false
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: ":443"
+    # No limit on how long an upload takes: ISO files go to Proxmox this way.
+    transport:
+      respondingTimeouts:
+        readTimeout: 0
+    # Every route gets this one certificate: a new name needs none of its own.
+    http:
+      tls:
+        certResolver: letsencrypt
+        domains:
+          - main: "*.deverenozcan.com"
+
+# Let's Encrypt checks a TXT record that Traefik puts in Cloudflare, so the
+# names need no public address. Renewed 30 days before it runs out.
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      storage: /acme/acme.json
+      dnsChallenge:
+        provider: cloudflare
+
+providers:
+  file:
+    filename: /etc/traefik/routes.yml
+
+# For the container's health check; not published.
+ping: {}

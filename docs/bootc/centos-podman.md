@@ -8,7 +8,7 @@ are two layers, changing at different speeds:
 
 | Layer | What | How it arrives |
 |---|---|---|
-| Platform | this image: CentOS Stream 10 bootc, Podman, Caddy, firewalld, the Quadlet files | git → CI → `bootc upgrade` + reboot (rarely) |
+| Platform | this image: CentOS Stream 10 bootc, Podman, Traefik, firewalld, the Quadlet files | git → CI → `bootc upgrade` + reboot (rarely) |
 | Apps | each app's own container image | app repo CI → `:prod` tag → `podman auto-update`, **no reboot** |
 
 ## Files
@@ -17,8 +17,9 @@ are two layers, changing at different speeds:
 |---|---|
 | `Containerfile` | base image, guest agent, cloud-init, firewalld, zram |
 | `files/usr/share/containers/systemd/apps.network` | the network every app shares |
-| `files/usr/share/containers/systemd/caddy.container` | the only container publishing ports: 80/443, routing by hostname |
-| `files/etc/caddy/Caddyfile` | the routes |
+| `files/usr/share/containers/systemd/traefik.container` | the only container publishing ports: 80/443, routing by hostname ([0024](../decisions/0024-traefik-on-centos-podman.md)) |
+| `files/etc/traefik/traefik.yml` | its settings, the certificate among them |
+| `files/etc/traefik/routes.yml` | which name leads where: the apps, and Forgejo, Proxmox and OPNsense |
 | `files/usr/share/containers/systemd/hello.container` | an example app, and the pattern for every real one |
 | `files/usr/lib/systemd/system/podman-auto-update.timer.d/` | auto-update **every 3 minutes** instead of daily |
 | `files/etc/firewalld/zones/public.xml` | HTTP(S) for everyone, SSH only from the LAN and the controller |
@@ -28,6 +29,44 @@ are two layers, changing at different speeds:
 The VM's identity (IP, user, SSH key) is not in the image but in Terraform's
 cloud-init ([`terraform/stacks/30-centos-podman`](../terraform/30-centos-podman.md)): the same
 image can run on more than one VM.
+
+## First boot
+
+Once per VM: three things that are not in git, from the desktop with
+`ssh admin@10.10.10.30`.
+
+1. **The Cloudflare token**, for the certificate. In Cloudflare: My Profile >
+   API Tokens > Create Token, "Edit zone DNS", the zone `deverenozcan.com` only.
+   Traefik does not start without it.
+
+   ```bash
+   read -rsp 'Token: ' t; printf %s "$t" | sudo podman secret create --replace cloudflare-dns-token -; unset t
+   ```
+
+2. **The right to pull the OS image.** In Forgejo: Settings > Applications, a
+   token with `package: read` only; it is the password here.
+
+   ```bash
+   sudo podman login --authfile /etc/ostree/auth.json -u eren.ozcan forgejo.deverenozcan.com
+   ```
+
+3. **Forgejo's registry instead of the image the VM was made from**, then a
+   reboot:
+
+   ```bash
+   sudo bootc switch forgejo.deverenozcan.com/eren.ozcan/homelab-centos-podman:latest
+   ```
+
+Before Traefik runs there, 2 and 3 have to go straight to the phone, which has
+only its own certificate. Until the first reboot:
+
+```bash
+echo '10.10.10.20 forgejo.deverenozcan.com' | sudo tee -a /etc/hosts
+sudo mkdir -p /etc/containers/certs.d/forgejo.deverenozcan.com
+ssh redmi@10.10.10.20 cat /etc/forgejo-ca/forgejo.pem | ssh admin@10.10.10.30 sudo tee /etc/containers/certs.d/forgejo.deverenozcan.com/ca.crt   # from the desktop
+```
+
+Afterwards remove both again.
 
 ## Publishing an app
 
@@ -50,7 +89,8 @@ Notify=healthy
 AutoUpdate=registry
 ```
 
-and a site block in the `Caddyfile`. That is a platform change (image,
+a router and a service in `routes.yml`, and the name in the firewall's DNS
+([dns.md](../dns.md#names-in-the-lab)). That is a platform change (image,
 reboot); every later version is only `:prod` moving.
 
 ### How auto-update works
@@ -108,15 +148,3 @@ cosign generate-key-pair
 image on, an unsigned image does not run on the VM. **Order matters:** signed
 images first, then the key; otherwise the existing unsigned `:prod` tags can
 no longer be pulled.
-
-## Package renamed (2026-12-17)
-
-The image used to be published as `ghcr.io/deverenozcan/homelab-centos-podman`,
-and for a few hours on 2026-12-17 as `centos-bootc-podman-server`; it is now
-`ghcr.io/deverenozcan/centos-bootc-podman`. A VM made before the rename keeps
-following the old name, which no longer gets builds: once the first
-`centos-bootc-podman` build is on ghcr.io, move it over once, then reboot.
-
-```bash
-sudo bootc switch ghcr.io/deverenozcan/centos-bootc-podman:latest
-```

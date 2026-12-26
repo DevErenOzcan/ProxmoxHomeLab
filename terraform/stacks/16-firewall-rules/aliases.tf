@@ -68,6 +68,11 @@ locals {
       content     = [local.runner.address]
       description = "The runner, an old phone in the LAN: registry mirror and status checks (docs/decisions/0017)"
     }
+    PODMAN = {
+      type        = "host"
+      content     = [local.vms["centos-podman"].address]
+      description = "VM 110, the apps and Traefik in front of the lab's web pages (docs/decisions/0024)"
+    }
     RUNNER_CHECK_PORTS = {
       type        = "port"
       content     = local.mail_ports

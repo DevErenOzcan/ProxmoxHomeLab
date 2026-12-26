@@ -1,6 +1,6 @@
 # The VMs' OS images (bootc/), checked, built on the phone and pushed to
 # Forgejo's own registry as
-#   runner.deverenozcan.com/eren.ozcan/homelab-<image>:<short sha>
+#   forgejo.deverenozcan.com/eren.ozcan/homelab-<image>:<short sha>
 #
 # A push to main builds the images it touches, bootc/common all of them; once a
 # week all are built without the cache, for the base images' and packages'
@@ -35,8 +35,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  REGISTRY: runner.deverenozcan.com
-  IMAGE_PREFIX: runner.deverenozcan.com/eren.ozcan/homelab-
+  REGISTRY: forgejo.deverenozcan.com
+  IMAGE_PREFIX: forgejo.deverenozcan.com/eren.ozcan/homelab-
 
 jobs:
   build:

@@ -7,7 +7,7 @@ published from. Its OS and the app definitions come from
 the [`bootc/centos-podman`](../bootc/centos-podman.md) image; this stack defines
 only the VM:
 
-- 2 cores, 2 GB RAM, a 20 GB OS disk (`local-lvm`, not backed up)
+- 2 cores, 4 GB RAM, a 20 GB OS disk (`local-lvm`, not backed up)
 - in the LAN (`vmbr2`), `10.10.10.30`, outside the DHCP pool: the apps used
   from home and over the VPN. Nothing that faces the internet runs here
   ([docs/decisions/0017](../decisions/0017-runner-on-the-phone-apps-in-the-lan.md));

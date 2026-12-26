@@ -100,7 +100,9 @@ remote_access:
 
 # --- Runner ---------------------------------------------------------------------
 # Forgejo on an old phone (docs/decisions/0020, ansible/telephone), on 443 and,
-# for git over SSH, git_ssh_port; for the LAN only. registry_port was the
+# for git over SSH, git_ssh_port; for the LAN only. forgejo_name leads to
+# Traefik on centos-podman (0024), git_name straight to the phone: git over SSH
+# works without that VM. registry_port was the
 # registry mirror's: nothing serves it now, the phone refuses it so that the
 # VMs' images fall back to ghcr.io at once.
 #
@@ -115,7 +117,8 @@ remote_access:
 #           link: reachable from the host with `ip addr add 172.16.42.2/24 dev vmbr2`
 #           when the LAN address is not.
 runner:
-  hostname: runner.deverenozcan.com
+  forgejo_name: forgejo.deverenozcan.com
+  git_name: git.deverenozcan.com
   git_ssh_port: 2222
   registry_port: 5000
   address: 10.10.10.20

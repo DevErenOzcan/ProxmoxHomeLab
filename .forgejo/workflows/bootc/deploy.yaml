@@ -26,8 +26,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  REGISTRY: runner.deverenozcan.com
-  IMAGE: runner.deverenozcan.com/eren.ozcan/homelab-${{ inputs.image }}
+  REGISTRY: forgejo.deverenozcan.com
+  IMAGE: forgejo.deverenozcan.com/eren.ozcan/homelab-${{ inputs.image }}
 
 jobs:
   deploy:

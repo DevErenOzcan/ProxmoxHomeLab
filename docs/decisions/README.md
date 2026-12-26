@@ -25,7 +25,8 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0017](0017-runner-on-the-phone-apps-in-the-lan.md) | The runner on an old phone, centos-podman in the LAN | Accepted; its services replaced by 0020 |
 | [0018](0018-mail-out-through-a-relay.md) | Mail out through a relay (Brevo): the ISP drops outgoing 25 | Accepted |
 | [0019](0019-webmail-in-the-lan.md) | Webmail (Roundcube) on the mail server, from the LAN only | Accepted |
-| [0020](0020-forgejo-on-the-runner.md) | Forgejo on the runner, and nothing else | Accepted |
+| [0020](0020-forgejo-on-the-runner.md) | Forgejo on the runner, and nothing else | Accepted; its name and a proxy in front by 0024 |
 | [0021](0021-terraform-or-ansible.md) | Terraform for what has an API, Ansible for the host's and the phone's own OS | Accepted |
 | [0022](0022-public-dns-by-hand.md) | Public DNS by hand, in Cloudflare | Accepted |
 | [0023](0023-firewall-rules-from-forgejo.md) | The firewall's rules from Forgejo | Accepted |
+| [0024](0024-traefik-on-centos-podman.md) | Traefik on centos-podman, one certificate for the lab's names | Accepted |

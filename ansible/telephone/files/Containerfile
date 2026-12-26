@@ -25,7 +25,7 @@ RUN python3 -m venv /opt/venv \
 # Forgejo's self-signed certificate: for git here, for the runner itself
 # through SSL_CERT_DIR (Go reads every directory in it).
 COPY forgejo.pem /opt/forgejo-ca/forgejo.pem
-RUN git config --system http.https://runner.deverenozcan.com/.sslCAInfo /opt/forgejo-ca/forgejo.pem
+RUN git config --system http.https://forgejo.deverenozcan.com/.sslCAInfo /opt/forgejo-ca/forgejo.pem
 
 # Not Forgejo's uid (1000).
 RUN adduser -D -u 1001 -h /data runner

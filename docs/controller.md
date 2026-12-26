@@ -14,7 +14,7 @@ flowchart LR
   desk -->|"SSH, Ansible"| host["pve1 · 10.10.1.2"]
   desk -->|"Terraform · Proxmox API"| host
   desk -->|"Terraform · OPNsense API"| fw["firewall · 10.10.10.1"]
-  desk -->|"git push"| forgejo["Forgejo on the phone<br/>runner.deverenozcan.com"]
+  desk -->|"git push"| forgejo["Forgejo on the phone<br/>forgejo.deverenozcan.com"]
 ```
 
 ## Setting it up
@@ -27,7 +27,7 @@ ansible-galaxy collection install -r ansible/proxmox-host/requirements.yml
 ```
 
 ```bash
-git clone ssh://git@runner.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
+git clone ssh://git@git.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
 ```
 
 The repository's home is Forgejo on the phone; GitHub only gets a copy. Never

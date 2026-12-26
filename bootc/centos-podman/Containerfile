@@ -6,7 +6,7 @@
 # every 3 minutes and restarts a unit whose tag moved (docs/bootc/centos-podman.md).
 #
 # Built from the bootc/ directory: buildah build -f centos-podman/Containerfile bootc/
-# and pushed to ghcr.io/deverenozcan/centos-bootc-podman (docs/bootc/README.md).
+# by bootc-build, which pushes it to Forgejo (docs/pipelines.md).
 # =============================================================================
 
 FROM quay.io/centos-bootc/centos-bootc:stream10

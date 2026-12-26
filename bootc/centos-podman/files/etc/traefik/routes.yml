@@ -1,0 +1,50 @@
+# Which name leads where. A name also needs its line in the firewall's DNS
+# (terraform/stacks/16-firewall-rules/services.tf).
+http:
+  routers:
+    # The lab's own pages.
+    forgejo:
+      rule: Host(`forgejo.deverenozcan.com`)
+      service: forgejo
+    fw:
+      rule: Host(`fw.deverenozcan.com`)
+      service: fw
+      middlewares: [desktop-only]
+    pve:
+      rule: Host(`pve.deverenozcan.com`)
+      service: pve
+      middlewares: [desktop-only]
+
+    # The apps on this VM, by container name on apps.network.
+    hello:
+      rule: Host(`hello.deverenozcan.com`)
+      service: hello
+
+  middlewares:
+    # The firewall sees Traefik's address and no longer who asks, so its rule
+    # "only the desktop" is kept here.
+    desktop-only:
+      ipAllowList:
+        sourceRange: [10.10.10.11/32]
+
+  services:
+    forgejo:
+      loadBalancer:
+        servers: [{ url: "https://10.10.10.20" }]
+        serversTransport: self-signed
+    fw:
+      loadBalancer:
+        servers: [{ url: "https://10.10.10.1" }]
+        serversTransport: self-signed
+    pve:
+      loadBalancer:
+        servers: [{ url: "https://10.10.1.2:8006" }]
+        serversTransport: self-signed
+    hello:
+      loadBalancer:
+        servers: [{ url: "http://hello:80" }]
+
+  serversTransports:
+    # These three have only certificates they signed themselves.
+    self-signed:
+      insecureSkipVerify: true

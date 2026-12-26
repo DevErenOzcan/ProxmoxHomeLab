@@ -7,7 +7,7 @@
 #   Notify=      healthy: "started" means the health check passed - which is
 #                what auto-update's rollback watches
 #   UserNS=      auto: its own unprivileged UID range on the host
-#   Network=     apps.network only; no PublishPort - Caddy routes to it
+#   Network=     apps.network only; no PublishPort - Traefik routes to it
 #
 # State goes on the app's own data disk: add it to terraform/config/homelab.yml, mount
 # it with a .mount unit like ../common's data-disk-mkfs@ pattern, and add

@@ -15,20 +15,22 @@ home line's.
 
 | Name | Address | What |
 |---|---|---|
-| `forgejo.deverenozcan.com` | `10.10.10.20` | Forgejo on the phone |
-| `runner.deverenozcan.com` | `10.10.10.20` | Forgejo's old name, until everything uses the new one |
+| `forgejo.deverenozcan.com` | `10.10.10.30` | Forgejo's web page and registry, through Traefik |
+| `pve.deverenozcan.com` | `10.10.10.30` | Proxmox, through Traefik, for the desktop only |
+| `fw.deverenozcan.com` | `10.10.10.30` | OPNsense, through Traefik, for the desktop only |
+| `git.deverenozcan.com` | `10.10.10.20` | git over SSH, straight to Forgejo on the phone |
 | `mail.deverenozcan.com` | `10.10.20.20` | the mail server and its webmail |
-| `pve.deverenozcan.com` | `10.10.1.2` | Proxmox, port 8006 |
-| `fw.deverenozcan.com` | `10.10.10.1` | OPNsense |
 | `desktop.deverenozcan.com` | `10.10.10.11` | the desktop |
-| `podman.deverenozcan.com` | `10.10.10.30` | centos-podman; each app gets its own name with this address |
+| `podman.deverenozcan.com` | `10.10.10.30` | centos-podman, the machine itself |
 
-- **A new name:** a line in `local_names` in `services.tf`, then apply
-  `16-firewall-rules`.
+- **A new page:** its route in
+  [`routes.yml`](../bootc/centos-podman/files/etc/traefik/routes.yml) and its name
+  in `web_names` in `services.tf`. A machine's own name goes in `machine_names`.
 - **A device finds them only if it asks the firewall.** One that asks the home
   router or a public DNS server (a browser's "secure DNS" does) gets no answer.
-- **Certificates:** Let's Encrypt can sign these names without their addresses
-  being public: it checks a TXT record in Cloudflare, as for the mail server.
+- **The certificate** for all the pages is Traefik's, `*.deverenozcan.com` from
+  Let's Encrypt, which checks a TXT record in Cloudflare
+  ([0024](decisions/0024-traefik-on-centos-podman.md)).
 - **A name opens nothing:** who may reach what is the firewall's rules.
 - **Unbound's own records for the firewall are off** (`services.tf`): they
   gave `fw` the address of every interface, and a machine may reach only one.
@@ -70,6 +72,7 @@ Cloudflare Email Routing, which made them.
 - **A second SPF or DMARC record is an error** to every receiver: edit the one
   that is there.
 
-The mail server keeps a Cloudflare token of its own, for its certificate
-([bootc/mail](bootc/mail.md#first-boot)). The reverse DNS (PTR) of the home
+The mail server and Traefik each keep a Cloudflare token of their own, for
+their certificates ([bootc/mail](bootc/mail.md#first-boot),
+[bootc/centos-podman](bootc/centos-podman.md#first-boot)). The reverse DNS (PTR) of the home
 address is the ISP's to set.
