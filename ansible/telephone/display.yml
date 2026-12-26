@@ -1,6 +1,8 @@
 ---
-# The phone's screen: its live state, dimmed, instead of a full-bright login
-# prompt. The panel is an LCD, so heat follows the backlight, not what is shown.
+# The phone's screen: the Homelab dashboard of Grafana on centos-podman
+# (HomeLabApps), full screen, landscape and dimmed. cage is the Wayland
+# compositor, Chromium the kiosk. The panel is an LCD, so heat follows the
+# backlight, not what is shown.
 #
 #   ansible-playbook display.yml
 #
@@ -12,74 +14,147 @@
   vars:
     # Of the backlight's 4095.
     display_brightness: 200
-    # Shown as a dot each, green when active.
-    display_services:
-      - forgejo.service
-      - forgejo-runner.service
-      - builder.service
-      - sshd.service
-      - nftables.service
-      - systemd-timesyncd.service
-    # The clock on the screen; the phone itself stays on UTC.
-    display_tz: "<+03>-3"
+    # The dashboard laid out for 1200x540 (2400x1080 at scale 2).
+    display_url: "https://grafana.deverenozcan.com/d/homelab/homelab?orgId=1&kiosk&_dash.hideTimePicker=true&hideLogo=true"
+    # wl_output transform of the panel (portrait 1080x2400) to landscape;
+    # 270 turns it the other way.
+    display_transform: "90"
   handlers:
-    - name: Restart the screen
+    - name: Restart the kiosk
       ansible.builtin.systemd_service:
-        name: status-screen.service
+        name: kiosk.service
         state: restarted
         daemon_reload: true
 
   tasks:
-    - name: Pillow to draw, and a font
+    - name: cage, Chromium, the certificate tool, a font
       community.general.apk:
-        name: [py3-pillow, font-jetbrains-mono]
+        name: [cage, chromium, wlr-randr, nss-tools, font-noto]
         state: present
 
-    - name: The first version, a still picture, gone
+    - name: The two earlier screens, gone
       ansible.builtin.systemd_service:
-        name: wallpaper.service
+        name: "{{ item }}"
         state: stopped
         enabled: false
+      loop: [status-screen.service, wallpaper.service]
       failed_when: false
 
-    - name: Its files gone
+    - name: Their files gone
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop:
+        - /etc/systemd/system/status-screen.service
+        - /usr/local/bin/status-screen
         - /etc/systemd/system/wallpaper.service
         - /usr/local/bin/show-wallpaper
         - /usr/local/share/wallpaper.png
 
-    - name: What draws the screen
-      ansible.builtin.copy:
-        src: status-screen.py
-        dest: /usr/local/bin/status-screen
-        mode: "0755"
-      notify: Restart the screen
+    # The text console back on the framebuffer: the status screen took it off.
+    - name: Console back
+      ansible.builtin.shell: |
+        for vt in /sys/class/vtconsole/vtcon*; do
+          if grep -q "frame buffer" "$vt/name" && [ "$(cat "$vt/bind")" = 0 ]; then
+            echo 1 > "$vt/bind"; echo changed
+          fi
+        done
+      register: display_console
+      changed_when: "'changed' in display_console.stdout"
 
-    - name: Drawn from boot on
+    - name: Directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/etc/sysusers.d, /usr/local/share/kiosk]
+
+    # No useradd on Nura: systemd makes the user.
+    - name: The kiosk's user
       ansible.builtin.copy:
-        dest: /etc/systemd/system/status-screen.service
+        dest: /etc/sysusers.d/kiosk.conf
+        mode: "0644"
+        content: |
+          u kiosk - "Screen kiosk" /var/lib/kiosk
+          m kiosk video
+          m kiosk input
+          m kiosk render
+      register: display_user
+
+    - name: Made
+      ansible.builtin.command: systemd-sysusers /etc/sysusers.d/kiosk.conf
+      when: display_user is changed
+
+    # Caddy on centos-podman signs grafana.deverenozcan.com with its own root
+    # (tls internal); Chromium trusts it from the user's NSS database.
+    - name: Caddy's root certificate
+      ansible.builtin.copy:
+        src: caddy-local-root.crt
+        dest: /usr/local/share/kiosk/caddy-local-root.crt
+        mode: "0644"
+      register: display_cert
+
+    - name: Trusted by the kiosk
+      ansible.builtin.shell: |
+        set -e
+        db=sql:/var/lib/kiosk/.pki/nssdb
+        install -d -o kiosk -g kiosk -m 0700 /var/lib/kiosk /var/lib/kiosk/.pki /var/lib/kiosk/.pki/nssdb
+        [ -e /var/lib/kiosk/.pki/nssdb/cert9.db ] || runuser -u kiosk -- certutil -d "$db" -N --empty-password
+        runuser -u kiosk -- certutil -d "$db" -D -n "Caddy Local" 2>/dev/null || true
+        runuser -u kiosk -- certutil -d "$db" -A -t "C,," -n "Caddy Local" -i /usr/local/share/kiosk/caddy-local-root.crt
+      when: display_cert is changed or display_user is changed
+      notify: Restart the kiosk
+
+    - name: What cage runs
+      ansible.builtin.copy:
+        dest: /usr/local/bin/kiosk-browser
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # Run by cage (kiosk.service): the panel landscape, then the dashboard.
+          wlr-randr --output DSI-1 --transform {{ display_transform }} --scale 2 || true
+          exec chromium --kiosk --ozone-platform=wayland \
+            --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
+            --disable-session-crashed-bubble --disable-features=Translate,MediaRouter \
+            --check-for-update-interval=31536000 --user-data-dir="$HOME/chromium" \
+            '{{ display_url }}'
+      notify: Restart the kiosk
+
+    - name: The kiosk, on the first console
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/kiosk.service
         mode: "0644"
         content: |
           [Unit]
-          Description=Live state on the screen, dimmed
-          After=systemd-vconsole-setup.service getty@tty1.service
+          Description=Grafana on the screen (cage + Chromium)
+          After=systemd-user-sessions.service network-online.target
+          Wants=network-online.target
+          Conflicts=getty@tty1.service
 
           [Service]
-          Environment=TZ={{ display_tz }}
-          ExecStart=/usr/local/bin/status-screen {{ display_brightness }} {{ display_services | join(' ') }}
+          User=kiosk
+          PAMName=login
+          TTYPath=/dev/tty1
+          TTYReset=yes
+          TTYVHangup=yes
+          TTYVTDisallocate=yes
+          StandardInput=tty-fail
+          UtmpIdentifier=tty1
+          UtmpMode=user
+          Environment=HOME=/var/lib/kiosk XDG_SESSION_TYPE=wayland
+          ExecStartPre=+/bin/sh -c 'echo {{ display_brightness }} > /sys/class/backlight/backlight/brightness'
+          ExecStart=/usr/bin/cage -d -- /usr/local/bin/kiosk-browser
           Restart=always
           RestartSec=10
           Nice=10
 
           [Install]
-          WantedBy=multi-user.target
-      notify: Restart the screen
+          WantedBy=graphical.target multi-user.target
+      notify: Restart the kiosk
 
-    - name: Enabled
+    - name: Running
       ansible.builtin.systemd_service:
-        name: status-screen.service
+        name: kiosk.service
         enabled: true
+        state: started
         daemon_reload: true

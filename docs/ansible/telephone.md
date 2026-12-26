@@ -119,7 +119,7 @@ When the phone is not answering on `10.10.10.20`, from the host:
 | the LAN link | `/etc/systemd/system/runner-link.service` | `templates/`, git |
 | the firewall rules | `/etc/nftables.d/{51_usb_inet,60_runner,61_metrics}.nft` | `templates/`, git |
 | node-exporter for Prometheus (port 9100, centos-podman only) | `/etc/systemd/system/node-exporter.service` | `site.yml --tags metrics` |
-| the screen: live state, dimmed | `/etc/systemd/system/status-screen.service`, `/usr/local/bin/status-screen` | `display.yml` |
+| the screen: Grafana's Homelab dashboard, landscape, dimmed (cage + Chromium, user `kiosk`) | `/etc/systemd/system/kiosk.service`, `/usr/local/bin/kiosk-browser`, `/var/lib/kiosk/` | `display.yml` |
 
 None of it is backed up. Losing the Terraform states means importing
 everything again; losing `secrets/secret_key` makes the secrets stored
