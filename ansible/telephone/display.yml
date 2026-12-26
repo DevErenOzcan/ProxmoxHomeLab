@@ -14,8 +14,9 @@
   vars:
     # Of the backlight's 4095.
     display_brightness: 200
-    # The dashboard laid out for 1200x540 (2400x1080 at scale 2).
-    display_url: "https://grafana.deverenozcan.com/d/homelab/homelab?orgId=1&kiosk&_dash.hideTimePicker=true&hideLogo=true"
+    # The dashboard laid out for 1200x540 (2400x1080 at scale 2), refreshed
+    # once a minute: every redraw warms the phone.
+    display_url: "https://grafana.deverenozcan.com/d/homelab/homelab?orgId=1&kiosk&_dash.hideTimePicker=true&hideLogo=true&refresh=1m"
     # wl_output transform of the panel (portrait 1080x2400) to landscape;
     # 270 turns it the other way.
     display_transform: "90"
@@ -116,6 +117,7 @@
           exec chromium --kiosk --ozone-platform=wayland \
             --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
             --disable-session-crashed-bubble --disable-features=Translate,MediaRouter \
+            --force-prefers-reduced-motion --disable-smooth-scrolling \
             --check-for-update-interval=31536000 --user-data-dir="$HOME/chromium" \
             '{{ display_url }}'
       notify: Restart the kiosk
