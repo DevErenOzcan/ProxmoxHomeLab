@@ -20,6 +20,8 @@
     # wl_output transform of the panel (portrait 1080x2400) to landscape;
     # 270 turns it the other way.
     display_transform: "90"
+    # Of one core, for all the kiosk's processes.
+    display_cpu_quota: 50%
   handlers:
     - name: Restart the kiosk
       ansible.builtin.systemd_service:
@@ -105,6 +107,31 @@
         runuser -u kiosk -- certutil -d "$db" -A -t "C,," -n "Caddy Local" -i /usr/local/share/kiosk/caddy-local-root.crt
       when: display_cert is changed or display_user is changed
       notify: Restart the kiosk
+
+    # Chromium moves itself into the user's own slice, out of kiosk.service:
+    # the cap goes on the slice. Without it Grafana's page kept 1.5 cores busy
+    # and the phone near 50 C; with half a core it stays near 43 C.
+    - name: The kiosk's uid
+      ansible.builtin.command: id -u kiosk
+      register: display_uid
+      changed_when: false
+
+    - name: Half a core for everything the kiosk runs
+      block:
+        - name: Its slice's directory
+          ansible.builtin.file:
+            path: "/etc/systemd/system/user-{{ display_uid.stdout }}.slice.d"
+            state: directory
+            mode: "0755"
+
+        - name: The cap
+          ansible.builtin.copy:
+            dest: "/etc/systemd/system/user-{{ display_uid.stdout }}.slice.d/50-kiosk.conf"
+            mode: "0644"
+            content: |
+              [Slice]
+              CPUQuota={{ display_cpu_quota }}
+          notify: Restart the kiosk
 
     - name: What cage runs
       ansible.builtin.copy:
