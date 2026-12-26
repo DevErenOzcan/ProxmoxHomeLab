@@ -49,7 +49,7 @@ terraform/stacks/
 |---|---|---|---|
 | 1 | everything rebuilt from git: host setup, VMs, OS images, app definitions | this repository, ghcr.io | rebuild it |
 | 2 | state: home directories, app data | data disks on `vmdata` | **restore from backup** |
-| 3 | Terraform state and secrets (Proxmox password, tokens) | only on the controller, never in git | needs a copy by hand |
+| 3 | Terraform state and secrets (Proxmox password, tokens) | states of 05, 30, 40 and 90 on the runner phone, the rest on the controller; never in git | needs a copy by hand |
 
 Class 2 is backed up nightly to the `backup` storage; `export-backups` copies
 the newest backups to the 32 GB export volume. Class 3 is your
@@ -104,6 +104,34 @@ environment, never from a file:
 export PROXMOX_VE_USERNAME=root@pam
 read -rs PROXMOX_VE_PASSWORD && export PROXMOX_VE_PASSWORD
 ```
+
+## Terraform from Forgejo
+
+`05-storage`, `30-centos-podman`, `40-mail` and `90-dns` are planned and applied
+by the phone, not from the controller
+([`.forgejo/workflows/terraform`](.forgejo/workflows/terraform)):
+
+1. A push that touches `terraform/` runs **terraform-plan**: what would change,
+   stack by stack. It changes nothing.
+2. **terraform-apply**, by hand from the Actions page, for one stack. A plan
+   that deletes or replaces something stops unless the run allows it.
+
+Their states are on the phone, `/var/mnt/runnerdata/terraform-state`; on the
+controller `terraform plan` stops there with "Error acquiring the state lock".
+Both pipelines need two secrets in Forgejo's repository settings:
+`PROXMOX_VE_PASSWORD` (of `root@pam`) and `CLOUDFLARE_API_TOKEN`.
+
+- **A new data disk** (`05-storage`) is made over SSH to the host, which the
+  phone has no key for: that apply fails there until it has.
+- **Without the phone**, work on a copy of the state, and put it back after:
+
+  ```bash
+  terraform init -reconfigure -backend-config=path=/path/to/90-dns.tfstate
+  ```
+
+- **A stack joins** once it is imported: its `path` in `versions.tf`, its state
+  in that directory on the phone (owner 1001, mode 0600), its name in
+  `apply.yaml`.
 
 ## Where the code lives
 

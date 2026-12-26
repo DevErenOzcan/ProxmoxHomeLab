@@ -72,6 +72,7 @@
     forgejo_registration_open: false
     forgejo_dir: /var/mnt/runnerdata/forgejo
     runner_dir: /var/mnt/runnerdata/forgejo-runner
+    terraform_state_dir: /var/mnt/runnerdata/terraform-state
     builder_dir: /var/mnt/runnerdata/builder
   handlers:
     - name: Reload nftables
@@ -184,6 +185,16 @@
         group: "1001"
         mode: "0700"
       loop: [build, config, data, data/terraform-plugins]
+
+    # The only copy of what Terraform manages (.forgejo/workflows/terraform).
+    # It holds secrets: for deploy-agent alone.
+    - name: Terraform's states
+      ansible.builtin.file:
+        path: "{{ terraform_state_dir }}"
+        state: directory
+        owner: "1001"
+        group: "1001"
+        mode: "0700"
 
     - name: What the runner's image is built from
       ansible.builtin.copy:

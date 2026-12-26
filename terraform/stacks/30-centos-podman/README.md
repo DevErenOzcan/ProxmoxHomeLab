@@ -15,17 +15,15 @@ only the VM:
 
 ## Running it
 
-```bash
-terraform init
-terraform plan
-```
+From Forgejo ([how](../../../README.md#terraform-from-forgejo)): terraform-plan on a
+push, terraform-apply by hand.
 
 ## Building from nothing
 
 1. The centos-podman image's qcow2 on the host:
    `/var/lib/vz/import/centos-bootc-podman.qcow2`
    ([how to make it](../../../bootc/README.md)).
-2. `terraform apply`.
+2. terraform-apply for this stack.
 
 ## SSH from the desktop
 

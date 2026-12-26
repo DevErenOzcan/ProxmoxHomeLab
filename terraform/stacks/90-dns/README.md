@@ -18,15 +18,9 @@ it.
 ## Running it
 
 An API token from Cloudflare (My Profile → API Tokens → Create Token, "Edit
-zone DNS" template, this zone only), from the environment:
-
-```bash
-read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN
-terraform init
-terraform plan
-```
-
-The first `terraform init` writes `.terraform.lock.hcl`; commit it.
+zone DNS" template, this zone only), as the secret `CLOUDFLARE_API_TOKEN` in
+Forgejo's repository settings. From Forgejo ([how](../../../README.md#terraform-from-forgejo)): terraform-plan on a
+push, terraform-apply by hand.
 
 **Before the first apply**, look at the zone in Cloudflare's dashboard: an MX,
 SPF (`v=spf1 ...`) or `_dmarc` record already there would end up next to

@@ -10,9 +10,12 @@ terraform {
     }
   }
 
-  # State stays on the controller, in this directory (git-ignored), like
-  # every other stack.
-  backend "local" {}
+  # The state is on the runner phone, where the pipelines run
+  # (.forgejo/workflows/terraform): elsewhere this path is not writable, so a
+  # plan or apply by hand stops before it does anything.
+  backend "local" {
+    path = "/var/mnt/terraform-state/90-dns.tfstate"
+  }
 }
 
 # An API token from the environment, never from a file:

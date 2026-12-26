@@ -1,0 +1,101 @@
+# Makes one stack what the code on main says. Only by hand, from the Actions
+# page, after a look at what plan.yaml showed: it plans again and applies
+# exactly that. A plan that deletes or replaces something stops, unless that
+# is allowed for the run.
+#
+# Not here yet: 10-network, 15-firewall and 20-desktop (to be imported) and
+# 16-firewall-rules (needs a new API key and a way to the firewall's API).
+#
+# Secrets of the repository: PROXMOX_VE_PASSWORD, CLOUDFLARE_API_TOKEN.
+name: terraform-apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: Which stack
+        type: choice
+        required: true
+        options:
+          - 05-storage
+          - 30-centos-podman
+          - 40-mail
+          - 90-dns
+      delete:
+        description: It may delete or replace
+        type: boolean
+        default: false
+
+# With plan.yaml, one at a time: they share the states and the providers.
+concurrency:
+  group: terraform
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: deploy-agent
+    env:
+      STACK: ${{ inputs.stack }}
+      PROXMOX_VE_USERNAME: root@pam
+      PROXMOX_VE_PASSWORD: ${{ secrets.PROXMOX_VE_PASSWORD }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Only main
+        run: |
+          [ "${{ forge.ref }}" = refs/heads/main ] || { echo "${{ forge.ref }} is not main"; exit 1; }
+
+      - name: Check out
+        env:
+          TOKEN: ${{ forge.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git init -q .
+          git -c "http.extraHeader=Authorization: Basic $auth" \
+            fetch -q --depth 1 "${{ forge.server_url }}/${{ forge.repository }}.git" "${{ forge.sha }}"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+
+      - name: Plan
+        id: plan
+        run: |
+          # Without its state, Terraform would make everything again.
+          [ -e "/var/mnt/terraform-state/$STACK.tfstate" ] || { echo "the state of $STACK is missing"; exit 1; }
+          cd "terraform/stacks/$STACK"
+          terraform init -no-color -input=false -lockfile=readonly
+          code=0
+          terraform plan -no-color -input=false -lock-timeout=5m -detailed-exitcode -out=apply.tfplan || code=$?
+          case $code in
+            0) echo "changes=no" >> "$FORGEJO_OUTPUT" ;;
+            2) echo "changes=yes" >> "$FORGEJO_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+
+      - name: Does it delete anything
+        if: steps.plan.outputs.changes == 'yes'
+        env:
+          MAY_DELETE: ${{ inputs.delete }}
+        run: |
+          cd "terraform/stacks/$STACK"
+          gone=$(terraform show -json apply.tfplan |
+            jq -r '.resource_changes[] | select(.change.actions | index("delete")) | .address')
+          if [ -z "$gone" ]; then echo "no"; exit 0; fi
+          echo "deleted or replaced:"
+          echo "$gone"
+          if [ "$MAY_DELETE" != true ]; then
+            echo "Stopped, nothing was changed. If it should: run it again with \"It may delete or replace\"."
+            exit 1
+          fi
+
+      - name: Apply
+        if: steps.plan.outputs.changes == 'yes'
+        run: |
+          cd "terraform/stacks/$STACK"
+          terraform apply -no-color -input=false -lock-timeout=5m apply.tfplan
+
+      # A second plan with something left to do means the code and the real
+      # thing do not agree.
+      - name: Nothing left to do
+        if: steps.plan.outputs.changes == 'yes'
+        run: |
+          cd "terraform/stacks/$STACK"
+          terraform plan -no-color -input=false -lock-timeout=5m -detailed-exitcode

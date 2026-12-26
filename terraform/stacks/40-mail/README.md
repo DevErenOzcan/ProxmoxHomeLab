@@ -14,12 +14,12 @@ stack defines only the VM:
 
 ## Building from nothing
 
-1. The data disk on the host: `terraform apply` in
-   `terraform/stacks/05-storage` (it creates `vm-9000-mail-mail`).
+1. The data disk on the host: `terraform/stacks/05-storage`
+   ([how](../../../README.md#terraform-from-forgejo); it creates `vm-9000-mail-mail`).
 2. The image's qcow2 on the host:
    `/var/lib/vz/import/centos-bootc-mail.qcow2` ([how to make
    it](../../../bootc/README.md)).
-3. `terraform init && terraform apply`.
+3. terraform-apply for this stack.
 4. The firewall: `terraform apply` in `terraform/stacks/16-firewall-rules`
    (port forwards, rules, the inside DNS name).
 5. The image's [first boot](../../../bootc/mail/README.md#first-boot): DKIM key,

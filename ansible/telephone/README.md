@@ -61,8 +61,8 @@ minutes) and restarted. The playbook also registers it with Forgejo.
 ## build-agent
 
 `builder.service` is a second runner, for the jobs labelled `build-agent`: it
-checks the code (`.forgejo/code-validation.yaml`) and builds the VMs' OS images
-([bootc/README.md](../../bootc/README.md)). It has no secrets of the deployments.
+builds the VMs' OS images
+([bootc/README.md](../../bootc/README.md)). It has none of deploy-agent's files.
 It runs straight on the phone as the user `builder`, with rootless
 Podman and `qemu-x86_64` for the images' amd64 programs. Its layers are the
 cache; what is older than two weeks is removed after each build.
@@ -111,12 +111,14 @@ When the phone is not answering on `10.10.10.20`, from the host:
 | the key it encrypts with, the certificate | `/var/mnt/runnerdata/forgejo/secrets/` | made on the phone by the playbook |
 | the runner's unit and settings | `/etc/containers/systemd/forgejo-runner.container`, `/var/mnt/runnerdata/forgejo-runner/config/` | `templates/`, git; `token` made on the phone |
 | what its jobs keep (Terraform providers) | `/var/mnt/runnerdata/forgejo-runner/data/` | the jobs |
+| Terraform's states, with secrets in them | `/var/mnt/runnerdata/terraform-state/` | `.forgejo/workflows/terraform` |
 | the builder's unit and settings | `/etc/systemd/system/builder.service`, `/etc/forgejo-builder/` | `templates/`, git; `token` made on the phone |
 | the builder's images and layers | `/var/mnt/runnerdata/builder/` | the builds |
 | the LAN link | `/etc/systemd/system/runner-link.service` | `templates/`, git |
 | the firewall rules | `/etc/nftables.d/{51_usb_inet,60_runner}.nft` | `templates/`, git |
 
-None of it is backed up. Losing `secrets/secret_key` makes the secrets stored
+None of it is backed up. Losing the Terraform states means importing
+everything again; losing `secrets/secret_key` makes the secrets stored
 in Forgejo unreadable.
 
 The certificate is self-signed, for 825 days: browsers warn once. To renew

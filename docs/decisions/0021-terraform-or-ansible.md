@@ -29,5 +29,6 @@ changed by hand; `ansible-playbook --check --diff` does both.
 - Two OPNsense settings, new data disks and `backup`'s mountpoint flag are
   scripts inside Terraform: the provider has no resource for them, so a plan
   does not notice when they are changed by hand.
-- The states hold secrets (the WireGuard private key) and are on the
-  controller only.
+- The states hold secrets (the WireGuard private key) and are never in git:
+  on the controller, and since 2026-12-26 on the phone for the stacks its
+  pipelines apply.

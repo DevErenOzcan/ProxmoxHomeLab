@@ -14,6 +14,7 @@ Network=host
 Exec=/bin/forgejo-runner daemon --config /etc/forgejo-runner/config.yaml
 Volume={{ runner_dir }}/config:/etc/forgejo-runner:ro,Z
 Volume={{ runner_dir }}/data:/data:Z
+Volume={{ terraform_state_dir }}:/var/mnt/terraform-state:Z
 DropCapability=ALL
 NoNewPrivileges=true
 
