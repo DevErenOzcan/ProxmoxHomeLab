@@ -1,5 +1,6 @@
-# Terraform, by hand from the Actions page: the plan job shows what would
-# change, and the apply job waits for an approval. Forgejo has no approval
+# Terraform: a push that touches it plans every stack, and so does a start by
+# hand from the Actions page, for one stack or all. The plan job shows what
+# would change, and the apply job waits for an approval. Forgejo has no approval
 # button, so re-running the apply job is the approval: it is skipped the first
 # time, and makes exactly the plan that was shown when it is run again.
 #
@@ -12,6 +13,11 @@
 name: terraform-apply
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - terraform/**
+      - .forgejo/workflows/terraform/apply.yaml
   workflow_dispatch:
     inputs:
       stack:
@@ -32,8 +38,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # In the order they are applied.
-  STACKS: ${{ inputs.stack == 'all stacks' && '05-storage 16-firewall-rules 30-centos-podman 40-mail' || inputs.stack }}
+  # In the order they are applied. A push has no input: all of them.
+  STACKS: ${{ (inputs.stack || 'all stacks') == 'all stacks' && '05-storage 16-firewall-rules 30-centos-podman 40-mail' || inputs.stack }}
   # Next to the states: a plan can hold the same secrets.
   PLANS: /var/mnt/terraform-state/plans
   PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_API_TOKEN_ID }}=${{ secrets.PROXMOX_API_TOKEN_SECRET }}

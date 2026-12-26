@@ -9,8 +9,8 @@ flowchart LR
   dev["controller<br/>git push"] --> forgejo["Forgejo<br/>runner.deverenozcan.com"]
   forgejo -->|"push mirror"| github["GitHub<br/>a copy, nothing runs"]
 
-  manual1(["by hand"]) --> apply["terraform-apply<br/>plan, approval, apply"]
-  forgejo -.-> apply
+  forgejo -->|"terraform/** · by hand"| plan["terraform-apply<br/>plan"]
+  plan --> approve(["approval by hand"]) --> apply["terraform-apply<br/>apply"]
   apply --> pve["Proxmox · OPNsense"]
 
   forgejo -->|"bootc/** · Mondays"| build["bootc-build"]
@@ -21,7 +21,7 @@ flowchart LR
 
 | Pipeline | File | Starts | Runner | Does |
 |---|---|---|---|---|
-| terraform-apply | [`terraform/apply.yaml`](../.forgejo/workflows/terraform/apply.yaml) | by hand, one stack or all | `deploy-agent` | plans, waits for an approval, applies that plan |
+| terraform-apply | [`terraform/apply.yaml`](../.forgejo/workflows/terraform/apply.yaml) | push under `terraform/` (all stacks), or by hand, one stack or all | `deploy-agent` | plans, waits for an approval, applies that plan |
 | bootc-build | [`bootc/build.yaml`](../.forgejo/workflows/bootc/build.yaml) | push under `bootc/`, Mondays, or by hand | `build-agent` | builds the images a push touches, pushes `:<short sha>` |
 | bootc-deploy | [`bootc/deploy.yaml`](../.forgejo/workflows/bootc/deploy.yaml) | by hand, one image | `deploy-agent` | moves the image's `:latest` to a built tag |
 
@@ -33,9 +33,10 @@ jobs in its own container, `build-agent` builds with rootless Podman and
 ## Terraform plan and apply
 
 `05-storage`, `16-firewall-rules`, `30-centos-podman` and `40-mail` are planned
-and applied by the phone, not from the controller. A push changes nothing:
-**terraform-apply** is started by hand, from the Actions page, for one stack or
-all of them.
+and applied by the phone, not from the controller. A push under
+`terraform/` starts **terraform-apply** for all of them; it can also be started
+by hand from the Actions page, for one stack or all. Either way it only plans:
+nothing changes until it is approved.
 
 1. The `plan` job plans what is on `main`. Its summary names everything that
    would be deleted or replaced.
