@@ -5,8 +5,8 @@ Aliases, firewall rules, NAT, WireGuard, DNS and DHCP of the firewall VM
 [docs/network/network-map-2026-12.html](../../../docs/network/network-map-2026-12.html).
 
 ```bash
-set -a; . ../15-firewall/.generated/api.env; set +a
-export TF_VAR_wireguard_key="$(cat ../15-firewall/.generated/wireguard-server.json)"
+set -a; . .generated/api.env; set +a
+export TF_VAR_wireguard_key="$(cat .generated/wireguard-server.json)"
 terraform plan
 terraform apply
 ```
@@ -24,10 +24,10 @@ removes it. Compare Firewall > Rules with `rules.tf` now and then.
 ## On a new firewall
 
 1. The WireGuard key pair, unless a copy of
-   `15-firewall/.generated/wireguard-server.json` is at hand:
+   `.generated/wireguard-server.json` is at hand:
 
    ```bash
-   (umask 077; k=$(wg genkey); printf '{"private_key": "%s", "public_key": "%s"}\n' "$k" "$(echo "$k" | wg pubkey)" > ../15-firewall/.generated/wireguard-server.json)
+   (umask 077; mkdir -p .generated; k=$(wg genkey); printf '{"private_key": "%s", "public_key": "%s"}\n' "$k" "$(echo "$k" | wg pubkey)" > .generated/wireguard-server.json)
    ```
 
 2. Two settings pages always exist, so they are taken over, not made:

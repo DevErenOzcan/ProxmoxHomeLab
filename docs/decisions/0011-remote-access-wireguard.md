@@ -34,7 +34,7 @@ WireGuard on the firewall, as a road-warrior tunnel:
   Only its public key is in git; the private key never leaves the device.
 - The instance's own key pair is made by the firewall's generator the first
   time and kept on the controller beside `api.env`
-  (`terraform/stacks/15-firewall/.generated/wireguard-server.json`), so a rebuilt
+  (`terraform/stacks/16-firewall-rules/.generated/wireguard-server.json`), so a rebuilt
   firewall comes back with the same key and no device needs a new config.
 - Through the tunnel a device reaches what the home network reaches: the
   firewall, the home network, the LAN segment. Not the DMZ or LAB.

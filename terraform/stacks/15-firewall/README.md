@@ -23,7 +23,7 @@ Built from nothing with no step at the console
 |---|---|---|
 | Image | the official OPNsense nano image, SHA-256 checked | Terraform, `main.tf` |
 | VM | VM 100, four NICs with pinned MACs | Terraform, `main.tf` |
-| First boot | `config.xml` from `terraform/config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, anti-lockout off, management from the home network | [`scripts/render-config.py`](scripts/render-config.py), imported by [`import-config.py`](scripts/import-config.py) |
+| First boot | `config.xml` from `terraform/config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, anti-lockout off, management from the home network | Ansible, [`ansible/firewall`](../../../ansible/firewall/README.md) |
 | Configuration | aliases, rules, source NAT, port forwards (mail), WireGuard, DNS and its overrides, DHCP, guest agent | Terraform over the API, [`16-firewall-rules`](../16-firewall-rules/README.md) |
 
 The version is pinned in `variables.tf` (`opnsense_version`,
@@ -32,70 +32,9 @@ firewall updates itself.
 
 ## Building from nothing
 
-Done for real on Proxmox 9.3.1 on 2026-12-07, after the host was
-reinstalled: every step below, in order, with no step at the console. The
-second run of the rules, Ansible's then, reported no change.
-
-Prerequisites: `terraform/stacks/10-network` applied; the controller's venv with
-`requirements.txt`, and `xorriso`.
-
-1. **config.xml.** The root password from the keyboard, never a file:
-
-   ```bash
-   read -rs OPNSENSE_ROOT_PASSWORD && export OPNSENSE_ROOT_PASSWORD
-   ```
-
-   ```bash
-   python3 terraform/stacks/15-firewall/scripts/render-config.py --ssh-key ~/.ssh/id_ed25519.pub
-   ```
-
-   It writes `terraform/stacks/15-firewall/.generated/` (git-ignored): `config.xml`,
-   `fw-config.iso`, and, the first time, `api.env` with a new API key and
-   secret. Keep a copy of `api.env` with the other secrets.
-
-2. **The VM, stopped, with the ISO in its CD drive:**
-
-   ```bash
-   terraform init
-   terraform apply -var first_boot=true -var guest_agent=false
-   ```
-
-   The host downloads, checks and decompresses the image itself
-   (`local:iso/opnsense-<version>-nano.img`: Proxmox decompresses a download
-   only for ISO content, so it cannot go to `local:import/`).
-
-3. **The import.** On the host, OPNsense's importer is answered over the
-   serial console; this starts the VM and waits for the login prompt
-   (a few minutes):
-
-   ```bash
-   ssh root@192.168.1.200 python3 - 100 < terraform/stacks/15-firewall/scripts/import-config.py
-   ```
-
-   It returns at the boot banner (`*** fw.deverenozcan.com: OPNsense ...`).
-   The console log stays on the host in `/root/opnsense-import-100.log`.
-
-4. **Take the CD out** (and the ISO off the host):
-
-   ```bash
-   terraform apply -var guest_agent=false
-   ```
-
-5. **Rules, DNS, DHCP, guest agent**:
-   [`16-firewall-rules`](../16-firewall-rules/README.md).
-
-6. **Guest agent on in Proxmox:** a plain `terraform apply` (the default is
-   on). Proxmox restarts the VM to add the agent's port; the plugin is
-   already enabled and starts with it (`qm agent 100 ping`).
-
-### If the importer path fails: restore through the web interface
-
-A factory-fresh OPNsense comes up as `192.168.1.1` on net0, which is the home
-router's address. So for this path net0 goes on a temporary bridge with no
-port, the host joins that bridge from a network namespace as `192.168.1.2`,
-and [`scripts/restore-web.sh`](scripts/restore-web.sh)
-logs in with the factory password and restores `config.xml`. net0 goes back
-to `vmbr0` afterwards. Tried in QEMU, not on Proxmox.
+[`ansible/firewall`](../../../ansible/firewall/README.md) does it, and runs
+this stack on the way. `first_boot` and `guest_agent = false` are for that
+only; a plain `terraform apply` is right for a firewall that runs.
 
 ## Taking over the running VM 100
 
@@ -109,7 +48,7 @@ terraform import module.firewall.proxmox_virtual_environment_vm.this pve/100
 The plan then also shows the image download (harmless: the file is only
 used when a VM is created). `16-firewall-rules` needs an API key on the running
 firewall: create one under System > Access > Users and put it in
-`.generated/api.env`.
+`16-firewall-rules/.generated/api.env`.
 
 ## Remote access (WireGuard)
 
@@ -149,7 +88,7 @@ and source NAT are written by `16-firewall-rules`.
    DNS = 1.1.1.1
 
    [Peer]
-   PublicKey = <public_key from .generated/wireguard-server.json>
+   PublicKey = <public_key from 16-firewall-rules/.generated/wireguard-server.json>
    Endpoint = <the home's public address>:51820
    AllowedIPs = 0.0.0.0/0
    PersistentKeepalive = 25
@@ -163,7 +102,8 @@ host (`10.10.1.2`), the firewall and the DMZ.
 
 ### Good to know
 
-- The instance's key pair is in `.generated/wireguard-server.json` on the
+- The instance's key pair is in
+  `16-firewall-rules/.generated/wireguard-server.json` on the
   controller (git-ignored), made once
   ([`16-firewall-rules`](../16-firewall-rules/README.md)). Keep a copy with `api.env`: with it, a rebuilt firewall gets the
   same key and no device has to change.

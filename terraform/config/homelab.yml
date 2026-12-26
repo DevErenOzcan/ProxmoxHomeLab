@@ -24,7 +24,7 @@ proxmox:
 # only (host_address), with a route to every 10.10.x segment through the
 # firewall (host_routes); its default gateway stays the home router.
 #
-# if:       OPNsense's own name for the segment (render-config.py assigns it,
+# if:       OPNsense's own name for the segment (ansible/firewall assigns it,
 #           the firewall's rules name it). wan, lan and optN are fixed by
 #           OPNsense; opt2 was LAB and is not reused.
 # isolated: guests on the bridge may only talk to the firewall's port, never

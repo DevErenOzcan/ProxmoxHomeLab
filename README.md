@@ -17,12 +17,14 @@ disks, network), `bootc/` the operating system inside it.
 | [`bootc/`](bootc/README.md) | the VMs' operating systems: packages, services, settings | bootc, Containerfile |
 | [`ansible/proxmox-host/`](ansible/proxmox-host/README.md) | the Proxmox host's own OS: disks, packages, GPU passthrough, its network | Ansible |
 | [`ansible/telephone/`](ansible/telephone/README.md) | the phone: Forgejo and the pipelines | Ansible |
+| [`ansible/firewall/`](ansible/firewall/README.md) | the firewall's first boot, once: OPNsense's first configuration | Ansible |
 | [`terraform/config/homelab.yml`](terraform/config/homelab.yml) | shared facts: networks, VM IDs and addresses, data disks | read by Terraform and Ansible |
 | [`docs/`](docs) | the network map, decision records | |
 
 The rule: **what has an API is Terraform's, what is files on a machine is
 Ansible's** ([0021](docs/decisions/0021-terraform-or-ansible.md)). Ansible sets
-up two machines' own OS, the Proxmox host and the phone. Inside the VMs there is
+up two machines' own OS, the Proxmox host and the phone, and gives the firewall
+the first configuration that opens its API. Inside the VMs there is
 neither: each VM's OS is a bootc image defined in git and updated with
 `bootc upgrade`.
 
@@ -60,11 +62,11 @@ too, but state and secrets also need a copy **off the laptop**.
    install Proxmox, then `ansible-playbook site.yml`. The disks'
    volumes are made here; `terraform/stacks/05-storage` then makes the storages,
    the data disks and the backup job.
-2. **Bridges and firewall:** `terraform/stacks/10-network`, then `terraform/stacks/15-firewall`:
-   the official OPNsense image, `config.xml` generated from
-   `terraform/config/homelab.yml` and imported at first boot, then rules, DNS and DHCP
-   over the API by `terraform/stacks/16-firewall-rules`
-   ([its README](terraform/stacks/15-firewall/README.md)).
+2. **Bridges and firewall:** `terraform/stacks/10-network`, then
+   [ansible/firewall](ansible/firewall/README.md): the VM
+   (`terraform/stacks/15-firewall`) from the official OPNsense image, with its
+   first configuration from `terraform/config/homelab.yml`. Then rules, DNS and DHCP
+   over the API by `terraform/stacks/16-firewall-rules`.
 3. **Images:** build the desktop, centos-podman and mail
    images ([bootc/README.md](bootc/README.md)); their qcow2 disks go into the host's `local:import/` (each stack's
    README).

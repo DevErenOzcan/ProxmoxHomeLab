@@ -15,7 +15,8 @@ making it, and removes what leaves the code.
   data disks and nightly backup job (`05-storage`), and everything on OPNsense
   after its first boot (`16-firewall-rules`, provider `browningluke/opnsense`).
 - **What is files on a machine is Ansible's** (`ansible/`): the Proxmox host's
-  own OS (`proxmox-host`) and the phone (`telephone`).
+  own OS (`proxmox-host`), the phone (`telephone`) and, since 2026-12-26, the
+  firewall's first configuration (`firewall`), before it has an API.
 - The VMs need neither inside: their OS is a bootc image (`bootc/`).
 
 The phone was tried as a Terraform stack the same day: rendered files and a

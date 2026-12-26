@@ -1,0 +1,189 @@
+---
+# Builds the firewall VM from nothing, with no step at its console
+# (docs/decisions/0009), from this directory with the venv active:
+#
+#   ansible-playbook site.yml
+#
+# Once in the firewall's life: with a VM of its ID on the host it stops before
+# it changes anything. README.md says what has to be there first, and what
+# comes after it.
+#
+#   1. config.xml from ../../terraform/config/homelab.yml, on an ISO on the host
+#   2. terraform/stacks/15-firewall creates the VM stopped, that ISO in its CD
+#   3. files/import-config.py starts it and has OPNsense read the ISO
+#   4. terraform/stacks/15-firewall takes the CD out; the ISO is deleted
+
+- name: Is there anything to build
+  hosts: proxmox
+  gather_facts: false
+  vars_files: &shared
+    - ../../terraform/config/homelab.yml
+  tasks:
+    - name: No VM with the firewall's ID yet
+      ansible.builtin.command: "qm status {{ vms.firewall.id }}"
+      register: fw_vm
+      changed_when: false
+      failed_when: false
+
+    - name: Stop when there is one
+      ansible.builtin.assert:
+        that: fw_vm.rc != 0
+        fail_msg: >-
+          VM {{ vms.firewall.id }} exists ({{ fw_vm.stdout }}). This only builds
+          a firewall that is not there.
+        quiet: true
+
+    - name: Terraform's login to Proxmox is in the environment
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.env', 'PROXMOX_VE_USERNAME') | length > 0
+          - lookup('ansible.builtin.env', 'PROXMOX_VE_PASSWORD') | length > 0
+        fail_msg: Set PROXMOX_VE_USERNAME and PROXMOX_VE_PASSWORD (README.md).
+        quiet: true
+
+- name: The first configuration, on an ISO
+  hosts: proxmox
+  gather_facts: false
+  vars_files: *shared
+  vars_prompt:
+    - name: fw_root_password
+      prompt: A password for the firewall's root
+      private: true
+      confirm: true
+  vars:
+    fw_ssh_key: "{{ lookup('ansible.builtin.file', '~/.ssh/id_ed25519.pub') }}"
+    # Where Terraform's rules stack reads it (its README.md).
+    fw_api_env: "{{ playbook_dir }}/../../terraform/stacks/16-firewall-rules/.generated/api.env"
+  tasks:
+    # Once: a second run, after one that failed, keeps the pair.
+    - name: An API key for Terraform
+      delegate_to: localhost
+      block:
+        - name: Its directory
+          ansible.builtin.file:
+            path: "{{ fw_api_env | dirname }}"
+            state: directory
+            mode: "0700"
+
+        - name: The key and its secret
+          ansible.builtin.copy:
+            dest: "{{ fw_api_env }}"
+            force: false
+            mode: "0600"
+            content: |
+              OPNSENSE_API_KEY={{ lookup('ansible.builtin.password', '/dev/null', length=80, chars=['ascii_letters', 'digits']) }}
+              OPNSENSE_API_SECRET={{ lookup('ansible.builtin.password', '/dev/null', length=80, chars=['ascii_letters', 'digits']) }}
+          no_log: true
+
+    - name: Read them
+      ansible.builtin.set_fact:
+        fw_api_key: "{{ lookup('ansible.builtin.ini', 'OPNSENSE_API_KEY', type='properties', file=fw_api_env) }}"
+        fw_api_secret: "{{ lookup('ansible.builtin.ini', 'OPNSENSE_API_SECRET', type='properties', file=fw_api_env) }}"
+      no_log: true
+
+    - name: Build the ISO
+      block:
+        - name: A directory for it
+          ansible.builtin.tempfile:
+            state: directory
+          register: fw_tmp
+          changed_when: false
+
+        - name: config.xml
+          ansible.builtin.template:
+            src: config.xml.j2
+            dest: "{{ fw_tmp.path }}/config.xml"
+            mode: "0600"
+          no_log: true
+
+        # What OPNsense's importer reads: /conf/config.xml on a CD.
+        - name: The ISO
+          ansible.builtin.command:
+            argv:
+              - genisoimage
+              - -quiet
+              - -R
+              - -V
+              - OPNSENSE_CONFIG
+              - -o
+              - /var/lib/vz/template/iso/fw-config.iso
+              - -graft-points
+              - /conf/config.xml={{ fw_tmp.path }}/config.xml
+          changed_when: true
+
+        # It holds the hashes of the password and of the API secret.
+        - name: For root only
+          ansible.builtin.file:
+            path: /var/lib/vz/template/iso/fw-config.iso
+            mode: "0600"
+      always:
+        - name: Remove the directory
+          ansible.builtin.file:
+            path: "{{ fw_tmp.path }}"
+            state: absent
+          changed_when: false
+
+- name: The VM and its first boot
+  hosts: proxmox
+  gather_facts: false
+  vars_files: *shared
+  vars:
+    fw_stack: "{{ playbook_dir }}/../../terraform/stacks/15-firewall"
+  tasks:
+    - name: Terraform's providers
+      ansible.builtin.command:
+        cmd: terraform init -no-color -input=false
+        chdir: "{{ fw_stack }}"
+      delegate_to: localhost
+      changed_when: false
+
+    # A few minutes: the host downloads and unpacks the image. The guest agent
+    # comes last of all, once the rules stack has installed its plugin.
+    - name: The VM, stopped, with the ISO in its CD drive
+      ansible.builtin.command:
+        cmd: terraform apply -no-color -input=false -auto-approve -var first_boot=true -var guest_agent=false
+        chdir: "{{ fw_stack }}"
+      delegate_to: localhost
+      changed_when: true
+
+    # Ansible has nothing that catches the importer's question: it is on the
+    # serial console for 7 seconds.
+    - name: Start it and import the configuration
+      ansible.builtin.script:
+        cmd: "files/import-config.py {{ vms.firewall.id }}"
+        executable: python3
+      changed_when: true
+
+    - name: The CD out
+      ansible.builtin.command:
+        cmd: terraform apply -no-color -input=false -auto-approve -var guest_agent=false
+        chdir: "{{ fw_stack }}"
+      delegate_to: localhost
+      changed_when: true
+
+    - name: Delete the ISO
+      ansible.builtin.file:
+        path: /var/lib/vz/template/iso/fw-config.iso
+        state: absent
+
+    - name: Terraform's key opens the API
+      ansible.builtin.uri:
+        url: "https://{{ vms.firewall.address }}/api/core/system/status"
+        url_username: "{{ hostvars[inventory_hostname].fw_api_key }}"
+        url_password: "{{ hostvars[inventory_hostname].fw_api_secret }}"
+        force_basic_auth: true
+        # Its certificate is its own.
+        validate_certs: false
+      register: fw_api
+      until: fw_api is succeeded
+      retries: 30
+      delay: 10
+      no_log: true
+
+    - name: What is next
+      ansible.builtin.debug:
+        msg: >-
+          The firewall is up with its first configuration. Its rules, DNS and
+          DHCP are terraform/stacks/16-firewall-rules; after that, a plain
+          "terraform apply" in terraform/stacks/15-firewall turns the guest
+          agent on.

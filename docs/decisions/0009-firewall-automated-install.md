@@ -32,11 +32,11 @@ firewall answering its API.
    `28d5e2f37e40d87468a924e3006ef10e2ddc6de485b85333d9e3958c84d0cb9d`).
 2. **VM:** Terraform, as before.
 3. **First boot:** `config.xml` is generated from `terraform/config/homelab.yml`
-   (`terraform/stacks/15-firewall/scripts/render-config.py`) on top of OPNsense's own default for
-   that release, put on an ISO, and imported at first boot by answering the
-   importer over the serial console (`terraform/stacks/15-firewall/scripts/import-config.py`). The
-   fallback is restoring it through the web interface with net0 on a
-   temporary bridge (`terraform/stacks/15-firewall/scripts/restore-web.sh`).
+   on top of OPNsense's own default for that release, put on an ISO, and
+   imported at first boot by answering the importer over the serial console.
+   Scripts run by hand until 2026-12-26, since then one playbook
+   (`ansible/firewall`). An untried fallback through the web interface went
+   with the scripts.
 4. **Configuration:** aliases, rules, DNS, DHCP and the guest agent with
    Ansible over the API (the earlier `opnsense_config` role brought back;
    since 2026-12-25 Terraform, `terraform/stacks/16-firewall-rules`,
@@ -51,7 +51,7 @@ is out of scope for now.
 
 - The firewall can be rebuilt without the console. Secrets (root password,
   API secret) exist only as hashes in the generated `config.xml`, which is
-  git-ignored; the API key and secret are kept with the controller's other
+  deleted after the import; the API key and secret are kept with the controller's other
   secrets.
 - Answers open question 7 of [0007](0007-network-decisions-deferred.md). The
   rules carried into code are the ones the firewall had; the other open

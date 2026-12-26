@@ -16,17 +16,11 @@
 # isolation names this VM's ports (tap100iN) as the segments' only allowed
 # peer.
 #
-# Built from nothing with no step at the console (docs/decisions/0009):
-#   1. Terraform downloads the official nano image and checks its SHA-256.
-#   2. scripts/render-config.py writes config.xml from
-#      terraform/config/homelab.yml (interfaces, addresses, gateway, SSH key, API key)
-#      onto a small ISO; with first_boot = true Terraform uploads it and
-#      creates the VM stopped, with the ISO in its CD drive.
-#   3. scripts/import-config.py, on the host, starts the VM and answers
-#      OPNsense's first-boot configuration importer over the serial console.
-#   4. 16-firewall-rules writes aliases, rules, DNS, DHCP and the guest agent
-#      through the API.
-# README.md has the commands.
+# Built from nothing with no step at the console (docs/decisions/0009) by
+# ansible/firewall. It puts OPNsense's first configuration on an ISO on the
+# host, has this stack create the VM stopped with that ISO in its CD drive
+# (first_boot = true), and answers OPNsense's importer. Then 16-firewall-rules
+# writes aliases, rules, DNS, DHCP and the guest agent through the API.
 
 module "globals" {
   source = "../../modules/globals"
@@ -38,8 +32,6 @@ locals {
   node = module.globals.proxmox.node
 
   image_name = "OPNsense-${var.opnsense_version}-nano-amd64.img.bz2"
-  # What scripts/render-config.py writes.
-  config_iso = "${path.module}/.generated/fw-config.iso"
 }
 
 # The nano image: a ready-installed disk (serial console, no installer),
@@ -63,21 +55,6 @@ resource "proxmox_download_file" "nano" {
   # The image only matters when the VM is created; a new version is not a
   # reason to download again (or to replace the VM).
   overwrite = false
-}
-
-# config.xml on a CD, for the importer. Only while building from nothing: it
-# holds the password and API secret hashes and the SSH key.
-resource "proxmox_virtual_environment_file" "config_iso" {
-  count = var.first_boot ? 1 : 0
-
-  node_name    = local.node
-  datastore_id = "local"
-  content_type = "iso"
-
-  source_file {
-    path      = local.config_iso
-    file_name = "fw-config.iso"
-  }
 }
 
 module "firewall" {
@@ -112,10 +89,11 @@ module "firewall" {
 
   vga = "serial0"
 
-  cdrom_file_id = var.first_boot ? proxmox_virtual_environment_file.config_iso[0].id : null
+  # config.xml, for the importer: made and deleted by ansible/firewall.
+  cdrom_file_id = var.first_boot ? "local:iso/fw-config.iso" : null
 
   # Created stopped on a first boot: the importer has to be listening on the
-  # serial console when OPNsense asks, so import-config.py starts it.
+  # serial console when OPNsense asks, so ansible/firewall starts it.
   started = !var.first_boot
 
   # First up, so every segment has its gateway before its guests boot.

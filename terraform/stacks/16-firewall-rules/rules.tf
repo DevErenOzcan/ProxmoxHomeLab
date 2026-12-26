@@ -4,7 +4,7 @@
 # where a packet comes in, first match wins.
 #
 # config.xml also carries the home network's HTTPS and SSH to the firewall
-# from the first boot (sequence 5, render-config.py), so the API is reachable
+# from the first boot (sequence 5, ansible/firewall), so the API is reachable
 # before this stack has run; wan_admin is the same rule, kept on purpose.
 #
 # Left out of a rule: protocol any, source and destination any, logged.

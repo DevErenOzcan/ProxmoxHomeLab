@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """Answer OPNsense's first-boot configuration importer over the serial console.
 
-Runs ON THE PROXMOX HOST, after `terraform apply -var first_boot=true` in
-terraform/stacks/15-firewall has created the firewall VM stopped, with the generated
-config.xml on a CD. From the controller:
-
-    ssh root@192.168.1.200 python3 - 100 < terraform/stacks/15-firewall/scripts/import-config.py
+Runs on the Proxmox host, from ../site.yml, once terraform/stacks/15-firewall
+has created the firewall VM stopped with config.xml on a CD.
 
 The nano image has no config.xml of its own, so every boot it waits 7 seconds
 on the serial console for a key to start the importer, then asks which device

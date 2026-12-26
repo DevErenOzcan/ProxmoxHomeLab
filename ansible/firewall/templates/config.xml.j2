@@ -1,0 +1,166 @@
+{#
+  OPNsense's own default configuration (src/etc/config.xml.sample of
+  opnsense/core, 26.7) with this lab's values filled in: compare the two when
+  opnsense_version in terraform/stacks/15-firewall changes. Only what the
+  firewall needs until terraform/stacks/16-firewall-rules can reach its API:
+  aliases, rules, DNS, DHCP and the guest agent are that stack's.
+
+  Passwords and the API secret only as hashes, "2y" being the name PHP knows
+  bcrypt by.
+#}
+{% macro bcrypt(secret) %}{{ secret | password_hash('bcrypt', rounds=10, ident='2y') }}{% endmacro %}
+<?xml version="1.0"?>
+<opnsense>
+  <theme>opnsense</theme>
+  <system>
+    <optimization>normal</optimization>
+    <hostname>{{ vms.firewall.name }}</hostname>
+    <domain>{{ domain }}</domain>
+    <dnsallowoverride>1</dnsallowoverride>
+    <dnsallowoverride_exclude/>
+    <group>
+      <name>admins</name>
+      <description>System Administrators</description>
+      <scope>system</scope>
+      <gid>1999</gid>
+      <member>0</member>
+      <priv>page-all</priv>
+      <member>2000</member>
+    </group>
+    <user>
+      <name>root</name>
+      <descr>System Administrator</descr>
+      <scope>system</scope>
+      <groupname>admins</groupname>
+      <password>{{ bcrypt(fw_root_password) }}</password>
+      <uid>0</uid>
+      <authorizedkeys>{{ fw_ssh_key | trim | b64encode }}</authorizedkeys>
+    </user>
+    <user>
+      <name>automation</name>
+      <descr>API user for Terraform (stacks/16-firewall-rules)</descr>
+      <scope>user</scope>
+      <groupname>admins</groupname>
+      {# Never used to log in: a random password nobody knows. #}
+      <password>{{ bcrypt(lookup('ansible.builtin.password', '/dev/null', length=40)) }}</password>
+      <apikeys>{{ fw_api_key }}|{{ bcrypt(fw_api_secret) }}</apikeys>
+      <uid>2000</uid>
+    </user>
+    <nextuid>2001</nextuid>
+    <timezone>Europe/Istanbul</timezone>
+    <timeservers>0.opnsense.pool.ntp.org 1.opnsense.pool.ntp.org 2.opnsense.pool.ntp.org 3.opnsense.pool.ntp.org</timeservers>
+    <webgui>
+      <protocol>https</protocol>
+      {# Anti-lockout off: on the LAN only the desktop reaches the GUI, the home
+         network keeps its way in through the two rules at the end. #}
+      <noantilockout>1</noantilockout>
+    </webgui>
+    <disablenatreflection>yes</disablenatreflection>
+    <usevirtualterminal>1</usevirtualterminal>
+    <disableconsolemenu/>
+    <ipv6allow>1</ipv6allow>
+    <powerd_ac_mode>hadp</powerd_ac_mode>
+    <powerd_battery_mode>hadp</powerd_battery_mode>
+    <powerd_normal_mode>hadp</powerd_normal_mode>
+    <bogons>
+      <interval>monthly</interval>
+    </bogons>
+    <pf_share_forward>1</pf_share_forward>
+    <lb_use_sticky>1</lb_use_sticky>
+    <ssh>
+      <group>admins</group>
+      <enabled>enabled</enabled>
+      <permitrootlogin>1</permitrootlogin>
+    </ssh>
+  </system>
+  <interfaces>
+{% for name, net in networks.items() %}
+    <{{ net.if }}>
+      <enable>1</enable>
+      <if>vtnet{{ net.firewall_nic }}</if>
+      <descr>{{ 'WAN' if name == 'home' else name | upper }}</descr>
+{% if name == 'home' %}
+      <ipaddr>{{ vms.firewall.address }}</ipaddr>
+      <subnet>{{ net.cidr.split('/')[1] }}</subnet>
+      <gateway>WAN_GW</gateway>
+      {# The WAN is a private network here: blocking private or bogon sources on
+         it would lock the home network out. #}
+      <blockpriv>0</blockpriv>
+      <blockbogons>0</blockbogons>
+{% else %}
+      <ipaddr>{{ net.gateway }}</ipaddr>
+      <subnet>{{ net.cidr.split('/')[1] }}</subnet>
+{% endif %}
+    </{{ net.if }}>
+{% endfor %}
+  </interfaces>
+  {# No <dnsmasq>: the default one serves 192.168.1.x on the LAN. #}
+  <unbound>
+    <enable>1</enable>
+  </unbound>
+  <nat>
+    <outbound>
+      <mode>automatic</mode>
+    </outbound>
+  </nat>
+  <filter>
+  </filter>
+  <rrd>
+    <enable/>
+  </rrd>
+  <ntpd>
+    <prefer>0.opnsense.pool.ntp.org</prefer>
+    <ispool>0.opnsense.pool.ntp.org 1.opnsense.pool.ntp.org 2.opnsense.pool.ntp.org 3.opnsense.pool.ntp.org</ispool>
+  </ntpd>
+  <OPNsense>
+    <Firewall>
+      <Filter>
+        {# Without these two the API is out of reach and Terraform cannot go on.
+           The default "allow LAN to any" rules are left out: they would pass
+           the LAN everywhere, ahead of Terraform's rules. #}
+        <rules>
+{% for port in [443, 22] %}
+          <rule>
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <sequence>5</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>tcp</protocol>
+            <source_net>{{ networks.home.cidr }}</source_net>
+            <destination_net>(self)</destination_net>
+            <destination_port>{{ port }}</destination_port>
+            <description>Management from the home network ({{ port }})</description>
+          </rule>
+{% endfor %}
+        </rules>
+        <snatrules/>
+        <npt/>
+        <onetoone/>
+      </Filter>
+    </Firewall>
+    <Gateways>
+      <gateway_item>
+        <disabled>0</disabled>
+        <name>WAN_GW</name>
+        <interface>wan</interface>
+        <ipprotocol>inet</ipprotocol>
+        <gateway>{{ networks.home.gateway }}</gateway>
+        <defaultgw>1</defaultgw>
+        <monitor_disable>1</monitor_disable>
+        <priority>255</priority>
+        <weight>1</weight>
+      </gateway_item>
+    </Gateways>
+  </OPNsense>
+  <sysctl>
+    <item>
+      <tunable>kern.ipc.tls.enable</tunable>
+      <value>0</value>
+      <descr>kTLS off: API responses over 64 KiB break on 26.7</descr>
+    </item>
+  </sysctl>
+</opnsense>

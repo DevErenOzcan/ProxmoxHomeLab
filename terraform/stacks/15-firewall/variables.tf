@@ -17,13 +17,13 @@ variable "opnsense_mirror" {
 }
 
 variable "first_boot" {
-  description = "True only while building the firewall from nothing: the VM is created stopped, with the generated config.xml on a CD for OPNsense's importer (README.md). Set back to false once the import is done."
+  description = "True only while building the firewall from nothing: the VM is created stopped, with the generated config.xml on a CD for OPNsense's importer (ansible/firewall sets it, for one apply)."
   type        = bool
   default     = false
 }
 
 variable "guest_agent" {
-  description = "The Proxmox side of the guest agent. On by default, so a plain apply never turns it off (which restarts the firewall); only the first build sets it false until 16-firewall-rules has installed the plugin (README.md)."
+  description = "The Proxmox side of the guest agent. On by default, so a plain apply never turns it off (which restarts the firewall); only the first build sets it false until 16-firewall-rules has installed the plugin (ansible/firewall)."
   type        = bool
   default     = true
 }

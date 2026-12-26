@@ -16,7 +16,7 @@ terraform {
 }
 
 # The API key from the environment, never from a file in git:
-#   set -a; . ../15-firewall/.generated/api.env; set +a
+#   set -a; . .generated/api.env; set +a
 provider "opnsense" {
   uri            = "https://${module.globals.networks.lan.gateway}"
   allow_insecure = true # the firewall's self-signed certificate

@@ -17,6 +17,6 @@ collections/
 # Terraform: each stack's lock file IS committed; modules have none
 modules/**/.terraform.lock.hcl
 
-# Generated per build, holds password/API secret hashes and keys
-# (terraform/stacks/15-firewall/scripts/render-config.py)
+# The firewall's API key and WireGuard key pair
+# (terraform/stacks/16-firewall-rules)
 .generated/

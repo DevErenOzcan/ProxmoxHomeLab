@@ -6,7 +6,3 @@
 # unpinned upgrade can change how conditionals and asserts evaluate. Upgrade
 # deliberately, then run each playbook with --check --diff.
 ansible-core==2.21.4
-# terraform/stacks/15-firewall/scripts/render-config.py: reads terraform/config/homelab.yml, hashes the
-# firewall's passwords the way OPNsense checks them.
-PyYAML==6.0.3
-bcrypt==5.0.0
