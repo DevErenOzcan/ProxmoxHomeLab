@@ -1,0 +1,27 @@
+# Prometheus: the lab's numbers over time, for Grafana. What it reads is in
+# /etc/prometheus/prometheus.yml: the Proxmox host and its VMs through
+# pve-exporter, the phone's node-exporter. Reached only by Grafana, on
+# apps.network; no route through Caddy.
+#
+# Its data is a volume on the OS disk: 30 days of numbers that can be lost
+# with a rebuilt VM, so no data disk and no backup.
+[Unit]
+Description=Prometheus
+
+[Container]
+Image=docker.io/prom/prometheus:latest
+ContainerName=prometheus
+Network=apps.network
+UserNS=auto
+Volume=/etc/prometheus:/etc/prometheus:ro,Z
+Volume=prometheus-data:/prometheus:U
+Exec=--config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=30d --storage.tsdb.retention.size=4GB
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:9090/-/ready
+AutoUpdate=registry
+Notify=healthy
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

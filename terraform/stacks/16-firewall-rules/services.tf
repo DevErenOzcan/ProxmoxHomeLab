@@ -72,6 +72,7 @@ locals {
     fw      = local.net.lan.gateway
     desktop = local.vms.desktop.address
     podman  = local.vms["centos-podman"].address
+    grafana = local.vms["centos-podman"].address
   }
 }
 

@@ -28,9 +28,9 @@ module "centos_podman" {
   tags        = ["centos", "podman", "bootc", "lan", "terraform"]
 
   cores = 2
-  # Caddy and the apps. 0017 had halved it to make room for mail; since the
-  # runner moved to the phone the host has the 4 GB again.
-  memory_mb = 4 * 1024
+  # Caddy, the apps, Prometheus and Grafana. 0017 had halved it to make room
+  # for mail; since the runner moved to the phone the host has room again.
+  memory_mb = 6 * 1024
 
   os_image        = var.os_image
   os_disk_size_gb = 20

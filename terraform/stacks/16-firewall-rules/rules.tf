@@ -121,6 +121,18 @@ locals {
       port        = "8006"
     }
 
+    # Prometheus' pve-exporter: the host's and the VMs' numbers, with a
+    # read-only token (PVEAuditor). 8006 only.
+    lan_podman_host = {
+      description = "centos-podman may read the Proxmox API"
+      interface   = local.net.lan.if
+      sequence    = 26
+      protocol    = "TCP"
+      source      = "CENTOS_PODMAN"
+      destination = "MGMT_HOST"
+      port        = "8006"
+    }
+
     lan_dmz = {
       description = "Desktop may reach the DMZ"
       interface   = local.net.lan.if

@@ -1,0 +1,9 @@
+# The dashboards in /etc/grafana/dashboards, from the image. Changed in the
+# UI they can be saved as a copy only: the file is the source.
+apiVersion: 1
+providers:
+  - name: homelab
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

@@ -1,0 +1,7 @@
+#!/usr/sbin/nft -f
+# node-exporter for Prometheus on centos-podman, and for nothing else.
+table inet filter {
+	chain input {
+		ip saddr {{ vms['centos-podman'].address }} tcp dport 9100 accept comment "runner: node-exporter for Prometheus"
+	}
+}

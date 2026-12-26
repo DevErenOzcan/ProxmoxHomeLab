@@ -456,3 +456,60 @@
         name: podman-auto-update.timer
         enabled: true
         state: started
+
+# The phone's own numbers for Prometheus on centos-podman (bootc/centos-podman,
+# prometheus.yml): CPU, memory, disk, temperatures, the battery.
+- name: Metrics
+  hosts: runner
+  vars_files: *shared
+  tags: [metrics]
+  handlers:
+    - name: Reload nftables
+      ansible.builtin.systemd_service:
+        name: nftables.service
+        state: reloaded
+
+    - name: Restart node-exporter
+      ansible.builtin.systemd_service:
+        name: node-exporter.service
+        state: restarted
+        daemon_reload: true
+
+  tasks:
+    - name: node-exporter
+      community.general.apk:
+        name: prometheus-node-exporter
+        state: present
+
+    # The package brings an OpenRC script only; Nura runs systemd.
+    - name: Its unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/node-exporter.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Prometheus node-exporter
+          After=network-online.target
+
+          [Service]
+          ExecStart=/usr/bin/node_exporter --web.listen-address=:9100
+          DynamicUser=yes
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart node-exporter
+
+    - name: Only Prometheus may ask it
+      ansible.builtin.template:
+        src: 61_metrics.nft.j2
+        dest: /etc/nftables.d/61_metrics.nft
+        mode: "0644"
+      notify: Reload nftables
+
+    - name: Running
+      ansible.builtin.systemd_service:
+        name: node-exporter.service
+        enabled: true
+        state: started
+        daemon_reload: true

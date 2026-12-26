@@ -63,6 +63,11 @@ locals {
       content     = ["25", "587", "443"]
       description = "Where the mail server may go: other mail servers, the relay (Brevo, 587), HTTPS (Let's Encrypt, Cloudflare's API, ghcr.io, rspamd's maps)"
     }
+    CENTOS_PODMAN = {
+      type        = "host"
+      content     = [local.vms["centos-podman"].address]
+      description = "VM 110, where the apps run; Prometheus there reads the Proxmox API"
+    }
     RUNNER = {
       type        = "host"
       content     = [local.runner.address]

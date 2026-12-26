@@ -20,6 +20,9 @@ are two layers, changing at different speeds:
 | `files/usr/share/containers/systemd/caddy.container` | the only container publishing ports: 80/443, routing by hostname |
 | `files/etc/caddy/Caddyfile` | the routes |
 | `files/usr/share/containers/systemd/hello.container` | an example app, and the pattern for every real one |
+| `files/usr/share/containers/systemd/{prometheus,pve-exporter,grafana}.container` | monitoring, see [Monitoring](#monitoring) |
+| `files/etc/prometheus/prometheus.yml` | what Prometheus reads |
+| `files/etc/grafana/` | Grafana's data source and dashboards |
 | `files/usr/lib/systemd/system/podman-auto-update.timer.d/` | auto-update **every 3 minutes** instead of daily |
 | `files/etc/firewalld/zones/public.xml` | HTTP(S) for everyone, SSH only from the LAN and the controller |
 | `files/usr/share/homelab/policy.json` | cosign signatures required for ghcr.io/deverenozcan (once the key is added) |
@@ -82,6 +85,36 @@ An app's data lives on a data disk of its own:
    `var-mnt-postgres.mount`), enabled with `systemctl enable`.
 4. In the Quadlet, `RequiresMountsFor=/var/mnt/myapp` and
    `Volume=/var/mnt/myapp:/data:Z`.
+
+## Monitoring
+
+Prometheus reads the Proxmox host and its guests through pve-exporter, and the
+phone's node-exporter (`ansible/telephone`, `--tags metrics`), every 30 s, and
+keeps 30 days in a volume on the OS disk: rebuilt VM, empty history, nothing
+else lost. Grafana shows it at https://grafana.deverenozcan.com, from the LAN
+only (Caddy, `tls internal`; the name is an Unbound override in
+`16-firewall-rules`). Anyone in the LAN may look; editing needs the admin
+login. The dashboards are files in `files/etc/grafana/dashboards/`: a change
+made in the UI is lost unless it is saved into the file.
+
+Two Podman secrets, put by hand once, never in the image:
+
+| Secret | What | Made with |
+|---|---|---|
+| `pve-exporter` | pve-exporter's `pve.yml`: token `monitoring@pve!exporter` (role PVEAuditor on `/`, read only) | `sudo podman secret create pve-exporter pve.yml` |
+| `grafana-admin` | Grafana's admin password, also in the controller's `.env` (`GRAFANA_ADMIN_PASSWORD`) | `printf '%s' '<password>' \| sudo podman secret create grafana-admin -` |
+
+The Proxmox user and token, on the host:
+
+```bash
+pveum user add monitoring@pve
+pveum acl modify / --users monitoring@pve --roles PVEAuditor
+pveum user token add monitoring@pve exporter --privsep 0
+```
+
+pve-exporter reaches the API (10.10.1.2:8006) through OPNsense rule
+`lan_podman_host`. Proxmox measures a VM's memory from the host, so a guest
+whose page cache has filled its RAM shows as full.
 
 ## Private registry
 

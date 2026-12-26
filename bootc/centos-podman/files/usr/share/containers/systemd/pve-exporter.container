@@ -1,0 +1,25 @@
+# Proxmox's numbers for Prometheus: host, VMs, storage, from the API on the
+# host (10.10.1.2:8006, OPNsense rule lan_podman_host) with a read-only token,
+# user monitoring@pve, role PVEAuditor. The token is a Podman secret, put by
+# hand once (docs/bootc/centos-podman.md, "Monitoring"):
+#
+#   sudo podman secret create pve-exporter pve.yml
+#
+# Without it the unit does not start.
+[Unit]
+Description=Proxmox exporter for Prometheus
+
+[Container]
+Image=docker.io/prompve/prometheus-pve-exporter:latest
+ContainerName=pve-exporter
+Network=apps.network
+UserNS=auto
+Secret=pve-exporter,type=mount,target=/etc/prometheus/pve.yml,mode=0444
+# The image has no HTTP client for a health check.
+AutoUpdate=registry
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

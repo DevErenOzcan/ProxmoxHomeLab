@@ -1,0 +1,40 @@
+# Grafana: the dashboards, https://grafana.deverenozcan.com from the LAN
+# (Caddy; the name is an Unbound override, only inside the lab). Data source
+# and dashboards come from this image (/etc/grafana); the volume keeps only
+# Grafana's own database, which a rebuild may lose.
+#
+# Anyone in the LAN may look (anonymous Viewer: the phone's screen shows the
+# dashboard without a login); changing needs the admin password, a Podman
+# secret put by hand once:
+#
+#   printf '%s' '<password>' | sudo podman secret create grafana-admin -
+[Unit]
+Description=Grafana
+Wants=prometheus.service
+After=prometheus.service
+
+[Container]
+Image=docker.io/grafana/grafana:latest
+ContainerName=grafana
+Network=apps.network
+UserNS=auto
+Volume=/etc/grafana/provisioning:/etc/grafana/provisioning:ro,Z
+Volume=/etc/grafana/dashboards:/etc/grafana/dashboards:ro,Z
+Volume=grafana-data:/var/lib/grafana:U
+Secret=grafana-admin,type=env,target=GF_SECURITY_ADMIN_PASSWORD
+Environment=GF_SERVER_ROOT_URL=https://grafana.deverenozcan.com
+Environment=GF_AUTH_ANONYMOUS_ENABLED=true
+Environment=GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+Environment=GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/dashboards/homelab.json
+Environment=GF_ANALYTICS_REPORTING_ENABLED=false
+Environment=GF_ANALYTICS_CHECK_FOR_UPDATES=false
+Environment=GF_NEWS_NEWS_FEED_ENABLED=false
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:3000/api/health
+AutoUpdate=registry
+Notify=healthy
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

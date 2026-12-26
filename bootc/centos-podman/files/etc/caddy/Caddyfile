@@ -8,3 +8,8 @@ hello.{$DOMAIN:deverenozcan.com} {
 	tls internal
 	reverse_proxy hello:80
 }
+
+grafana.{$DOMAIN:deverenozcan.com} {
+	tls internal
+	reverse_proxy grafana:3000
+}
