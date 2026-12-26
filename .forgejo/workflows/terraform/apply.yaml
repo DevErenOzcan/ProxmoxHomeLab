@@ -1,6 +1,7 @@
-# Terraform for one stack, by hand from the Actions page: plans it, then
-# applies exactly that plan. A plan that deletes or replaces something stops,
-# unless that is allowed for the run.
+# Terraform, by hand from the Actions page: the plan job shows what would
+# change, and the apply job waits for an approval. Forgejo has no approval
+# button, so re-running the apply job is the approval: it is skipped the first
+# time, and makes exactly the plan that was shown when it is run again.
 #
 # Not here yet: 10-network, 15-firewall and 20-desktop (to be imported) and
 # 16-firewall-rules (needs a new API key and a way to the firewall's API).
@@ -16,34 +17,43 @@ on:
         description: Which stack
         type: choice
         required: true
+        default: all stacks
         options:
+          - all stacks
           - 05-storage
           - 30-centos-podman
           - 40-mail
-      apply:
-        description: Apply it (off - only the plan)
-        type: boolean
-        default: true
-      delete:
-        description: It may delete or replace
-        type: boolean
-        default: false
 
 # One at a time, so that two runs never change Proxmox together.
 concurrency:
   group: terraform
   cancel-in-progress: false
 
+env:
+  # In the order they are applied.
+  STACKS: ${{ inputs.stack == 'all stacks' && '05-storage 30-centos-podman 40-mail' || inputs.stack }}
+  # Next to the states: a plan can hold the same secrets.
+  PLANS: /var/mnt/terraform-state/plans
+  PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_API_TOKEN_ID }}=${{ secrets.PROXMOX_API_TOKEN_SECRET }}
+
 jobs:
-  terraform:
+  plan:
     runs-on: deploy-agent
-    env:
-      STACK: ${{ inputs.stack }}
-      PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_API_TOKEN_ID }}=${{ secrets.PROXMOX_API_TOKEN_SECRET }}
+    outputs:
+      commit: ${{ steps.checkout.outputs.commit }}
+      changes: ${{ steps.plan.outputs.changes }}
     steps:
+      # "Re-run all jobs" would plan again and apply that without a look.
+      - name: Only once
+        if: forge.run_attempt != '1'
+        run: |
+          echo "A plan is made once. For a new one, start a new run."
+          exit 1
+
       # Plain git instead of actions/checkout: nothing fetched from outside.
       # Always main, whatever branch the run was started on.
       - name: Check out
+        id: checkout
         env:
           TOKEN: ${{ forge.token }}
         run: |
@@ -53,39 +63,76 @@ jobs:
             fetch -q --depth 1 "${{ forge.server_url }}/${{ forge.repository }}.git" refs/heads/main
           git checkout -q FETCH_HEAD
           git log -1 --oneline
+          echo "commit=$(git rev-parse HEAD)" >> "$FORGEJO_OUTPUT"
 
       - name: Plan
         id: plan
         run: |
-          # Without its state, Terraform would make everything again.
-          [ -e "/var/mnt/terraform-state/$STACK.tfstate" ] || { echo "the state of $STACK is missing"; exit 1; }
-          cd "terraform/stacks/$STACK"
-          terraform init -no-color -input=false -lockfile=readonly
-          code=0
-          terraform plan -no-color -input=false -lock-timeout=5m -detailed-exitcode -out=apply.tfplan || code=$?
-          case $code in
-            0) echo "changes=no" >> "$FORGEJO_OUTPUT" ;;
-            2) echo "changes=yes" >> "$FORGEJO_OUTPUT" ;;
-            *) exit "$code" ;;
-          esac
-
-      - name: Apply
-        env:
-          CHANGES: ${{ steps.plan.outputs.changes }}
-          APPLY: ${{ inputs.apply }}
-          MAY_DELETE: ${{ inputs.delete }}
-        run: |
-          if [ "$CHANGES" != yes ]; then echo "nothing to do"; exit 0; fi
-          if [ "$APPLY" != true ]; then echo "only the plan was asked for"; exit 0; fi
-          cd "terraform/stacks/$STACK"
-          gone=$(terraform show -json apply.tfplan |
-            jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | .address')
-          if [ -n "$gone" ]; then
-            echo "deleted or replaced:"
-            echo "$gone"
-            if [ "$MAY_DELETE" != true ]; then
-              echo "Stopped, nothing was changed. If it should: run it again with \"It may delete or replace\"."
-              exit 1
-            fi
+          # Older plans can no longer be approved: the newest is the one to look at.
+          rm -rf "$PLANS"
+          mkdir -m 0700 "$PLANS"
+          summary=""
+          changes=no
+          for s in $STACKS; do
+            echo
+            echo "======== $s"
+            # Without its state, Terraform would make everything again.
+            [ -e "/var/mnt/terraform-state/$s.tfstate" ] || { echo "the state of $s is missing"; exit 1; }
+            dir=terraform/stacks/$s
+            plan=$PLANS/${{ forge.run_id }}-$s.tfplan
+            terraform -chdir="$dir" init -no-color -input=false -lockfile=readonly > init.log || { cat init.log; exit 1; }
+            code=0
+            terraform -chdir="$dir" plan -no-color -input=false -lock-timeout=5m -detailed-exitcode -out="$plan" || code=$?
+            case $code in
+              0) rm "$plan"; summary="$summary$s: nothing to do"$'\n' ;;
+              2)
+                changes=yes
+                summary="$summary$s: changes, look above"$'\n'
+                gone=$(terraform -chdir="$dir" show -json "$plan" |
+                  jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | "  DELETES or replaces " + .address')
+                if [ -n "$gone" ]; then summary="$summary$gone"$'\n'; fi
+                ;;
+              *) exit "$code" ;;
+            esac
+          done
+          echo "changes=$changes" >> "$FORGEJO_OUTPUT"
+          echo
+          echo "======== Summary"
+          printf '%s' "$summary"
+          if [ "$changes" = yes ]; then
+            echo
+            echo "To approve: press the re-run arrows next to the job \"apply\". Otherwise do nothing."
           fi
-          terraform apply -no-color -input=false -lock-timeout=5m apply.tfplan
+
+  apply:
+    needs: plan
+    if: forge.run_attempt != '1' && needs.plan.outputs.changes == 'yes'
+    runs-on: deploy-agent
+    steps:
+      # What was planned, also when main has moved on since.
+      - name: Check out
+        env:
+          TOKEN: ${{ forge.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git init -q .
+          git -c "http.extraHeader=Authorization: Basic $auth" \
+            fetch -q --depth 1 "${{ forge.server_url }}/${{ forge.repository }}.git" "${{ needs.plan.outputs.commit }}"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+
+      # Terraform refuses a plan whose state has changed since it was made.
+      - name: Apply
+        run: |
+          [ -n "$(ls "$PLANS/${{ forge.run_id }}"-*.tfplan 2> /dev/null)" ] ||
+            { echo "This plan was applied already, or a newer run replaced it. Start a new run."; exit 1; }
+          for s in $STACKS; do
+            plan=$PLANS/${{ forge.run_id }}-$s.tfplan
+            [ -e "$plan" ] || continue
+            echo
+            echo "======== $s"
+            dir=terraform/stacks/$s
+            terraform -chdir="$dir" init -no-color -input=false -lockfile=readonly > init.log || { cat init.log; exit 1; }
+            terraform -chdir="$dir" apply -no-color -input=false -lock-timeout=5m "$plan"
+            rm "$plan"
+          done

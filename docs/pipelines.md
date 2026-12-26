@@ -9,7 +9,7 @@ flowchart LR
   dev["controller<br/>git push"] --> forgejo["Forgejo<br/>runner.deverenozcan.com"]
   forgejo -->|"push mirror"| github["GitHub<br/>a copy, nothing runs"]
 
-  manual1(["by hand"]) --> apply["terraform-apply<br/>plans, then applies"]
+  manual1(["by hand"]) --> apply["terraform-apply<br/>plan, approval, apply"]
   forgejo -.-> apply
   apply --> pve["Proxmox"]
 
@@ -21,7 +21,7 @@ flowchart LR
 
 | Pipeline | File | Starts | Runner | Does |
 |---|---|---|---|---|
-| terraform-apply | [`terraform/apply.yaml`](../.forgejo/workflows/terraform/apply.yaml) | by hand, one stack | `deploy-agent` | plans, then applies that plan; stops on a delete or replace unless allowed |
+| terraform-apply | [`terraform/apply.yaml`](../.forgejo/workflows/terraform/apply.yaml) | by hand, one stack or all | `deploy-agent` | plans, waits for an approval, applies that plan |
 | bootc-build | [`bootc/build.yaml`](../.forgejo/workflows/bootc/build.yaml) | push under `bootc/`, Mondays, or by hand | `build-agent` | builds the images a push touches, pushes `:<short sha>` |
 | bootc-deploy | [`bootc/deploy.yaml`](../.forgejo/workflows/bootc/deploy.yaml) | by hand, one image | `deploy-agent` | moves the image's `:latest` to a built tag |
 
@@ -34,10 +34,17 @@ jobs in its own container, `build-agent` builds with rootless Podman and
 
 `05-storage`, `30-centos-podman` and `40-mail` are planned and applied
 by the phone, not from the controller. A push changes nothing:
-**terraform-apply** is started by hand, from the Actions page, for one stack.
-It plans what is on `main` and applies exactly that plan. With "Apply it" off it
-stops after the plan, to look at it first. A plan that deletes or replaces
-something stops unless the run allows it.
+**terraform-apply** is started by hand, from the Actions page, for one stack or
+all of them.
+
+1. The `plan` job plans what is on `main`. Its summary names everything that
+   would be deleted or replaced.
+2. The `apply` job is skipped: it waits for an approval. Forgejo has no button
+   for that, so the re-run arrows next to `apply` are the approval. It then
+   makes exactly the plan that was shown.
+
+Without an approval nothing happens. Only the newest run can be approved, and
+only once; "Re-run all jobs" does not approve anything.
 
 Their states are on the phone, `/var/mnt/runnerdata/terraform-state`; on the
 controller `terraform plan` stops there with "Error acquiring the state lock".
@@ -56,7 +63,7 @@ its own instead of root's password; only `20-desktop` needs that, for the GPU.
 
 - **A stack joins** once it is imported: its `path` in `versions.tf`, its state
   in that directory on the phone (owner 1001, mode 0600), its name in
-  `apply.yaml`.
+  `apply.yaml`, under `options` and in `STACKS`.
 
 ## OS images: bootc-build and bootc-deploy
 
