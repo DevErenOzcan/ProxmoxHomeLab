@@ -1,16 +1,26 @@
-# Makes one stack what the code on main says. Only by hand, from the Actions
-# page, after a look at what plan.yaml showed: it plans again and applies
-# exactly that. A plan that deletes or replaces something stops, unless that
-# is allowed for the run.
+# Terraform, plan and apply in one pipeline.
 #
-# Not here yet: 10-network, 15-firewall and 20-desktop (to be imported) and
-# 16-firewall-rules (needs a new API key and a way to the firewall's API).
+# A push that touches terraform/ checks the code and plans the stacks it
+# touches: the Plan step shows what would change, and nothing is changed.
+# By hand, from the Actions page: plans one stack, then applies exactly that
+# plan. A plan that deletes or replaces something stops, unless that is
+# allowed for the run.
+#
+# Planned are the stacks whose state is on the phone (/var/mnt/terraform-state
+# in their versions.tf). Only checked, for now: 10-network, 15-firewall and
+# 20-desktop (to be imported) and 16-firewall-rules (needs a new API key and a
+# way to the firewall's API).
 #
 # Secrets of the repository: PROXMOX_API_TOKEN_ID (terraform@pam!<name>) and
 # PROXMOX_API_TOKEN_SECRET, a token that is not root's.
 name: terraform-apply
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - terraform/**
+      - .forgejo/workflows/terraform/apply.yaml
   workflow_dispatch:
     inputs:
       stack:
@@ -21,20 +31,25 @@ on:
           - 05-storage
           - 30-centos-podman
           - 40-mail
+      apply:
+        description: Apply it (off - only the plan)
+        type: boolean
+        default: true
       delete:
         description: It may delete or replace
         type: boolean
         default: false
 
-# With plan.yaml, one at a time: they share the states and the providers.
+# One at a time: the runs share the states and the providers.
 concurrency:
   group: terraform
   cancel-in-progress: false
 
 jobs:
-  apply:
+  terraform:
     runs-on: deploy-agent
     env:
+      # Empty on a push.
       STACK: ${{ inputs.stack }}
       PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_API_TOKEN_ID }}=${{ secrets.PROXMOX_API_TOKEN_SECRET }}
     steps:
@@ -42,34 +57,109 @@ jobs:
         run: |
           [ "${{ forge.ref }}" = refs/heads/main ] || { echo "${{ forge.ref }} is not main"; exit 1; }
 
+      # Plain git instead of actions/checkout: nothing fetched from outside.
+      # The commit before the push too, to see what it touches.
       - name: Check out
         env:
           TOKEN: ${{ forge.token }}
+          BEFORE: ${{ forge.event.before }}
         run: |
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          fetch() {
+            git -c "http.extraHeader=Authorization: Basic $auth" \
+              fetch -q --depth 1 "${{ forge.server_url }}/${{ forge.repository }}.git" "$1"
+          }
           git init -q .
-          git -c "http.extraHeader=Authorization: Basic $auth" \
-            fetch -q --depth 1 "${{ forge.server_url }}/${{ forge.repository }}.git" "${{ forge.sha }}"
+          if [ -n "$BEFORE" ] && fetch "$BEFORE"; then git tag before FETCH_HEAD; fi
+          fetch "${{ forge.sha }}"
           git checkout -q FETCH_HEAD
           git log -1 --oneline
 
+      # A key in git has to be replaced, so the whole repository is looked at.
+      # Prints file names only, never the line.
+      - name: No secrets
+        run: |
+          found=$(
+            git ls-files | grep -E '(^|/)(\.env|\.generated/.*|.*\.tfstate(\..*)?|.*\.tfvars|.*\.tfplan)$' || true
+            git grep -lIE -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' -e '^ *PrivateKey *= *[A-Za-z0-9+/]{43}=' || true
+          )
+          [ -z "$found" ] || { echo "These do not belong in git:"; echo "$found"; exit 1; }
+
+      - name: Formatting
+        run: terraform fmt -recursive -check -diff terraform
+
+      # All of them, also those without a state here.
+      - name: Every stack is valid
+        run: |
+          for s in terraform/stacks/*/; do
+            echo "== $s"
+            terraform -chdir="$s" init -no-color -input=false -backend=false -lockfile=readonly > init.log ||
+              { cat init.log; exit 1; }
+            terraform -chdir="$s" validate -no-color
+          done
+
+      - name: Which stacks
+        id: which
+        run: |
+          all=$(grep -l '"/var/mnt/terraform-state/' terraform/stacks/*/versions.tf | cut -d/ -f3 | xargs)
+          stacks=$all
+          if [ -n "$STACK" ]; then
+            stacks=$STACK
+          elif git rev-parse -q --verify before > /dev/null; then
+            changed=$(git diff --name-only before HEAD)
+            # Shared by all: the modules, homelab.yml, this pipeline.
+            if ! grep -qE '^(terraform/(modules|config)/|\.forgejo/)' <<< "$changed"; then
+              stacks=""
+              for s in $all; do
+                if grep -q "^terraform/stacks/$s/" <<< "$changed"; then stacks="$stacks $s"; fi
+              done
+            fi
+          fi
+          echo "stacks: $stacks"
+          echo "stacks=$stacks" >> "$FORGEJO_OUTPUT"
+
+      # One that fails does not keep the others back.
       - name: Plan
         id: plan
+        env:
+          STACKS: ${{ steps.which.outputs.stacks }}
+          APPLY: ${{ inputs.apply }}
         run: |
-          # Without its state, Terraform would make everything again.
-          [ -e "/var/mnt/terraform-state/$STACK.tfstate" ] || { echo "the state of $STACK is missing"; exit 1; }
-          cd "terraform/stacks/$STACK"
-          terraform init -no-color -input=false -lockfile=readonly
-          code=0
-          terraform plan -no-color -input=false -lock-timeout=5m -detailed-exitcode -out=apply.tfplan || code=$?
-          case $code in
-            0) echo "changes=no" >> "$FORGEJO_OUTPUT" ;;
-            2) echo "changes=yes" >> "$FORGEJO_OUTPUT" ;;
-            *) exit "$code" ;;
-          esac
+          summary=""
+          failed=""
+          for s in $STACKS; do
+            echo
+            echo "======== $s"
+            # Without its state, Terraform would plan to make everything again.
+            if [ ! -e "/var/mnt/terraform-state/$s.tfstate" ]; then
+              summary="$summary$s: FAILED, its state is missing"$'\n'; failed=1; continue
+            fi
+            code=0
+            {
+              terraform -chdir="terraform/stacks/$s" init -no-color -input=false -reconfigure -lockfile=readonly > init.log ||
+                { cat init.log; false; }
+            } && terraform -chdir="terraform/stacks/$s" plan -no-color -input=false -lock-timeout=5m -detailed-exitcode -out=apply.tfplan || code=$?
+            case $code in
+              0) summary="$summary$s: nothing to do"$'\n' ;;
+              2) summary="$summary$s: CHANGES, look above"$'\n' ;;
+              *) summary="$summary$s: FAILED"$'\n'; failed=1 ;;
+            esac
+          done
+          echo
+          echo "======== Summary"
+          printf '%s' "$summary"
+          [ -n "$summary" ] || echo "no stack to plan"
+          [ -z "$failed" ] || exit 1
+          # Only a run by hand has a stack to apply; on a push the steps below
+          # are skipped.
+          if [ -n "$STACK" ] && [ "$APPLY" = true ] && [[ $summary = *CHANGES* ]]; then
+            echo "apply=yes" >> "$FORGEJO_OUTPUT"
+          else
+            echo "nothing is applied in this run"
+          fi
 
       - name: Does it delete anything
-        if: steps.plan.outputs.changes == 'yes'
+        if: steps.plan.outputs.apply == 'yes'
         env:
           MAY_DELETE: ${{ inputs.delete }}
         run: |
@@ -85,7 +175,7 @@ jobs:
           fi
 
       - name: Apply
-        if: steps.plan.outputs.changes == 'yes'
+        if: steps.plan.outputs.apply == 'yes'
         run: |
           cd "terraform/stacks/$STACK"
           terraform apply -no-color -input=false -lock-timeout=5m apply.tfplan
@@ -93,7 +183,7 @@ jobs:
       # A second plan with something left to do means the code and the real
       # thing do not agree.
       - name: Nothing left to do
-        if: steps.plan.outputs.changes == 'yes'
+        if: steps.plan.outputs.apply == 'yes'
         run: |
           cd "terraform/stacks/$STACK"
           terraform plan -no-color -input=false -lock-timeout=5m -detailed-exitcode

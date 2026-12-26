@@ -10,9 +10,8 @@ flowchart LR
   dev["controller<br/>git push"] --> forgejo["Forgejo<br/>runner.deverenozcan.com"]
   forgejo -->|"push mirror"| github["GitHub<br/>a copy, nothing runs"]
 
-  forgejo -->|"terraform/**"| plan["terraform-plan"]
-  manual1(["by hand"]) --> apply["terraform-apply"]
-  plan -.->|"looks right"| manual1
+  forgejo -->|"terraform/**<br/>only plans"| apply["terraform-apply"]
+  manual1(["by hand"]) -->|"plans, then applies"| apply
   apply --> pve["Proxmox"]
 
   forgejo -->|"bootc/** · Mondays"| build["bootc-build"]
@@ -23,8 +22,7 @@ flowchart LR
 
 | Pipeline | File | Starts | Runner | Does |
 |---|---|---|---|---|
-| terraform-plan | [`terraform/plan.yaml`](../.forgejo/workflows/terraform/plan.yaml) | push under `terraform/`, or by hand | `deploy-agent` | checks the code, plans the stacks the push touches; changes nothing |
-| terraform-apply | [`terraform/apply.yaml`](../.forgejo/workflows/terraform/apply.yaml) | by hand, one stack | `deploy-agent` | plans, stops on a delete or replace unless allowed, applies |
+| terraform-apply | [`terraform/apply.yaml`](../.forgejo/workflows/terraform/apply.yaml) | push under `terraform/`, or by hand for one stack | `deploy-agent` | checks the code and plans; by hand it then applies that plan, and stops on a delete or replace unless allowed |
 | bootc-build | [`bootc/build.yaml`](../.forgejo/workflows/bootc/build.yaml) | push under `bootc/`, Mondays, or by hand | `build-agent` | builds the images a push touches, pushes `:<short sha>` |
 | bootc-deploy | [`bootc/deploy.yaml`](../.forgejo/workflows/bootc/deploy.yaml) | by hand, one image | `deploy-agent` | moves the image's `:latest` to a built tag |
 
@@ -38,14 +36,15 @@ jobs in its own container, `build-agent` builds with rootless Podman and
 `05-storage`, `30-centos-podman` and `40-mail` are planned and applied
 by the phone, not from the controller:
 
-1. A push that touches `terraform/` runs **terraform-plan**: what would change,
-   stack by stack. It changes nothing.
-2. **terraform-apply**, by hand from the Actions page, for one stack. A plan
-   that deletes or replaces something stops unless the run allows it.
+1. A push that touches `terraform/` starts **terraform-apply**, which then only
+   plans: its Plan step shows what would change, stack by stack.
+2. The same pipeline by hand, from the Actions page, for one stack: it plans and
+   applies exactly that plan. With "Apply it" off it stops after the plan. A
+   plan that deletes or replaces something stops unless the run allows it.
 
 Their states are on the phone, `/var/mnt/runnerdata/terraform-state`; on the
 controller `terraform plan` stops there with "Error acquiring the state lock".
-Both pipelines need secrets in Forgejo's repository settings:
+The pipeline needs secrets in Forgejo's repository settings:
 `PROXMOX_API_TOKEN_ID` (`terraform@pam!terraform_api`) with
 `PROXMOX_API_TOKEN_SECRET`. The token has a role of
 its own instead of root's password; only `20-desktop` needs that, for the GPU.

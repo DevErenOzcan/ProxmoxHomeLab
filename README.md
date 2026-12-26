@@ -63,8 +63,7 @@ flowchart TB
 flowchart LR
   you(["git push"]) --> forgejo["Forgejo<br/>on the phone"]
   forgejo -->|mirror| github["GitHub<br/>read-only copy"]
-  forgejo --> tfplan["terraform-plan"]
-  tfplan -.-> tfapply["terraform-apply<br/>by hand"]
+  forgejo --> tfapply["terraform-apply<br/>plans; applies by hand"]
   tfapply --> infra["VMs · storage"]
   forgejo --> build["bootc-build"]
   build -.-> deploy["bootc-deploy<br/>by hand"]

@@ -17,8 +17,8 @@ only the VM:
 
 ## Running it
 
-From Forgejo ([how](../pipelines.md#terraform-plan-and-apply)): terraform-plan on a
-push, terraform-apply by hand.
+From Forgejo ([how](../pipelines.md#terraform-plan-and-apply)): terraform-apply
+plans on a push and applies by hand.
 
 ## Building from nothing
 
