@@ -492,7 +492,7 @@
           After=network-online.target
 
           [Service]
-          ExecStart=/usr/bin/node_exporter --web.listen-address=:9100
+          ExecStart=/usr/bin/node_exporter --web.listen-address=:9100 --collector.systemd '--collector.systemd.unit-include=(forgejo|forgejo-runner|builder|sshd)\.service'
           DynamicUser=yes
           Restart=always
 
