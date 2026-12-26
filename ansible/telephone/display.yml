@@ -1,6 +1,6 @@
 ---
-# The phone's screen: a picture, dimmed, instead of a full-bright login prompt.
-# The panel is an LCD, so heat follows the backlight, not what is shown.
+# The phone's screen: its live state, dimmed, instead of a full-bright login
+# prompt. The panel is an LCD, so heat follows the backlight, not what is shown.
 #
 #   ansible-playbook display.yml
 #
@@ -12,49 +12,74 @@
   vars:
     # Of the backlight's 4095.
     display_brightness: 200
+    # Shown as a dot each, green when active.
+    display_services:
+      - forgejo.service
+      - forgejo-runner.service
+      - builder.service
+      - sshd.service
+      - nftables.service
+      - systemd-timesyncd.service
+    # The clock on the screen; the phone itself stays on UTC.
+    display_tz: "<+03>-3"
   handlers:
-    - name: Show the picture
+    - name: Restart the screen
       ansible.builtin.systemd_service:
-        name: wallpaper.service
+        name: status-screen.service
         state: restarted
         daemon_reload: true
 
   tasks:
-    - name: Pillow, to draw the picture
+    - name: Pillow to draw, and a font
       community.general.apk:
-        name: py3-pillow
+        name: [py3-pillow, font-jetbrains-mono]
         state: present
 
-    - name: The picture and what draws it
-      ansible.builtin.copy:
-        src: "{{ item.src }}"
-        dest: "{{ item.dest }}"
-        mode: "{{ item.mode }}"
-      loop:
-        - { src: wallpaper.png, dest: /usr/local/share/wallpaper.png, mode: "0644" }
-        - { src: show-wallpaper.py, dest: /usr/local/bin/show-wallpaper, mode: "0755" }
-      notify: Show the picture
+    - name: The first version, a still picture, gone
+      ansible.builtin.systemd_service:
+        name: wallpaper.service
+        state: stopped
+        enabled: false
+      failed_when: false
 
-    - name: Drawn at every boot
+    - name: Its files gone
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/wallpaper.service
+        - /usr/local/bin/show-wallpaper
+        - /usr/local/share/wallpaper.png
+
+    - name: What draws the screen
       ansible.builtin.copy:
-        dest: /etc/systemd/system/wallpaper.service
+        src: status-screen.py
+        dest: /usr/local/bin/status-screen
+        mode: "0755"
+      notify: Restart the screen
+
+    - name: Drawn from boot on
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/status-screen.service
         mode: "0644"
         content: |
           [Unit]
-          Description=Picture on the screen, dimmed
+          Description=Live state on the screen, dimmed
           After=systemd-vconsole-setup.service getty@tty1.service
 
           [Service]
-          Type=oneshot
-          RemainAfterExit=yes
-          ExecStart=/usr/local/bin/show-wallpaper /usr/local/share/wallpaper.png {{ display_brightness }}
+          Environment=TZ={{ display_tz }}
+          ExecStart=/usr/local/bin/status-screen {{ display_brightness }} {{ display_services | join(' ') }}
+          Restart=always
+          RestartSec=10
+          Nice=10
 
           [Install]
           WantedBy=multi-user.target
-      notify: Show the picture
+      notify: Restart the screen
 
     - name: Enabled
       ansible.builtin.systemd_service:
-        name: wallpaper.service
+        name: status-screen.service
         enabled: true
         daemon_reload: true
