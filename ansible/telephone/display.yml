@@ -1,0 +1,60 @@
+---
+# The phone's screen: a picture, dimmed, instead of a full-bright login prompt.
+# The panel is an LCD, so heat follows the backlight, not what is shown.
+#
+#   ansible-playbook display.yml
+#
+# Touches no service of the runner; it can run while Forgejo is busy.
+
+- name: Screen
+  hosts: runner
+  gather_facts: false
+  vars:
+    # Of the backlight's 4095.
+    display_brightness: 200
+  handlers:
+    - name: Show the picture
+      ansible.builtin.systemd_service:
+        name: wallpaper.service
+        state: restarted
+        daemon_reload: true
+
+  tasks:
+    - name: Pillow, to draw the picture
+      community.general.apk:
+        name: py3-pillow
+        state: present
+
+    - name: The picture and what draws it
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: wallpaper.png, dest: /usr/local/share/wallpaper.png, mode: "0644" }
+        - { src: show-wallpaper.py, dest: /usr/local/bin/show-wallpaper, mode: "0755" }
+      notify: Show the picture
+
+    - name: Drawn at every boot
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/wallpaper.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Picture on the screen, dimmed
+          After=systemd-vconsole-setup.service getty@tty1.service
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/local/bin/show-wallpaper /usr/local/share/wallpaper.png {{ display_brightness }}
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Show the picture
+
+    - name: Enabled
+      ansible.builtin.systemd_service:
+        name: wallpaper.service
+        enabled: true
+        daemon_reload: true
