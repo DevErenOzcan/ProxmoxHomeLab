@@ -157,18 +157,20 @@ jobs:
           echo "built: $built"
           if [ -n "$failed" ]; then echo "failed: $failed"; exit 1; fi
 
-      # What was built goes out even when another image failed.
+      # What was built goes out even when another image failed. With a token of
+      # the repository's owner (write:package): a run's own may not write packages.
       - name: Push
         if: always() && steps.build.outputs.built != ''
         env:
           IMAGES: ${{ steps.build.outputs.built }}
           TAG: ${{ steps.which.outputs.tag }}
-          TOKEN: ${{ forge.token }}
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: |
+          [ -n "$TOKEN" ] || { echo "the secret REGISTRY_TOKEN is not set"; exit 1; }
           REGISTRY_AUTH_FILE=$(mktemp -u)
           export REGISTRY_AUTH_FILE
           trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
-          printf '%s' "$TOKEN" | podman login -u "${{ forge.actor }}" --password-stdin "$REGISTRY"
+          printf '%s' "$TOKEN" | podman login -u "${{ forge.repository_owner }}" --password-stdin "$REGISTRY"
           for i in $IMAGES; do
             echo "== $IMAGE_PREFIX$i:$TAG"
             podman push -q "$IMAGE_PREFIX$i:$TAG"

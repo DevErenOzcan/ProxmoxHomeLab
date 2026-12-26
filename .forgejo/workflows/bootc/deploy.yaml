@@ -45,15 +45,17 @@ jobs:
             fetch -q --filter=tree:0 "${{ forge.server_url }}/${{ forge.repository }}.git" "${{ forge.sha }}"
 
       # The same image under a second name: nothing is built or uploaded.
+      # With the token build.yaml pushes with.
       - name: Move latest
         env:
-          TOKEN: ${{ forge.token }}
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
+          [ -n "$TOKEN" ] || { echo "the secret REGISTRY_TOKEN is not set"; exit 1; }
           REGISTRY_AUTH_FILE=$(mktemp -u)
           export REGISTRY_AUTH_FILE
           trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
-          printf '%s' "$TOKEN" | skopeo login -u "${{ forge.actor }}" --password-stdin "$REGISTRY"
+          printf '%s' "$TOKEN" | skopeo login -u "${{ forge.repository_owner }}" --password-stdin "$REGISTRY"
 
           tags=$(skopeo list-tags "docker://$IMAGE" | jq -r '.Tags[]')
           if [ -z "$TAG" ]; then
