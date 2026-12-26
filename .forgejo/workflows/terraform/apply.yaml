@@ -6,7 +6,8 @@
 # Not here yet: 10-network, 15-firewall and 20-desktop (to be imported) and
 # 16-firewall-rules (needs a new API key and a way to the firewall's API).
 #
-# Secrets of the repository: PROXMOX_VE_PASSWORD, CLOUDFLARE_API_TOKEN.
+# Secrets of the repository: PROXMOX_API_TOKEN_ID (terraform@pam!<name>) and
+# PROXMOX_API_TOKEN_SECRET, a token that is not root's; CLOUDFLARE_API_TOKEN.
 name: terraform-apply
 
 on:
@@ -36,8 +37,7 @@ jobs:
     runs-on: deploy-agent
     env:
       STACK: ${{ inputs.stack }}
-      PROXMOX_VE_USERNAME: root@pam
-      PROXMOX_VE_PASSWORD: ${{ secrets.PROXMOX_VE_PASSWORD }}
+      PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_API_TOKEN_ID }}=${{ secrets.PROXMOX_API_TOKEN_SECRET }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - name: Only main

@@ -118,8 +118,10 @@ by the phone, not from the controller
 
 Their states are on the phone, `/var/mnt/runnerdata/terraform-state`; on the
 controller `terraform plan` stops there with "Error acquiring the state lock".
-Both pipelines need two secrets in Forgejo's repository settings:
-`PROXMOX_VE_PASSWORD` (of `root@pam`) and `CLOUDFLARE_API_TOKEN`.
+Both pipelines need secrets in Forgejo's repository settings:
+`PROXMOX_API_TOKEN_ID` (`terraform@pam!terraform_api`) with
+`PROXMOX_API_TOKEN_SECRET`, and `CLOUDFLARE_API_TOKEN`. The token has a role of
+its own instead of root's password; only `20-desktop` needs that, for the GPU.
 
 - **A new data disk** (`05-storage`) is made over SSH to the host, which the
   phone has no key for: that apply fails there until it has.
