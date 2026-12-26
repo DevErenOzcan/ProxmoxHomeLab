@@ -12,7 +12,7 @@ map; each part has its own page under [ansible/](ansible/README.md),
 | `pve1` | Proxmox VE 9 on a Ryzen 7 5800H laptop, 32 GB RAM, two 512 GB NVMe | home network, `192.168.1.200` | [ansible/proxmox-host](ansible/proxmox-host.md) |
 | VM 100 `firewall` | OPNsense: every packet between the home network and the lab | WAN `192.168.1.201`, gateway of each segment | [15-firewall](terraform/15-firewall.md), [16-firewall-rules](terraform/16-firewall-rules.md) |
 | VM 102 `desktop` | the workstation and the controller, GPU passed through | LAN `10.10.10.11` | [20-desktop](terraform/20-desktop.md), [bootc/desktop](bootc/desktop.md) |
-| VM 110 `centos-podman` | the apps, and Traefik in front of the lab's web pages | LAN `10.10.10.30` | [30-centos-podman](terraform/30-centos-podman.md), [bootc/centos-podman](bootc/centos-podman.md) |
+| VM 110 `centos-podman` | the apps, Podman Quadlet | LAN `10.10.10.30` | [30-centos-podman](terraform/30-centos-podman.md), [bootc/centos-podman](bootc/centos-podman.md) |
 | VM 120 `mail` | deverenozcan.com's mail | DMZ `10.10.20.20` | [40-mail](terraform/40-mail.md), [bootc/mail](bootc/mail.md) |
 | `runner` | an old phone: Forgejo, the pipelines | LAN `10.10.10.20`, over USB | [ansible/telephone](ansible/telephone.md) |
 

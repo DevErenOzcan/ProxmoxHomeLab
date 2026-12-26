@@ -27,7 +27,7 @@ ansible-galaxy collection install -r ansible/proxmox-host/requirements.yml
 ```
 
 ```bash
-git clone ssh://git@git.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
+git clone ssh://git@forgejo.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
 ```
 
 The repository's home is Forgejo on the phone; GitHub only gets a copy. Never

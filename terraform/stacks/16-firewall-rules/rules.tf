@@ -64,8 +64,8 @@ locals {
     # the default deny; its replies to the desktop pass by state.
 
     # ---- LAN -----------------------------------------------------------------
-    # With anti-lockout off (config.xml), only the desktop, the runner and
-    # Traefik reach the GUI.
+    # With anti-lockout off (config.xml), only the desktop and the runner reach
+    # the GUI.
     lan_admin = {
       description = "Desktop may reach this firewall's web UI and SSH"
       interface   = local.net.lan.if
@@ -84,18 +84,6 @@ locals {
       sequence    = 12
       protocol    = "TCP"
       source      = "RUNNER"
-      destination = local.net.lan.gateway
-      port        = "443"
-    }
-
-    # Traefik passes fw.deverenozcan.com on, for the desktop only
-    # (docs/decisions/0024).
-    lan_podman_firewall = {
-      description = "Traefik may reach this firewall's web UI"
-      interface   = local.net.lan.if
-      sequence    = 14
-      protocol    = "TCP"
-      source      = "PODMAN"
       destination = local.net.lan.gateway
       port        = "443"
     }
@@ -129,17 +117,6 @@ locals {
       sequence    = 25
       protocol    = "TCP"
       source      = "RUNNER"
-      destination = "MGMT_HOST"
-      port        = "8006"
-    }
-
-    # The same for pve.deverenozcan.com.
-    lan_podman_host = {
-      description = "Traefik may reach the Proxmox host's web UI"
-      interface   = local.net.lan.if
-      sequence    = 27
-      protocol    = "TCP"
-      source      = "PODMAN"
       destination = "MGMT_HOST"
       port        = "8006"
     }

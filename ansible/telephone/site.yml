@@ -104,18 +104,6 @@
         name: runner
         use: systemd
 
-    # In the lab that name leads to Traefik on centos-podman. The pipelines run
-    # here and go straight to Forgejo: they have to work when that VM does not,
-    # to repair it. Containers get this file when they start.
-    - name: Forgejo's name, on the phone itself
-      ansible.builtin.lineinfile:
-        path: /etc/hosts
-        regexp: '\s{{ runner.forgejo_name | regex_escape }}$'
-        line: "{{ runner.address }} {{ runner.forgejo_name }}"
-      notify:
-        - Restart the runner
-        - Restart the builder
-
     # A phone suspends when idle; a server does not.
     - name: Never sleep
       ansible.builtin.systemd_service:
@@ -157,7 +145,7 @@
         podman run --rm --network none --workdir /out
         --volume {{ forgejo_dir }}/secrets:/out:Z
         --entrypoint forgejo codeberg.org/forgejo/forgejo:15.0-rootless
-        cert --host {{ runner.forgejo_name }},{{ runner.address }} --ecdsa-curve P256 --duration 19800h
+        cert --host {{ runner.hostname }},{{ runner.address }} --ecdsa-curve P256 --duration 19800h
       args:
         creates: "{{ forgejo_dir }}/secrets/cert.pem"
 
@@ -354,7 +342,7 @@
         dest: /etc/gitconfig
         mode: "0644"
         content: |
-          [http "https://{{ runner.forgejo_name }}/"]
+          [http "https://{{ runner.hostname }}/"]
           	sslCAInfo = /etc/forgejo-ca/forgejo.pem
 
     # Out of the other runner's image: static files, one version of each.

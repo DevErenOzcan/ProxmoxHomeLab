@@ -13,7 +13,7 @@ cache:
 server:
   connections:
     homelab:
-      url: https://{{ runner.forgejo_name }}/
+      url: https://{{ runner.hostname }}/
       uuid: {{ builder_uuid }}
       token_url: file:/etc/forgejo-builder/token
       labels:

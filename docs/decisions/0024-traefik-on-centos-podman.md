@@ -1,7 +1,10 @@
 # 0024 - Traefik on centos-podman, one certificate for the lab's names
 
-**Status:** Accepted, 2026-12-26. Changes [0020](0020-forgejo-on-the-runner.md):
-a proxy in front of Forgejo's web page, and its name.
+**Status:** Not done, dropped on 2026-12-26 before it was applied: too much
+work to spare one person a browser warning. Two parts of it stay:
+`runner.deverenozcan.com` is gone, everything of Forgejo is
+`forgejo.deverenozcan.com`, straight to the phone (no `git` name); and
+`centos-podman` has 4 GB of RAM.
 
 ## Context
 

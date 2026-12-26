@@ -102,7 +102,7 @@ Terraform and Ansible read them.
 ## Start here
 
 ```bash
-git clone ssh://git@git.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
+git clone ssh://git@forgejo.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
 ```
 
 New to the repo: [architecture](docs/architecture.md), then

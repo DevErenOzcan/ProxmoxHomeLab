@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The VM's only zone. HTTP(S) from anywhere (Traefik); SSH only from the LAN
+<!-- The VM's only zone. HTTP(S) from anywhere (Caddy); SSH only from the LAN
      segment, where the controller (the desktop) is too. Published container ports are
-     handled by Podman's own nftables rules: only Traefik publishes any. -->
+     handled by Podman's own nftables rules: only Caddy publishes any. -->
 <zone>
   <short>Public</short>
   <service name="http"/>

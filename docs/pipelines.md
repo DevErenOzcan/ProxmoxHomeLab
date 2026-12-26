@@ -78,16 +78,16 @@ changes. `bootc-deploy`, by hand, moves `:latest` to a tag, and to an older one
 to roll back. Needs the repository secret `REGISTRY_TOKEN` (a token with
 package write rights).
 
-`centos-podman` follows this registry; `mail` and `desktop` still follow their
-old ghcr.io names, so for now a deploy changes nothing on them ([bootc](bootc/README.md)).
+The VMs still follow their old ghcr.io names until they are switched, so for
+now a deploy changes nothing on them ([bootc](bootc/README.md)).
 
 ## Where the code lives
 
 In Forgejo on the phone, `https://forgejo.deverenozcan.com`, reachable from the
-LAN through Traefik ([0024](decisions/0024-traefik-on-centos-podman.md)). Each push runs `.forgejo/workflows`; Forgejo then copies the repository
+LAN. Each push runs `.forgejo/workflows`; Forgejo then copies the repository
 to GitHub (a push mirror over SSH, at once and every 8 hours), where nothing
 runs. Never push to GitHub directly: the next copy overwrites it.
 
 ```bash
-git clone ssh://git@git.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
+git clone ssh://git@forgejo.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
 ```

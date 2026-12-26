@@ -1,6 +1,5 @@
-# Forgejo (docs/decisions/0020): the lab's git and the pages its CI/CD
-# runs are followed on. It serves HTTPS itself; browsers and the VMs come
-# through Traefik on centos-podman (0024), the pipelines directly.
+# Forgejo (docs/decisions/0020): the lab's git mirrors and the pages its
+# CI/CD runs are followed on. It serves HTTPS itself, nothing in front of it.
 # On the host network: the phone's kernel lacks the nftables fib module that
 # Podman's own networks need (nft_fib_inet), and so the phone's nftables rules
 # (/etc/nftables.d/60_runner.nft) see its port. Settings are environment
@@ -26,20 +25,20 @@ NoNewPrivileges=true
 Environment=FORGEJO____APP_NAME=Homelab
 Environment=FORGEJO__server__PROTOCOL=https
 Environment=FORGEJO__server__HTTP_PORT=443
-Environment=FORGEJO__server__DOMAIN={{ runner.forgejo_name }}
-Environment=FORGEJO__server__ROOT_URL=https://{{ runner.forgejo_name }}/
+Environment=FORGEJO__server__DOMAIN={{ runner.hostname }}
+Environment=FORGEJO__server__ROOT_URL=https://{{ runner.hostname }}/
 Environment=FORGEJO__server__CERT_FILE=/run/forgejo/cert.pem
 Environment=FORGEJO__server__KEY_FILE=/run/forgejo/key.pem
 # Git over SSH by Forgejo's own server; port 22 is the phone's own SSH.
 Environment=FORGEJO__server__DISABLE_SSH=false
 Environment=FORGEJO__server__START_SSH_SERVER=true
-Environment=FORGEJO__server__SSH_DOMAIN={{ runner.git_name }}
+Environment=FORGEJO__server__SSH_DOMAIN={{ runner.hostname }}
 Environment=FORGEJO__server__SSH_PORT={{ runner.git_ssh_port }}
 Environment=FORGEJO__server__SSH_LISTEN_PORT={{ runner.git_ssh_port }}
 Environment=FORGEJO__security__INSTALL_LOCK=true
 Environment=FORGEJO__security__SECRET_KEY_URI=file:/run/forgejo/secret_key
-# Whose X-Forwarded-For to believe: Traefik's.
-Environment=FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES={{ vms['centos-podman'].address }}/32
+# No reverse proxy: believe nobody's X-Forwarded-For.
+Environment=FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES=127.0.0.0/8
 # Closed but for making the first account, which is the admin (README.md).
 Environment=FORGEJO__service__DISABLE_REGISTRATION={{ (not forgejo_registration_open) | string | lower }}
 Environment=FORGEJO__service__REQUIRE_SIGNIN_VIEW=true

@@ -5,7 +5,7 @@
 | Directory | Image in Forgejo's registry | Running VMs still follow (ghcr.io) |
 |---|---|---|
 | [`desktop`](desktop.md) | `forgejo.deverenozcan.com/eren.ozcan/homelab-desktop` | `ghcr.io/deverenozcan/bluefin-bootc-desktop` |
-| [`centos-podman`](centos-podman.md) | `forgejo.deverenozcan.com/eren.ozcan/homelab-centos-podman` | moved |
+| [`centos-podman`](centos-podman.md) | `forgejo.deverenozcan.com/eren.ozcan/homelab-centos-podman` | `ghcr.io/deverenozcan/centos-bootc-podman` |
 | [`mail`](mail.md) | `forgejo.deverenozcan.com/eren.ozcan/homelab-mail` | `ghcr.io/deverenozcan/centos-bootc-mail` |
 | `common` | files every image shares | |
 
@@ -22,10 +22,9 @@ flowchart LR
   reg -->|"bootc upgrade"| vm["VMs"]
 ```
 
-`centos-podman` is moved to Forgejo's registry with Traefik
-([how](centos-podman.md#first-boot)). `mail` and `desktop` still follow their old
-ghcr.io names, which no longer get builds: until each is moved with `bootc
-switch`, `bootc-deploy` changes nothing on them.
+The VMs still follow their old ghcr.io names, which no longer get builds:
+until each is moved with `bootc switch` (a pull credential and the phone's
+certificate first), `bootc-deploy` changes nothing on them.
 
 ## By hand
 
