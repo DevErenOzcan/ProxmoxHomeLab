@@ -199,7 +199,7 @@ vms:
 #   vm       the key under vms: above
 #   name     the serial the guest sees: a-z, 0-9 and "-", at most 20 characters
 #   size_gb  the size; may only grow, and growing is a manual step
-#            (ansible/proxmox-host/README.md, "Growing a data disk")
+#            (docs/ansible/proxmox-host.md, "Growing a data disk")
 #   backup   included in the nightly backup job; false for data that can be
 #            rebuilt from elsewhere
 data_disks:

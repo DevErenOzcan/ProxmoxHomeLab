@@ -1,8 +1,10 @@
 # terraform/stacks/16-firewall-rules - what OPNsense does
 
+> **Code:** [`terraform/stacks/16-firewall-rules/`](../../terraform/stacks/16-firewall-rules). Paths and commands below are relative to it.
+
 Aliases, firewall rules, NAT, WireGuard, DNS and DHCP of the firewall VM
-([`15-firewall`](../15-firewall/README.md)), over its API. The picture is
-[docs/network/network-map-2026-12.html](../../../docs/network/network-map-2026-12.html).
+([`15-firewall`](15-firewall.md)), over its API. The picture is
+[docs/network/network-map-2026-12.html](../network/network-map-2026-12.html).
 
 ```bash
 set -a; . .generated/api.env; set +a

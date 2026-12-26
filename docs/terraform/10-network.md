@@ -1,5 +1,7 @@
 # terraform/stacks/10-network - the guest bridges
 
+> **Code:** [`terraform/stacks/10-network/`](../../terraform/stacks/10-network). Paths and commands below are relative to it.
+
 `vmbr1` (MGMT), `vmbr2` (LAN), `vmbr3` (DMZ): the internal segments behind the
 firewall VM. No physical port; the only way in or out is the firewall. The
 host's one address here is `10.10.1.2` on MGMT. `vmbr0` (the home network, `nic0`) is the installer's bridge and
@@ -8,7 +10,7 @@ stays out of Terraform: a mistake there cuts the host off the network.
 What the bridges cannot say about themselves - the host's route to
 `10.10.0.0/16` through the firewall, its IPv6 off on them, guests in the DMZ
 unable to see each other - is in the host's Ansible (`mgmt_route`,
-`guest_isolation`). Both read [`terraform/config/homelab.yml`](../../config/homelab.yml).
+`guest_isolation`). Both read [`terraform/config/homelab.yml`](../../terraform/config/homelab.yml).
 
 Applied before any VM stack.
 

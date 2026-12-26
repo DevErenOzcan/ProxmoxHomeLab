@@ -1,8 +1,10 @@
 # terraform/stacks/90-dns - deverenozcan.com's public DNS
 
+> **Code:** [`terraform/stacks/90-dns/`](../../terraform/stacks/90-dns). Paths and commands below are relative to it.
+
 The DNS records this repository's machines need, on Cloudflare. Anything else
 in the zone is left alone. For now: the mail server's
-([docs/decisions/0014](../../../docs/decisions/0014-mail-on-the-home-line.md)).
+([docs/decisions/0014](../decisions/0014-mail-on-the-home-line.md)).
 
 | Record | Value | From `terraform/config/homelab.yml` |
 |---|---|---|
@@ -19,7 +21,7 @@ it.
 
 An API token from Cloudflare (My Profile → API Tokens → Create Token, "Edit
 zone DNS" template, this zone only), as the secret `CLOUDFLARE_API_TOKEN` in
-Forgejo's repository settings. From Forgejo ([how](../../../README.md#terraform-from-forgejo)): terraform-plan on a
+Forgejo's repository settings. From Forgejo ([how](../pipelines.md#terraform-plan-and-apply)): terraform-plan on a
 push, terraform-apply by hand.
 
 **Before the first apply**, look at the zone in Cloudflare's dashboard: an MX,

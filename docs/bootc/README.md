@@ -1,22 +1,30 @@
 # bootc - the VMs' operating systems
 
-| Directory | Package on ghcr.io/deverenozcan |
-|---|---|
-| `desktop` | `bluefin-bootc-desktop` |
-| `centos-podman` | `centos-bootc-podman` |
-| `mail` | `centos-bootc-mail` |
+> **Code:** [`bootc/`](../../bootc). The commands below run from the repository's root.
 
-The runner phone builds them
-([build-images.yml](../.forgejo/workflows/build-images.yml),
-[docs/decisions/0020](../docs/decisions/0020-forgejo-on-the-runner.md)): the
-ones a push to `main` touches, and all of them on Mondays without the cache,
-for the base images' updates. Two settings of the repository in Forgejo,
-under "Actions", decide how far an image goes:
-
-| Setting | Without it | With it |
+| Directory | Image in Forgejo's registry | Running VMs still follow (ghcr.io) |
 |---|---|---|
-| secret `GHCR_TOKEN`: a GitHub token (classic) with `write:packages` | the image stays on the phone | pushed as `:<short sha>` |
-| variable `IMAGES_LATEST` = `true` | `:latest` stays where it is, no VM changes | `:latest` moves too, and the VMs follow |
+| [`desktop`](desktop.md) | `runner.deverenozcan.com/eren.ozcan/homelab-desktop` | `ghcr.io/deverenozcan/bluefin-bootc-desktop` |
+| [`centos-podman`](centos-podman.md) | `runner.deverenozcan.com/eren.ozcan/homelab-centos-podman` | `ghcr.io/deverenozcan/centos-bootc-podman` |
+| [`mail`](mail.md) | `runner.deverenozcan.com/eren.ozcan/homelab-mail` | `ghcr.io/deverenozcan/centos-bootc-mail` |
+| `common` | files every image shares | |
+
+The runner phone builds them and pushes them to Forgejo's own registry
+([pipelines](../pipelines.md#os-images-bootc-build-and-bootc-deploy),
+[0020](../decisions/0020-forgejo-on-the-runner.md)):
+
+```mermaid
+flowchart LR
+  push["push to main<br/>under bootc/"] --> build["bootc-build<br/>build-agent"]
+  cron["Mondays<br/>without the cache"] --> build
+  build -->|":short sha"| reg[("Forgejo registry")]
+  deploy["bootc-deploy<br/>by hand"] -->|"moves :latest"| reg
+  reg -->|"bootc upgrade"| vm["VMs"]
+```
+
+The VMs still follow their old ghcr.io names, which no longer get builds:
+until each is moved with `bootc switch` (a pull credential and the phone's
+certificate first), `bootc-deploy` changes nothing on them.
 
 ## By hand
 

@@ -1,7 +1,9 @@
 # centos-podman image (CentOS Stream 10 + Podman Quadlet)
 
+> **Code:** [`bootc/centos-podman/`](../../bootc/centos-podman). Paths and commands below are relative to it.
+
 The operating system of `centos-podman` (VM 110, LAN, `10.10.10.30`), the VM
-the apps run on ([docs/decisions/0017](../../docs/decisions/0017-runner-on-the-phone-apps-in-the-lan.md)). There
+the apps run on ([docs/decisions/0017](../decisions/0017-runner-on-the-phone-apps-in-the-lan.md)). There
 are two layers, changing at different speeds:
 
 | Layer | What | How it arrives |
@@ -24,7 +26,7 @@ are two layers, changing at different speeds:
 | `files/etc/containers/registries.d/` | where to look for the signatures in the registry |
 
 The VM's identity (IP, user, SSH key) is not in the image but in Terraform's
-cloud-init ([`terraform/stacks/30-centos-podman`](../../terraform/stacks/30-centos-podman/README.md)): the same
+cloud-init ([`terraform/stacks/30-centos-podman`](../terraform/30-centos-podman.md)): the same
 image can run on more than one VM.
 
 ## Publishing an app
@@ -33,7 +35,7 @@ The app lives in its own repository, which builds
 `ghcr.io/deverenozcan/myapp:<sha>` and moves `:prod` to it. `:<sha>` never
 moves; `:prod` does, and moving it is the deploy. The pipeline that did this
 for every app was GitHub Actions and is gone
-([0020](../../docs/decisions/0020-forgejo-on-the-runner.md)); its Forgejo
+([0020](../decisions/0020-forgejo-on-the-runner.md)); its Forgejo
 successor is not written yet.
 
 Once, in this repository, `files/usr/share/containers/systemd/myapp.container`:

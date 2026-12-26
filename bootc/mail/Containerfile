@@ -5,10 +5,10 @@
 #
 # Everything here is the same on every boot and comes from git. What is not:
 # mailboxes, passwords, the DKIM key, the certificate and the Cloudflare token
-# live on the "mail" data disk (/var/mnt/mail), README.md says what is where.
+# live on the "mail" data disk (/var/mnt/mail), docs/bootc/mail.md says what is where.
 #
 # Built from the bootc/ directory: buildah build -f mail/Containerfile bootc/
-# and pushed to ghcr.io/deverenozcan/centos-bootc-mail (../README.md).
+# and pushed to ghcr.io/deverenozcan/centos-bootc-mail (docs/bootc/README.md).
 # =============================================================================
 
 FROM quay.io/centos-bootc/centos-bootc:stream10

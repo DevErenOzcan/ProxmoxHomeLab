@@ -21,5 +21,5 @@ terraform {
 # An API token from the environment, never from a file:
 #   read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN
 # Permissions: Zone / DNS / Edit and Zone / Zone / Read, for deverenozcan.com
-# only (README.md).
+# only (docs/terraform/90-dns.md).
 provider "cloudflare" {}

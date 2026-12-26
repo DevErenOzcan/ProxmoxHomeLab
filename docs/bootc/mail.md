@@ -1,7 +1,9 @@
 # mail image (CentOS Stream 10 + Postfix, Dovecot, rspamd)
 
+> **Code:** [`bootc/mail/`](../../bootc/mail). Paths and commands below are relative to it.
+
 The operating system of `mail` (VM 120, DMZ, `10.10.20.20`): deverenozcan.com's
-mail server ([docs/decisions/0014](../../docs/decisions/0014-mail-on-the-home-line.md)).
+mail server ([docs/decisions/0014](../decisions/0014-mail-on-the-home-line.md)).
 
 | Port | What | Who |
 |---|---|---|
@@ -51,7 +53,7 @@ and only with the data disk mounted: mail never lands on the OS disk.
 
 ## First boot
 
-After `terraform apply` in [`terraform/stacks/40-mail`](../../terraform/stacks/40-mail/README.md),
+After `terraform apply` in [`terraform/stacks/40-mail`](../terraform/40-mail.md),
 from the desktop:
 
 ```bash
@@ -71,7 +73,7 @@ sudo systemctl start mail-cert.service
 journalctl -u mail-cert -e
 ```
 
-Then `terraform apply` in [`terraform/stacks/90-dns`](../../terraform/stacks/90-dns/README.md)
+Then `terraform apply` in [`terraform/stacks/90-dns`](../terraform/90-dns.md)
 with the DKIM key and the public address in `terraform/config/homelab.yml`.
 
 ## Adding an address

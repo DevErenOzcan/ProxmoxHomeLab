@@ -1,9 +1,11 @@
 # ansible/telephone - the runner phone
 
+> **Code:** [`ansible/telephone/`](../../ansible/telephone). Paths and commands below are relative to it.
+
 `runner`: Forgejo on an old phone in the LAN, where the lab's CI/CD is to run
 and be followed
-([docs/decisions/0020](../../docs/decisions/0020-forgejo-on-the-runner.md);
-[0017](../../docs/decisions/0017-runner-on-the-phone-apps-in-the-lan.md) for
+([docs/decisions/0020](../decisions/0020-forgejo-on-the-runner.md);
+[0017](../decisions/0017-runner-on-the-phone-apps-in-the-lan.md) for
 why on a phone). The phone is no VM and has no
 API, so Ansible sets it up, over SSH.
 
@@ -62,7 +64,7 @@ minutes) and restarted. The playbook also registers it with Forgejo.
 
 `builder.service` is a second runner, for the jobs labelled `build-agent`: it
 builds the VMs' OS images
-([bootc/README.md](../../bootc/README.md)). It has none of deploy-agent's files.
+([the images' page](../bootc/README.md)). It has none of deploy-agent's files.
 It runs straight on the phone as the user `builder`, with rootless
 Podman and `qemu-x86_64` for the images' amd64 programs. Its layers are the
 cache; what is older than two weeks is removed after each build.

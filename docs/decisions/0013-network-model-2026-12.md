@@ -41,7 +41,7 @@ The picture is [docs/network/network-map-2026-12.html](../network/network-map-20
 
 - Renumbering the bridges moves every guest's NIC and changes OPNsense's
   interface assignment, which the API cannot write: the firewall is rebuilt
-  from a new `config.xml` (ansible/firewall/README.md). Its API key and the
+  from a new `config.xml` ([docs/ansible/firewall.md](../ansible/firewall.md)). Its API key and the
   WireGuard key pair are kept, so no device has to change its server key.
 - `bootc upgrade` and podman auto-update ([0003](0003-apps-podman-quadlet.md))
   cannot reach `ghcr.io` from the DMZ. An update needs a temporary egress

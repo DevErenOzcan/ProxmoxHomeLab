@@ -1,7 +1,7 @@
 ---
 # --- System disk: what the installer left free in its "pve" volume group -----
 # Two plain logical volumes carved from the free space, never from the thin
-# pool. The installer must leave room for them (README.md, "Installing
+# pool. The installer must leave room for them (docs/ansible/proxmox-host.md, "Installing
 # Proxmox VE": minfree).
 pve_storage_system_vg: pve
 

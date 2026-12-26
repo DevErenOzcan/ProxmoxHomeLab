@@ -1,154 +1,111 @@
+<div align="center">
+
 # ProxmoxHomeLab
 
-The self-hosted infrastructure behind deverenozcan.com: one Proxmox laptop, a
-few VMs on it and an old phone next to it, **all of it as code**. When a machine breaks there should be
-no step anyone has to remember; this repository is enough to rebuild the host
-and every VM on it from nothing.
+**The self-hosted infrastructure behind deverenozcan.com, all of it as code.**<br/>
+One Proxmox laptop, a few VMs on it, an old phone next to it, and this
+repository: enough to rebuild every one of them from nothing.
 
-## What is where
+![Proxmox VE 9](https://img.shields.io/badge/Proxmox_VE-9-E57000?logo=proxmox&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-stacks-844FBA?logo=terraform&logoColor=white)
+![Ansible](https://img.shields.io/badge/Ansible-host_%26_phone-EE0000?logo=ansible&logoColor=white)
+![bootc](https://img.shields.io/badge/bootc-OS_images-294172?logo=podman&logoColor=white)
+![OPNsense](https://img.shields.io/badge/OPNsense-firewall-D94F00?logo=opnsense&logoColor=white)
+![Forgejo](https://img.shields.io/badge/Forgejo-CI%2FCD-FB923C?logo=forgejo&logoColor=white)
 
-Two halves describe a VM: `terraform/` the machine around it (CPU, memory,
-disks, network), `bootc/` the operating system inside it.
+[Architecture](docs/architecture.md) ·
+[Rebuild](docs/rebuild.md) ·
+[Pipelines](docs/pipelines.md) ·
+[Controller](docs/controller.md) ·
+[Decisions](docs/decisions/README.md) ·
+[All docs](docs/README.md)
 
-| Directory | What | Tool |
-|---|---|---|
-| [`terraform/stacks/`](terraform/stacks) | the VMs, the bridges, public DNS, each with its own state | Terraform |
-| [`terraform/modules/`](terraform/modules) | what the stacks share: `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
-| [`bootc/`](bootc/README.md) | the VMs' operating systems: packages, services, settings | bootc, Containerfile |
-| [`ansible/proxmox-host/`](ansible/proxmox-host/README.md) | the Proxmox host's own OS: disks, packages, GPU passthrough, its network | Ansible |
-| [`ansible/telephone/`](ansible/telephone/README.md) | the phone: Forgejo and the pipelines | Ansible |
-| [`ansible/firewall/`](ansible/firewall/README.md) | the firewall's first boot, once: OPNsense's first configuration | Ansible |
-| [`terraform/config/homelab.yml`](terraform/config/homelab.yml) | shared facts: networks, VM IDs and addresses, data disks | read by Terraform and Ansible |
-| [`docs/`](docs) | the network map, decision records | |
+</div>
 
-The rule: **what has an API is Terraform's, what is files on a machine is
-Ansible's** ([0021](docs/decisions/0021-terraform-or-ansible.md)). Ansible sets
-up two machines' own OS, the Proxmox host and the phone, and gives the firewall
-the first configuration that opens its API. Inside the VMs there is
-neither: each VM's OS is a bootc image defined in git and updated with
-`bootc upgrade`.
+---
 
-Each stack is its own Terraform state. A change to the desktop cannot touch
-the firewall; a `terraform apply` changes only what is in its own directory.
+## The lab at a glance
 
-```
-terraform/stacks/
-  05-storage/        Proxmox's storages, the data disks, the nightly backup job
-  10-network/        bridges vmbr1-vmbr3
-  15-firewall/       VM 100, OPNsense
-  16-firewall-rules/ what OPNsense does: rules, NAT, WireGuard, DNS, DHCP
-  20-desktop/        VM 102, workstation and controller
-  30-centos-podman/  VM 110, the apps in the LAN (CentOS + Podman Quadlet)
-  40-mail/           VM 120, deverenozcan.com's mail in the DMZ (Postfix, Dovecot, rspamd)
-  90-dns/            deverenozcan.com's public DNS records (Cloudflare)
-```
+```mermaid
+flowchart TB
+  internet((Internet)) --- router["Home router"]
+  router --- fw
 
-## Data classes
+  subgraph pve1 ["pve1 · Proxmox VE 9 · Ryzen 7 5800H laptop"]
+    fw{{"VM 100 · OPNsense<br/>firewall"}}
+    subgraph lan ["LAN · 10.10.10.0/24"]
+      desk["VM 102 · desktop<br/>Bluefin · the controller"]
+      pod["VM 110 · centos-podman<br/>the apps"]
+    end
+    subgraph dmz ["DMZ · 10.10.20.0/24"]
+      mail["VM 120 · mail<br/>Postfix · Dovecot · rspamd"]
+    end
+    fw --- lan
+    fw --- dmz
+  end
 
-| Class | What | Where | If it is lost |
-|---|---|---|---|
-| 1 | everything rebuilt from git: host setup, VMs, OS images, app definitions | this repository, ghcr.io | rebuild it |
-| 2 | state: home directories, app data | data disks on `vmdata` | **restore from backup** |
-| 3 | Terraform state and secrets (Proxmox password, tokens) | states of 05, 30, 40 and 90 on the runner phone, the rest on the controller; never in git | needs a copy by hand |
-
-Class 2 is backed up nightly to the `backup` storage; `export-backups` copies
-the newest backups to the 32 GB export volume. Class 3 is your
-responsibility: the controller's home is on a data disk, so it is backed up
-too, but state and secrets also need a copy **off the laptop**.
-
-## Building from nothing
-
-1. **Host:** [ansible/proxmox-host/README.md](ansible/proxmox-host/README.md):
-   install Proxmox, then `ansible-playbook site.yml`. The disks'
-   volumes are made here; `terraform/stacks/05-storage` then makes the storages,
-   the data disks and the backup job.
-2. **Bridges and firewall:** `terraform/stacks/10-network`, then
-   [ansible/firewall](ansible/firewall/README.md): the VM
-   (`terraform/stacks/15-firewall`) from the official OPNsense image, with its
-   first configuration from `terraform/config/homelab.yml`. Then rules, DNS and DHCP
-   over the API by `terraform/stacks/16-firewall-rules`.
-3. **Images:** build the desktop, centos-podman and mail
-   images ([bootc/README.md](bootc/README.md)); their qcow2 disks go into the host's `local:import/` (each stack's
-   README).
-4. **Desktop:** `terraform/stacks/20-desktop`. This VM is the controller; everything
-   after it runs from there.
-5. **runner:** the phone, plugged into the host, and `ansible/telephone`: the
-   repository's home and its pipelines ([its README](ansible/telephone/README.md)).
-6. **centos-podman:** `terraform/stacks/30-centos-podman`, where the apps run.
-7. **mail:** `terraform/stacks/40-mail`, then `terraform/stacks/90-dns`
-   ([its README](terraform/stacks/40-mail/README.md)).
-
-Before the first desktop there is no controller: steps 1-4 run from another
-Linux machine (or from the host itself).
-
-## The controller
-
-Everything runs from the desktop VM (`10.10.10.11`, in the LAN segment,
-behind the firewall; [0012](docs/decisions/0012-desktop-in-lan.md)). It
-reaches the host and the firewall's API through the firewall, so a change
-that stops VM 100 cuts the controller off: apply those from the host. The repository lives in its home, which is a data
-disk: the checkout, the Terraform states and the secrets survive a rebuilt VM.
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-. .venv/bin/activate
-ansible-galaxy collection install -r ansible/proxmox-host/requirements.yml
+  phone["📱 runner phone<br/>Forgejo + runners"]
+  phone ---|USB, a port of the LAN| lan
 ```
 
-Terraform connects to Proxmox as `root@pam` (passing a PCI device through by
-its raw ID is refused to API tokens). The password comes from the
-environment, never from a file:
+| | Machine | What it is | Docs |
+|:-:|---|---|---|
+| 🖥️ | `pve1` | Proxmox VE 9 on a laptop, 32 GB RAM, two NVMe | [host](docs/ansible/proxmox-host.md) |
+| 🛡️ | VM 100 `firewall` | OPNsense, every packet into the lab crosses it | [VM](docs/terraform/15-firewall.md) · [rules](docs/terraform/16-firewall-rules.md) |
+| 💻 | VM 102 `desktop` | the workstation and controller, GPU passed through | [VM](docs/terraform/20-desktop.md) · [image](docs/bootc/desktop.md) |
+| 📦 | VM 110 `centos-podman` | the apps, Podman Quadlet with auto-update | [VM](docs/terraform/30-centos-podman.md) · [image](docs/bootc/centos-podman.md) |
+| ✉️ | VM 120 `mail` | deverenozcan.com's mail | [VM](docs/terraform/40-mail.md) · [image](docs/bootc/mail.md) |
+| 📱 | `runner` | an old phone: Forgejo, the pipelines | [phone](docs/ansible/telephone.md) |
 
-```bash
-export PROXMOX_VE_USERNAME=root@pam
-read -rs PROXMOX_VE_PASSWORD && export PROXMOX_VE_PASSWORD
+## How a change goes live
+
+```mermaid
+flowchart LR
+  you(["git push"]) --> forgejo["Forgejo<br/>on the phone"]
+  forgejo -->|mirror| github["GitHub<br/>read-only copy"]
+  forgejo --> tfplan["terraform-plan"]
+  tfplan -.-> tfapply["terraform-apply<br/>by hand"]
+  tfapply --> infra["VMs · storage · DNS"]
+  forgejo --> build["bootc-build"]
+  build -.-> deploy["bootc-deploy<br/>by hand"]
+  deploy --> os["the VMs' OS"]
 ```
 
-## Terraform from Forgejo
+Everything goes to Forgejo first; GitHub only gets a copy
+([pipelines](docs/pipelines.md)).
 
-`05-storage`, `30-centos-podman`, `40-mail` and `90-dns` are planned and applied
-by the phone, not from the controller
-([`.forgejo/workflows/terraform`](.forgejo/workflows/terraform)):
+## Who owns what
 
-1. A push that touches `terraform/` runs **terraform-plan**: what would change,
-   stack by stack. It changes nothing.
-2. **terraform-apply**, by hand from the Actions page, for one stack. A plan
-   that deletes or replaces something stops unless the run allows it.
+> **What has an API is Terraform's, what is files on a machine is Ansible's.**
+> Inside the VMs there is neither: each OS is a bootc image built from git.
+> ([0021](docs/decisions/0021-terraform-or-ansible.md))
 
-Their states are on the phone, `/var/mnt/runnerdata/terraform-state`; on the
-controller `terraform plan` stops there with "Error acquiring the state lock".
-Both pipelines need secrets in Forgejo's repository settings:
-`PROXMOX_API_TOKEN_ID` (`terraform@pam!terraform_api`) with
-`PROXMOX_API_TOKEN_SECRET`, and `CLOUDFLARE_API_TOKEN`. The token has a role of
-its own instead of root's password; only `20-desktop` needs that, for the GPU.
+| | Directory | Owns | Docs |
+|:-:|---|---|---|
+| 🟣 | [`terraform/`](terraform) | storage, bridges, VMs, firewall rules, public DNS: one state per stack | [terraform](docs/terraform/README.md) |
+| 🔴 | [`ansible/`](ansible) | the host's and the phone's own OS, the firewall's first boot | [ansible](docs/ansible/README.md) |
+| 🔵 | [`bootc/`](bootc) | the VMs' operating systems | [bootc](docs/bootc/README.md) |
+| 🟠 | [`.forgejo/`](.forgejo/workflows) | the pipelines | [pipelines](docs/pipelines.md) |
+| 📘 | [`docs/`](docs) | every page about all of the above, and the decisions | [index](docs/README.md) |
 
-- **A new data disk** (`05-storage`) is made over SSH to the host, which the
-  phone has no key for: that apply fails there until it has.
-- **Without the phone**, work on a copy of the state, and put it back after:
+Shared facts (networks, VM IDs, addresses, data disks) live once, in
+[`terraform/config/homelab.yml`](terraform/config/homelab.yml), and both
+Terraform and Ansible read them.
 
-  ```bash
-  terraform init -reconfigure -backend-config=path=/path/to/90-dns.tfstate
-  ```
+## Data
 
-- **A stack joins** once it is imported: its `path` in `versions.tf`, its state
-  in that directory on the phone (owner 1001, mode 0600), its name in
-  `apply.yaml`.
+| | Class | Where | If it is lost |
+|:-:|---|---|---|
+| 1 | everything built from git | this repository | rebuild it ([rebuild.md](docs/rebuild.md)) |
+| 2 | homes, app data, mail | data disks, backed up nightly | restore from backup |
+| 3 | Terraform state, secrets | the phone and the controller, **never git** | a copy by hand, off the laptop |
 
-## Where the code lives
-
-In Forgejo on the phone, `https://runner.deverenozcan.com`, reachable from the
-LAN ([0020](docs/decisions/0020-forgejo-on-the-runner.md)). Each push runs
-`.forgejo/workflows`; Forgejo then copies the repository to GitHub, where
-nothing runs. Never push to GitHub directly: the next copy overwrites it.
+## Start here
 
 ```bash
 git clone ssh://git@runner.deverenozcan.com:2222/eren.ozcan/ProxmoxHomeLab.git
 ```
 
-## Habits
-
-- Look first: `ansible-playbook --check --diff`, `terraform plan`.
-- Versions are pinned: `requirements.txt`, `.terraform.lock.hcl`, image digests.
-- Comments explain *why*; what is done can be read from the code.
-- No secrets in git: `*.tfvars`, `*.tfstate` and `.env` are ignored.
+New to the repo: [architecture](docs/architecture.md), then
+[the controller](docs/controller.md). A machine died:
+[rebuild](docs/rebuild.md).

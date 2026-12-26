@@ -1,8 +1,10 @@
 # terraform/stacks/40-mail - VM 120
 
+> **Code:** [`terraform/stacks/40-mail/`](../../terraform/stacks/40-mail). Paths and commands below are relative to it.
+
 `mail`: deverenozcan.com's mail server, CentOS Stream 10 with Postfix, Dovecot
-and rspamd ([docs/decisions/0014](../../../docs/decisions/0014-mail-on-the-home-line.md)).
-Its OS comes from the [`bootc/mail`](../../../bootc/mail/README.md) image; this
+and rspamd ([docs/decisions/0014](../decisions/0014-mail-on-the-home-line.md)).
+Its OS comes from the [`bootc/mail`](../bootc/mail.md) image; this
 stack defines only the VM:
 
 - 2 cores, 1.5 GB RAM, a 20 GB OS disk (`local-lvm`, not backed up)
@@ -15,17 +17,17 @@ stack defines only the VM:
 ## Building from nothing
 
 1. The data disk on the host: `terraform/stacks/05-storage`
-   ([how](../../../README.md#terraform-from-forgejo); it creates `vm-9000-mail-mail`).
+   ([how](../pipelines.md#terraform-plan-and-apply); it creates `vm-9000-mail-mail`).
 2. The image's qcow2 on the host:
    `/var/lib/vz/import/centos-bootc-mail.qcow2` ([how to make
-   it](../../../bootc/README.md)).
+   it](../bootc/README.md)).
 3. terraform-apply for this stack.
 4. The firewall: `terraform apply` in `terraform/stacks/16-firewall-rules`
    (port forwards, rules, the inside DNS name).
-5. The image's [first boot](../../../bootc/mail/README.md#first-boot): DKIM key,
+5. The image's [first boot](../bootc/mail.md#first-boot): DKIM key,
    passwords, Cloudflare token.
-6. DNS: [`terraform/stacks/90-dns`](../90-dns/README.md).
+6. DNS: [`terraform/stacks/90-dns`](90-dns.md).
 7. The home router: forward TCP 25, 465, 587, 993 to `192.168.1.201`.
 8. The ISP: static address, port 25, PTR
-   ([0014](../../../docs/decisions/0014-mail-on-the-home-line.md#what-only-the-isp-can-give-outside-this-repository));
-   `scripts/check-reachability.sh` checks them.
+   ([0014](../decisions/0014-mail-on-the-home-line.md#what-only-the-isp-can-give-outside-this-repository));
+   [`scripts/check-reachability.sh`](../../terraform/stacks/40-mail/scripts/check-reachability.sh) checks them.

@@ -5,7 +5,7 @@
 #   ansible-playbook site.yml
 #
 # Once in the firewall's life: with a VM of its ID on the host it stops before
-# it changes anything. README.md says what has to be there first, and what
+# it changes anything. docs/ansible/firewall.md says what has to be there first, and what
 # comes after it.
 #
 #   1. config.xml from ../../terraform/config/homelab.yml, on an ISO on the host
@@ -38,7 +38,7 @@
         that:
           - lookup('ansible.builtin.env', 'PROXMOX_VE_USERNAME') | length > 0
           - lookup('ansible.builtin.env', 'PROXMOX_VE_PASSWORD') | length > 0
-        fail_msg: Set PROXMOX_VE_USERNAME and PROXMOX_VE_PASSWORD (README.md).
+        fail_msg: Set PROXMOX_VE_USERNAME and PROXMOX_VE_PASSWORD (docs/ansible/firewall.md).
         quiet: true
 
 - name: The first configuration, on an ISO
@@ -52,7 +52,7 @@
       confirm: true
   vars:
     fw_ssh_key: "{{ lookup('ansible.builtin.file', '~/.ssh/id_ed25519.pub') }}"
-    # Where Terraform's rules stack reads it (its README.md).
+    # Where Terraform's rules stack reads it (docs/terraform/16-firewall-rules.md).
     fw_api_env: "{{ playbook_dir }}/../../terraform/stacks/16-firewall-rules/.generated/api.env"
   tasks:
     # Once: a second run, after one that failed, keeps the pair.

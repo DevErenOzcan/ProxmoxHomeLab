@@ -1,5 +1,7 @@
 # ansible/proxmox-host - the Proxmox server itself
 
+> **Code:** [`ansible/proxmox-host/`](../../ansible/proxmox-host). Paths and commands below are relative to it.
+
 `pve1`: Proxmox VE 9 on a Ryzen 7 5800H laptop, at `192.168.1.200` on the
 home network, node name `pve`. This directory configures the host's own
 operating system with Ansible. It creates no VMs, bridges or VM disks; those
@@ -217,7 +219,7 @@ Proxmox VE 9.2 (pve-manager 9.2.21) on the 7.0 kernel series, as of
 2026-12-06. Upgrading to 9.3 is low risk and comes with the usual run (its
 dist-upgrade). The opt-in 7.3 kernel is blocked by an APT pin
 (`pve_repos_blocked_packages`): vendor-reset's DKMS build is only known to
-work on 7.0 ([docs/decisions/0010](../../docs/decisions/0010-proxmox-version.md)).
+work on 7.0 ([docs/decisions/0010](../decisions/0010-proxmox-version.md)).
 
 ## GPU passthrough
 
@@ -225,7 +227,7 @@ work on 7.0 ([docs/decisions/0010](../../docs/decisions/0010-proxmox-version.md)
   "All Functions": with every function in the VM, vfio resets the bridge
   (`00:08.1`) and nothing on `06:00` answers again until the host reboots.
   The USB controllers (`06:00.3`, `.4`) stay here; the desktop gets single
-  ports ([docs/decisions/0008](../../docs/decisions/0008-gpu-passthrough-per-function.md)).
+  ports ([docs/decisions/0008](../decisions/0008-gpu-passthrough-per-function.md)).
 - **Reboot the host before the iGPU goes to another VM.** It cannot be reset
   (vendor-reset does not cover Cezanne); a second VM finds it in the state
   the first left. Restarting the same VM is fine.

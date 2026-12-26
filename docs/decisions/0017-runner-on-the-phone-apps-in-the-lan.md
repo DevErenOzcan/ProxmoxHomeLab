@@ -32,7 +32,7 @@ the internet reaches.
   and Caddy as the same Quadlet units, rootful, on the phone's own systemd.
   Its address stays `10.10.10.20` and its name `runner.deverenozcan.com`, so
   the firewall's `RUNNER` rules and the DMZ's mirror settings do not change.
-  [`ansible/telephone`](../../ansible/telephone/README.md) is an Ansible
+  [`ansible/telephone`](../ansible/telephone.md) is an Ansible
   playbook for the phone; the `runner` image, its VM and its two data disks
   are gone.
 - **The phone is a port of the LAN bridge.** It is plugged into the host

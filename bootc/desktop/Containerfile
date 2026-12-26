@@ -6,8 +6,8 @@
 #
 # Built from the bootc/ directory (the build context), so ../common is in
 # reach: buildah build -f desktop/Containerfile bootc/
-# and pushed to ghcr.io/deverenozcan/bluefin-bootc-desktop (../README.md).
-# The running VM follows it with `bootc upgrade`; README.md has the rest.
+# and pushed to ghcr.io/deverenozcan/bluefin-bootc-desktop (docs/bootc/README.md).
+# The running VM follows it with `bootc upgrade`; docs/bootc/desktop.md has the rest.
 # =============================================================================
 
 # Universal Blue's developer edition of Bluefin (GNOME): Docker, Podman, VS

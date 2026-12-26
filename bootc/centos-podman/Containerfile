@@ -3,10 +3,10 @@
 # apps as Quadlet units. The platform (this file, files/, ../common) changes rarely
 # and arrives with `bootc upgrade` + reboot. The apps' own images change
 # often and arrive without a reboot: podman auto-update checks the registry
-# every 3 minutes and restarts a unit whose tag moved (README.md).
+# every 3 minutes and restarts a unit whose tag moved (docs/bootc/centos-podman.md).
 #
 # Built from the bootc/ directory: buildah build -f centos-podman/Containerfile bootc/
-# and pushed to ghcr.io/deverenozcan/centos-bootc-podman (../README.md).
+# and pushed to ghcr.io/deverenozcan/centos-bootc-podman (docs/bootc/README.md).
 # =============================================================================
 
 FROM quay.io/centos-bootc/centos-bootc:stream10
@@ -29,7 +29,7 @@ COPY centos-podman/files/ /
 # Signature enforcement for our own images turns on once the cosign public
 # key is in files/etc/pki/containers/homelab-cosign.pub. Until then a missing
 # key would block every pull from ghcr.io/deverenozcan, so the stock policy
-# stays. TODO: generate the key pair (README.md, "Signatures") and commit the
+# stays. TODO: generate the key pair (docs/bootc/centos-podman.md, "Signatures") and commit the
 # public half.
 RUN if [ -s /etc/pki/containers/homelab-cosign.pub ]; then \
         cp /usr/share/homelab/policy.json /etc/containers/policy.json; \

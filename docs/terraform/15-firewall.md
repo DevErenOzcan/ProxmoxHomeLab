@@ -1,5 +1,7 @@
 # terraform/stacks/15-firewall - VM 100, OPNsense
 
+> **Code:** [`terraform/stacks/15-firewall/`](../../terraform/stacks/15-firewall). Paths and commands below are relative to it.
+
 The firewall every packet between the home network and the lab crosses.
 Router-on-a-stick on the single-NIC laptop: its WAN leg is on the home network
 (`192.168.1.201`), and one leg on each internal bridge is that segment's
@@ -13,18 +15,18 @@ gateway.
 | net3 | vmbr3 | DMZ | `opt1`, vtnet3 | 10.10.20.1 |
 
 `opt2` was LAB until December 2026 and is not reused. The rules are the ones
-in [docs/network/network-map-2026-12.html](../../../docs/network/network-map-2026-12.html)
-([docs/decisions/0013](../../../docs/decisions/0013-network-model-2026-12.md)).
+in [docs/network/network-map-2026-12.html](../network/network-map-2026-12.html)
+([docs/decisions/0013](../decisions/0013-network-model-2026-12.md)).
 
 Built from nothing with no step at the console
-([docs/decisions/0009](../../../docs/decisions/0009-firewall-automated-install.md)):
+([docs/decisions/0009](../decisions/0009-firewall-automated-install.md)):
 
 | Layer | What | Where |
 |---|---|---|
 | Image | the official OPNsense nano image, SHA-256 checked | Terraform, `main.tf` |
 | VM | VM 100, four NICs with pinned MACs | Terraform, `main.tf` |
-| First boot | `config.xml` from `terraform/config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, anti-lockout off, management from the home network | Ansible, [`ansible/firewall`](../../../ansible/firewall/README.md) |
-| Configuration | aliases, rules, source NAT, port forwards (mail), WireGuard, DNS and its overrides, DHCP, guest agent | Terraform over the API, [`16-firewall-rules`](../16-firewall-rules/README.md) |
+| First boot | `config.xml` from `terraform/config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, anti-lockout off, management from the home network | Ansible, [`ansible/firewall`](../ansible/firewall.md) |
+| Configuration | aliases, rules, source NAT, port forwards (mail), WireGuard, DNS and its overrides, DHCP, guest agent | Terraform over the API, [`16-firewall-rules`](16-firewall-rules.md) |
 
 The version is pinned in `variables.tf` (`opnsense_version`,
 `opnsense_image_sha256`). It only matters when the VM is created; a running
@@ -32,7 +34,7 @@ firewall updates itself.
 
 ## Building from nothing
 
-[`ansible/firewall`](../../../ansible/firewall/README.md) does it, and runs
+[`ansible/firewall`](../ansible/firewall.md) does it, and runs
 this stack on the way. `first_boot` and `guest_agent = false` are for that
 only; a plain `terraform apply` is right for a firewall that runs.
 
@@ -53,7 +55,7 @@ firewall: create one under System > Access > Users and put it in
 ## Remote access (WireGuard)
 
 A full tunnel home from anywhere
-([docs/decisions/0013](../../../docs/decisions/0013-network-model-2026-12.md)).
+([docs/decisions/0013](../decisions/0013-network-model-2026-12.md)).
 The firewall listens on UDP `51820` on its WAN leg; a device in the tunnel
 (`10.10.30.0/24`) reaches the desktop (`10.10.10.11`, SSH and RDP) and the
 internet, which sees the home's public address. Nothing else: not the host,
@@ -105,7 +107,7 @@ host (`10.10.1.2`), the firewall and the DMZ.
 - The instance's key pair is in
   `16-firewall-rules/.generated/wireguard-server.json` on the
   controller (git-ignored), made once
-  ([`16-firewall-rules`](../16-firewall-rules/README.md)). Keep a copy with `api.env`: with it, a rebuilt firewall gets the
+  ([`16-firewall-rules`](16-firewall-rules.md)). Keep a copy with `api.env`: with it, a rebuilt firewall gets the
   same key and no device has to change.
 - When VM 100 is down, there is no way in.
 - The public address can change; until a DDNS name exists, update the

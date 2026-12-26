@@ -35,7 +35,7 @@ Where it runs:
 
 A VM `runner` (104, `10.10.10.20`, outside the DHCP pool) in the LAN, CentOS
 Stream 10 bootc like the others (its image, removed since;
-[ansible/telephone](../../ansible/telephone/README.md)), with three Quadlet services:
+[ansible/telephone](../ansible/telephone.md)), with three Quadlet services:
 
 - **Zot**, a read-only mirror of `ghcr.io/deverenozcan`: anything on request,
   the `centos-bootc-*` OS images ahead of time. No login, nothing can be

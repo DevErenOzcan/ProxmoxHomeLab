@@ -1,5 +1,7 @@
 # Desktop image (Bluefin DX + NVIDIA)
 
+> **Code:** [`bootc/desktop/`](../../bootc/desktop). Paths and commands below are relative to it.
+
 The operating system of the desktop VM (102), a bootc image defined in git.
 The base is Universal Blue's `bluefin-dx-nvidia-open:stable`: GNOME, developer
 tools (Docker, Podman, VS Code) and the signed open NVIDIA module. This
@@ -47,7 +49,7 @@ What was installed by hand once is in the image now, so a rebuilt VM comes
 back with it:
 
 - **Flatpaks:** Brave, Extension Manager, Steam and Deskflow, listed in
-  [`files/usr/share/flatpak/preinstall.d/homelab.preinstall`](files/usr/share/flatpak/preinstall.d/homelab.preinstall).
+  [`files/usr/share/flatpak/preinstall.d/homelab.preinstall`](../../bootc/desktop/files/usr/share/flatpak/preinstall.d/homelab.preinstall).
   Bluefin's `flatpak-preinstall.service` installs what is listed and missing
   at boot. A new app: add it there instead of only installing it.
 - **The `ubuntu-claude` box:** Ubuntu 24.04 with Claude Desktop and adb,
@@ -59,9 +61,9 @@ back with it:
   ```
 
   Its definition and the apt key of Anthropic's repository are in
-  [`files/usr/share/homelab/distrobox/`](files/usr/share/homelab/distrobox).
+  [`files/usr/share/homelab/distrobox/`](../../bootc/desktop/files/usr/share/homelab/distrobox).
 - **Power profile:** Performance (`throughput-performance` through
-  tuned-ppd), in [`files/etc/tuned/`](files/etc/tuned). A machine that already
+  tuned-ppd), in [`files/etc/tuned/`](../../bootc/desktop/files/etc/tuned). A machine that already
   has its own `/etc/tuned` keeps it; the image only sets the default.
 
 ## The reference database
@@ -91,9 +93,10 @@ sudo systemctl start postgres
 ## Updating
 
 1. Change `bootc/desktop/` or `bootc/common/` and push to `main`.
-2. The runner phone builds the image and pushes it to
-   `ghcr.io/deverenozcan/bluefin-bootc-desktop` ([../README.md](../README.md)
-   says when `:latest` moves too).
+2. The runner phone builds the image (`bootc-build`) and pushes it to
+   Forgejo's registry as `homelab-desktop:<short sha>`; `bootc-deploy`, by
+   hand, moves `:latest` to it. The VM still follows its ghcr.io name until it
+   is switched ([the images' page](README.md)).
 3. On the VM:
 
    ```bash
@@ -119,12 +122,12 @@ menu.
 
 ## Building from nothing
 
-Make a bootable qcow2 from the image ([../README.md](../README.md)). User
+Make a bootable qcow2 from the image ([the images' page](README.md)). User
 `ubuntu` (UID 1000) comes with the controller's SSH key and the password hash
 given there, which is not in the repository.
 
 Put the qcow2 on the host as `/var/lib/vz/import/bluefin-bootc-desktop.qcow2`, then
-[`terraform/stacks/20-desktop`](../../terraform/stacks/20-desktop/README.md).
+[`terraform/stacks/20-desktop`](../terraform/20-desktop.md).
 
 Secure Boot is off in the VM (Terraform), so Universal Blue's signing key
 need not be enrolled.

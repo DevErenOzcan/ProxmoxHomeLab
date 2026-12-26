@@ -1,7 +1,9 @@
 # terraform/stacks/20-desktop - VM 102
 
+> **Code:** [`terraform/stacks/20-desktop/`](../../terraform/stacks/20-desktop). Paths and commands below are relative to it.
+
 The workstation and controller. Its OS comes from the
-[`bootc/desktop`](../../../bootc/desktop/README.md) image; this stack defines
+[`bootc/desktop`](../bootc/desktop.md) image; this stack defines
 only the VM's hardware:
 
 - q35 + OVMF, Secure Boot off, 8 cores, 12 GB RAM
@@ -9,13 +11,13 @@ only the VM's hardware:
   8 USB ports passed through, **function by function**: never `06:00` as
   "All Functions", which takes the host's USB controllers and leaves the APU
   dead until a host reboot
-  ([docs/decisions/0008](../../../docs/decisions/0008-gpu-passthrough-per-function.md))
+  ([docs/decisions/0008](../decisions/0008-gpu-passthrough-per-function.md))
 - a 60 GB OS disk (`local-lvm`, not backed up), data disks `home` (200 GB,
   backed up) and `postgres` (50 GB, not backed up)
 - in the LAN segment (`vmbr2`) with a pinned MAC; the image's
   NetworkManager profile sets the IP (`10.10.10.11`). Its gateway is the
   firewall: with VM 100 down, the desktop has no network
-  ([docs/decisions/0012](../../../docs/decisions/0012-desktop-in-lan.md))
+  ([docs/decisions/0012](../decisions/0012-desktop-in-lan.md))
 
 ## Running it
 
@@ -38,7 +40,7 @@ the state the last one left. Restarting VM 102 itself is fine.
 1. The host must be ready: `ansible/proxmox-host` (GPU passthrough and data
    disks included).
 2. The desktop image's qcow2 on the host: `/var/lib/vz/import/bluefin-bootc-desktop.qcow2`
-   ([how to make it](../../../bootc/README.md)).
+   ([how to make it](../bootc/README.md)).
 3. `terraform apply`.
 
 On first boot blank data disks get a filesystem and the homes are created. An

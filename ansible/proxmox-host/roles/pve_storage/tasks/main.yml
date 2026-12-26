@@ -66,7 +66,7 @@
     fail_msg: >-
       {{ pve_storage_data_device }} is not blank:
       {{ pve_storage_data_probe.stdout_lines | join(' ') }}. This role never
-      wipes a disk. If what is on it can go, wipe it by hand (README.md,
+      wipes a disk. If what is on it can go, wipe it by hand (docs/ansible/proxmox-host.md,
       "The Intel disk") and run again. Nothing has been changed.
 
 - name: pve_storage | Volume group on the data disk

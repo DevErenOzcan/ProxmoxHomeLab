@@ -68,7 +68,7 @@
   hosts: runner
   vars_files: *shared
   vars:
-    # Open only while the first account, the admin, is made (README.md).
+    # Open only while the first account, the admin, is made (docs/ansible/telephone.md).
     forgejo_registration_open: false
     forgejo_dir: /var/mnt/runnerdata/forgejo
     runner_dir: /var/mnt/runnerdata/forgejo-runner

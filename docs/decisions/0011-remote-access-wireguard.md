@@ -50,7 +50,7 @@ WireGuard on the firewall, as a road-warrior tunnel:
 - A down firewall VM means no remote access. Getting into the host from
   outside then needs someone at home.
 - If the ISP puts the line behind CGNAT, this does not work at all; check
-  before relying on it (`terraform/stacks/15-firewall/README.md`, "Remote access").
+  before relying on it ([`docs/terraform/15-firewall.md`](../terraform/15-firewall.md#remote-access-wireguard), "Remote access").
 - The home's public address can change. Until a DDNS name exists, a device's
   `Endpoint` has to be updated by hand when it does.
 - Coming in through the tunnel, the Proxmox host sees the firewall's WAN

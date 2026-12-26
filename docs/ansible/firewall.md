@@ -1,16 +1,18 @@
 # ansible/firewall - the firewall's first boot
 
+> **Code:** [`ansible/firewall/`](../../ansible/firewall). Paths and commands below are relative to it.
+
 Builds VM 100, OPNsense, from nothing: one command, no step at the console
-([docs/decisions/0009](../../docs/decisions/0009-firewall-automated-install.md)).
+([docs/decisions/0009](../decisions/0009-firewall-automated-install.md)).
 **Only for a firewall that does not exist.** With a VM of its ID on the host
 the playbook stops before it changes anything; a running firewall is changed
-in [`16-firewall-rules`](../../terraform/stacks/16-firewall-rules/README.md).
+in [`16-firewall-rules`](../terraform/16-firewall-rules.md).
 
 | Step | What | Who |
 |---|---|---|
-| 1 | `config.xml` from `terraform/config/homelab.yml`, on an ISO on the host | [`templates/config.xml.j2`](templates/config.xml.j2) |
-| 2 | the VM, stopped, that ISO in its CD drive | Terraform, [`15-firewall`](../../terraform/stacks/15-firewall/README.md) |
-| 3 | the first start: answers OPNsense's importer on the serial console | [`files/import-config.py`](files/import-config.py) |
+| 1 | `config.xml` from `terraform/config/homelab.yml`, on an ISO on the host | [`templates/config.xml.j2`](../../ansible/firewall/templates/config.xml.j2) |
+| 2 | the VM, stopped, that ISO in its CD drive | Terraform, [`15-firewall`](../terraform/15-firewall.md) |
+| 3 | the first start: answers OPNsense's importer on the serial console | [`files/import-config.py`](../../ansible/firewall/files/import-config.py) |
 | 4 | the CD out, the ISO deleted, the API tried with Terraform's key | Terraform, Ansible |
 
 ## Before
@@ -51,7 +53,7 @@ cd ../../terraform/stacks/15-firewall && terraform destroy -target module.firewa
 ## After
 
 1. Rules, DNS, DHCP, guest agent:
-   [`16-firewall-rules`](../../terraform/stacks/16-firewall-rules/README.md).
+   [`16-firewall-rules`](../terraform/16-firewall-rules.md).
 2. The guest agent on in Proxmox: a plain `terraform apply` in
    `terraform/stacks/15-firewall`. Proxmox restarts the VM to add the agent's
    port (`qm agent 100 ping`).

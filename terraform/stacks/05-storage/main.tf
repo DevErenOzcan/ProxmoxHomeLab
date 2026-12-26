@@ -71,7 +71,7 @@ resource "terraform_data" "backup_is_mountpoint" {
 
 # The provider has no resource for a volume without a VM, so the host makes
 # them. Create only: an existing one is left as it is, and growing one is a
-# step by hand (ansible/proxmox-host/README.md).
+# step by hand (docs/ansible/proxmox-host.md).
 resource "terraform_data" "data_disk" {
   for_each = module.globals.data_disks
 
