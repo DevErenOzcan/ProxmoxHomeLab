@@ -244,7 +244,7 @@
     - name: The runner registered
       ansible.builtin.shell: >-
         podman exec -i forgejo forgejo forgejo-cli actions register
-        --name phone --labels homelab --secret-stdin < {{ runner_dir }}/config/token
+        --name deploy-agent --labels deploy-agent --secret-stdin < {{ runner_dir }}/config/token
       register: runner_registered
       changed_when: false
       when: not ansible_check_mode
@@ -282,7 +282,7 @@
     # qemu-x86_64 runs the VMs' amd64 programs on this ARM64 phone; its
     # package registers it with the kernel (binfmt_misc).
     - name: What building needs
-      ansible.builtin.command: apk add --no-interactive bash git libcap-setcap qemu-x86_64 shadow-subids skopeo
+      ansible.builtin.command: apk add --no-interactive bash git libcap-setcap qemu-x86_64 shadow-subids shellcheck skopeo
       register: builder_packages
       changed_when: "'Installing' in builder_packages.stdout"
       when: not ansible_check_mode
@@ -334,23 +334,67 @@
           [http "https://{{ runner.hostname }}/"]
           	sslCAInfo = /etc/forgejo-ca/forgejo.pem
 
-    # The program out of the runner's image: one static file, one version.
-    - name: The runner's program
+    # Out of the other runner's image: static files, one version of each.
+    - name: The runner's program and Terraform
       ansible.builtin.shell: |
         id=$(podman create --network none localhost/homelab-runner:latest) || exit 1
-        podman cp "$id:/bin/forgejo-runner" /usr/local/bin/forgejo-runner.new
+        for f in /bin/forgejo-runner /usr/local/bin/terraform; do
+          to=/usr/local/bin/$(basename "$f")
+          podman cp "$id:$f" "$to.new" || exit 1
+          if cmp -s "$to.new" "$to"; then
+            rm "$to.new"
+          else
+            chmod 0755 "$to.new"
+            mv "$to.new" "$to"
+            echo changed
+          fi
+        done
         podman rm "$id" > /dev/null
-        if cmp -s /usr/local/bin/forgejo-runner.new /usr/local/bin/forgejo-runner; then
-          rm /usr/local/bin/forgejo-runner.new
-        else
-          chmod 0755 /usr/local/bin/forgejo-runner.new
-          mv /usr/local/bin/forgejo-runner.new /usr/local/bin/forgejo-runner
-          echo changed
-        fi
       register: builder_program
       changed_when: "'changed' in builder_program.stdout"
       when: not ansible_check_mode
       notify: Restart the builder
+
+    # Ansible as in the other runner's image, for the syntax checks. Made again
+    # when its versions change, or the phone's Python does.
+    - name: Where Ansible lives
+      ansible.builtin.file:
+        path: /opt/homelab
+        state: directory
+        mode: "0755"
+
+    - name: Its versions
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "/opt/homelab/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: ../../requirements.txt, dest: requirements.txt }
+        - { src: ../proxmox-host/requirements.yml, dest: collections-host.yml }
+
+    - name: Ansible
+      ansible.builtin.shell: |
+        set -e
+        cd /opt/homelab
+        want=$(cat requirements.txt collections-host.yml | sha256sum; python3 --version)
+        [ "$want" != "$(cat installed 2>/dev/null)" ] || exit 0
+        umask 022
+        python3 -m venv --clear venv
+        venv/bin/pip install -q --no-cache-dir -r requirements.txt
+        venv/bin/ansible-galaxy collection install --force -p collections -r collections-host.yml
+        echo "$want" > installed
+        echo changed
+      register: builder_ansible
+      changed_when: builder_ansible.stdout_lines | default([]) | last | default('') == 'changed'
+      when: not ansible_check_mode
+
+    - name: Terraform's providers, kept between checks
+      ansible.builtin.file:
+        path: "{{ builder_dir }}/terraform-plugins"
+        state: directory
+        owner: builder
+        group: builder
+        mode: "0755"
 
     - name: The builder's secret
       ansible.builtin.shell: |
@@ -363,7 +407,7 @@
     - name: The builder registered
       ansible.builtin.shell: >-
         podman exec -i forgejo forgejo forgejo-cli actions register
-        --name phone-builder --labels builder --secret-stdin < /etc/forgejo-builder/token
+        --name build-agent --labels build-agent --secret-stdin < /etc/forgejo-builder/token
       register: builder_registered
       changed_when: false
       when: not ansible_check_mode

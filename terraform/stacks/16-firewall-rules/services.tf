@@ -1,9 +1,6 @@
 # --- WireGuard: remote access (docs/decisions/0013) --------------------------
 
-# The instance's key pair, on the controller next to api.env, so that a
-# rebuilt firewall gets the same key and no device has to be touched.
 locals {
-  wg_key = jsondecode(file("${path.module}/../15-firewall/.generated/wireguard-server.json"))
   # The rest wait for their device's key.
   wg_peers = { for p in local.wg.peers : p.name => p if try(p.public_key, "") != "" && try(p.public_key, null) != null }
 }
@@ -24,8 +21,8 @@ resource "opnsense_wireguard_server" "homelab" {
   name           = "homelab"
   port           = local.wg.port
   tunnel_address = ["${local.wg.address}/${split("/", local.wg.cidr)[1]}"]
-  private_key    = local.wg_key.private_key
-  public_key     = local.wg_key.public_key
+  private_key    = var.wireguard_key.private_key
+  public_key     = var.wireguard_key.public_key
   mtu            = 1420
   peers          = [for p in opnsense_wireguard_client.peer : p.id]
 }

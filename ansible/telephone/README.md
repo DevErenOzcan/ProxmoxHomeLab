@@ -50,19 +50,20 @@ Sign up on `https://runner.deverenozcan.com/user/sign_up`, then close it:
 ansible-playbook site.yml
 ```
 
-## The runner
+## deploy-agent
 
-`forgejo-runner.service` takes the jobs labelled `homelab`, two at a time, and
+`forgejo-runner.service` takes the jobs labelled `deploy-agent`, two at a time, and
 runs them inside its own container. Its image is built on the phone from
 `files/Containerfile`, `requirements.txt` and the host playbook's
 collections: change one, run the playbook, and it is built again (about two
 minutes) and restarted. The playbook also registers it with Forgejo.
 
-## The image builder
+## build-agent
 
-`builder.service` is a second runner, for the jobs labelled `builder`: it
-builds the VMs' OS images ([bootc/README.md](../../bootc/README.md)), one job
-at a time. It runs straight on the phone as the user `builder`, with rootless
+`builder.service` is a second runner, for the jobs labelled `build-agent`: it
+checks the code (`.forgejo/code-validation.yaml`) and builds the VMs' OS images
+([bootc/README.md](../../bootc/README.md)). It has no secrets of the deployments.
+It runs straight on the phone as the user `builder`, with rootless
 Podman and `qemu-x86_64` for the images' amd64 programs. Its layers are the
 cache; what is older than two weeks is removed after each build.
 

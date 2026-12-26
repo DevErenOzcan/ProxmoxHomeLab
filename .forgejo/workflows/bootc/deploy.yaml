@@ -1,0 +1,79 @@
+# Gives a VM an OS image that build.yaml has built: moves the image's :latest
+# to it. Only by hand, from the Actions page: centos-podman and mail install a
+# new :latest by themselves and reboot (bootc-fetch-apply-updates.timer), the
+# desktop waits for "sudo bootc upgrade".
+#
+# Back to an older image: run it again with that image's tag.
+name: bootc-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Which image
+        type: choice
+        required: true
+        options:
+          - centos-podman
+          - mail
+          - desktop
+      tag:
+        description: Its tag, a short sha. Empty for the newest one built
+        default: ""
+
+concurrency:
+  group: bootc-deploy
+  cancel-in-progress: false
+
+env:
+  REGISTRY: runner.deverenozcan.com
+  IMAGE: runner.deverenozcan.com/eren.ozcan/homelab-${{ inputs.image }}
+
+jobs:
+  deploy:
+    runs-on: deploy-agent
+    steps:
+      # The commits only, no files: the newest of them with an image is the
+      # newest image.
+      - name: History
+        env:
+          TOKEN: ${{ forge.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git init -q .
+          git -c "http.extraHeader=Authorization: Basic $auth" \
+            fetch -q --filter=tree:0 "${{ forge.server_url }}/${{ forge.repository }}.git" "${{ forge.sha }}"
+
+      # The same image under a second name: nothing is built or uploaded.
+      - name: Move latest
+        env:
+          TOKEN: ${{ forge.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          REGISTRY_AUTH_FILE=$(mktemp -u)
+          export REGISTRY_AUTH_FILE
+          trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
+          printf '%s' "$TOKEN" | skopeo login -u "${{ forge.actor }}" --password-stdin "$REGISTRY"
+
+          tags=$(skopeo list-tags "docker://$IMAGE" | jq -r '.Tags[]')
+          if [ -z "$TAG" ]; then
+            TAG=$(git log --format=%H FETCH_HEAD | cut -c1-7 | grep -m 1 -xF "$tags" || true)
+          fi
+          if [ -z "$TAG" ] || ! grep -qxF "$TAG" <<< "$tags"; then
+            echo "no such image: $IMAGE:${TAG:-<none built>}. There are:"
+            echo "$tags"
+            exit 1
+          fi
+
+          digest() { skopeo inspect --raw "docker://$IMAGE:$1" 2> /dev/null | sha256sum | cut -c1-12; }
+          if grep -qx latest <<< "$tags"; then
+            if [ "$(digest latest)" = "$(digest "$TAG")" ]; then
+              echo "$IMAGE:latest is $TAG already"
+              exit 0
+            fi
+            for t in $tags; do
+              if [ "$t" != latest ] && [ "$(digest "$t")" = "$(digest latest)" ]; then echo "until now: $t"; fi
+            done
+          fi
+          skopeo copy -q "docker://$IMAGE:$TAG" "docker://$IMAGE:latest"
+          echo "$IMAGE:latest is $TAG now"

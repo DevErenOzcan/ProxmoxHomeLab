@@ -2,7 +2,9 @@
 log:
   level: info
 runner:
-  capacity: 1
+  # Two, so that a check does not wait for an image build. The image builds
+  # themselves go one at a time: their pipeline sees to it.
+  capacity: 2
   timeout: 2h
   shutdown_timeout: 1m
   fetch_interval: 2s
@@ -15,4 +17,4 @@ server:
       uuid: {{ builder_uuid }}
       token_url: file:/etc/forgejo-builder/token
       labels:
-        - builder:host
+        - build-agent:host

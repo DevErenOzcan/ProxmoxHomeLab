@@ -6,6 +6,7 @@ provider "registry.terraform.io/browningluke/opnsense" {
   constraints = "~> 0.28.0"
   hashes = [
     "h1:El+t5lHE05ggQ2WcqaNhNGsYMdfUG0FNZ5OEeug6/s0=",
+    "h1:n3raw8LsKldn5Px5AdUNirOvNGRIZVpXiGom7duwdH8=",
     "zh:21fc995724433be78d11fa2b241f0faa22eb0e6589ea2e453b41f38403828fc8",
     "zh:229db3efdc2f8b9514f2cedb7386fdf314df22a6223d069000dd1aee312520ba",
     "zh:55aef1e11355c91ddf431d31992ddb68075d8a90ab4f7a98b64df34e27a8a11f",

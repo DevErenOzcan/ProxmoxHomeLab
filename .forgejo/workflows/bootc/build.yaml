@@ -1,0 +1,182 @@
+# The VMs' OS images (bootc/), checked, built on the phone and pushed to
+# Forgejo's own registry as
+#   runner.deverenozcan.com/eren.ozcan/homelab-<image>:<short sha>
+#
+# A push to main builds the images it touches, bootc/common all of them; once a
+# week all are built without the cache, for the base images' and packages'
+# updates. Repeat a failed run from its page: the next push builds only what it
+# touches itself.
+#
+# No VM changes here. They install :latest, and moving that is the deployment's
+# (deploy.yaml).
+name: bootc-build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - bootc/**
+      - .forgejo/workflows/bootc/build.yaml
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      images:
+        description: Which, separated by spaces
+        default: centos-podman mail desktop
+      fresh:
+        description: Without the layer cache
+        type: boolean
+        default: false
+
+# One after the other; a newer push does not cancel a build under way.
+concurrency:
+  group: bootc-build
+  cancel-in-progress: false
+
+env:
+  REGISTRY: runner.deverenozcan.com
+  IMAGE_PREFIX: runner.deverenozcan.com/eren.ozcan/homelab-
+
+jobs:
+  build:
+    runs-on: build-agent
+    steps:
+      # Plain git instead of actions/checkout: nothing fetched from outside.
+      # The commit before the push too, to see what it touches.
+      - name: Check out
+        env:
+          TOKEN: ${{ forge.token }}
+          BEFORE: ${{ forge.event.before }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          fetch() {
+            git -c "http.extraHeader=Authorization: Basic $auth" \
+              fetch -q --depth 1 "${{ forge.server_url }}/${{ forge.repository }}.git" "$1"
+          }
+          git init -q .
+          if [ -n "$BEFORE" ] && fetch "$BEFORE"; then git tag before FETCH_HEAD; fi
+          fetch "${{ forge.sha }}"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+
+      # A key in git has to be replaced, so the whole repository is looked at.
+      # Prints file names only, never the line.
+      - name: No secrets
+        run: |
+          found=$(
+            git ls-files | grep -E '(^|/)(\.env|\.generated/.*|.*\.tfstate(\..*)?|.*\.tfvars|.*\.tfplan)$' || true
+            git grep -lIE -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' -e '^ *PrivateKey *= *[A-Za-z0-9+/]{43}=' || true
+          )
+          [ -z "$found" ] || { echo "These do not belong in git:"; echo "$found"; exit 1; }
+
+      - name: The images' scripts
+        run: |
+          git ls-files bootc | while read -r f; do
+            if [ -f "$f" ] && head -n 1 "$f" | tr -d '\0' | grep -qE '^#!.*[/ ](ba)?sh( |$)'; then echo "$f"; fi
+          done | tee "$RUNNER_TEMP/scripts"
+          xargs shellcheck < "$RUNNER_TEMP/scripts"
+
+      - name: Which images
+        id: which
+        env:
+          ASKED: ${{ inputs.images }}
+        run: |
+          all="centos-podman mail desktop"
+          images=$all
+          if [ -n "$ASKED" ]; then
+            images=$ASKED
+          elif git rev-parse -q --verify before > /dev/null; then
+            changed=$(git diff --name-only before HEAD)
+            if ! grep -qE '^(bootc/common/|\.forgejo/workflows/bootc/build\.yaml$)' <<< "$changed"; then
+              images=""
+              for i in $all; do
+                if grep -q "^bootc/$i/" <<< "$changed"; then images="$images $i"; fi
+              done
+            fi
+          fi
+          for i in $images; do
+            [ -f "bootc/$i/Containerfile" ] || { echo "unknown image: $i"; exit 1; }
+          done
+          echo "images: $images"
+          echo "images=$images" >> "$FORGEJO_OUTPUT"
+          echo "tag=$(git rev-parse HEAD | cut -c1-7)" >> "$FORGEJO_OUTPUT"
+
+      # For amd64 on an ARM64 phone: the images' programs run under qemu.
+      # Package mirrors fail now and then, so each image gets a second try, and
+      # one that fails does not keep the others back. Heat ends it all: the
+      # phone has no fan and sits on a full battery.
+      - name: Build
+        id: build
+        env:
+          IMAGES: ${{ steps.which.outputs.images }}
+          TAG: ${{ steps.which.outputs.tag }}
+          FRESH: ${{ (forge.event_name == 'schedule' || inputs.fresh) && '--no-cache' || '' }}
+          MAX_TEMP: 80
+        run: |
+          hottest() { # whole degrees C
+            cat /sys/class/thermal/thermal_zone*/temp 2> /dev/null | sort -n | tail -n 1 |
+              awk '{ t = int($1 / 1000) } END { print t + 0 }'
+          }
+
+          # 0 built, 3 stopped for the heat, anything else failed
+          build() {
+            local start pid now peak=0
+            start=$(date +%s)
+            podman build --platform linux/amd64 --network host --pull=newer --layers $FRESH \
+              -f "bootc/$1/Containerfile" -t "$IMAGE_PREFIX$1:$TAG" bootc &
+            pid=$!
+            while kill -0 "$pid" 2> /dev/null; do
+              now=$(hottest)
+              if [ "$now" -gt "$peak" ]; then peak=$now; fi
+              if [ "$now" -ge "$MAX_TEMP" ]; then
+                echo "stopped: $now degrees C, the limit is $MAX_TEMP"
+                kill "$pid"
+                wait "$pid" || true
+                return 3
+              fi
+              sleep 5
+            done
+            wait "$pid" || return 1
+            echo "built $1 in $(($(date +%s) - start)) s, hottest $peak degrees C"
+          }
+
+          built=""
+          failed=""
+          for i in $IMAGES; do
+            for try in 1 2; do
+              echo "== $i, try $try"
+              code=0
+              build "$i" || code=$?
+              if [ "$code" = 0 ]; then built="$built $i"; break; fi
+              if [ "$code" = 3 ]; then failed="$failed $i"; break 2; fi
+              if [ "$try" = 2 ]; then failed="$failed $i"; else sleep 120; fi
+            done
+          done
+          echo "built=$built" >> "$FORGEJO_OUTPUT"
+          echo "built: $built"
+          if [ -n "$failed" ]; then echo "failed: $failed"; exit 1; fi
+
+      # What was built goes out even when another image failed.
+      - name: Push
+        if: always() && steps.build.outputs.built != ''
+        env:
+          IMAGES: ${{ steps.build.outputs.built }}
+          TAG: ${{ steps.which.outputs.tag }}
+          TOKEN: ${{ forge.token }}
+        run: |
+          REGISTRY_AUTH_FILE=$(mktemp -u)
+          export REGISTRY_AUTH_FILE
+          trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
+          printf '%s' "$TOKEN" | podman login -u "${{ forge.actor }}" --password-stdin "$REGISTRY"
+          for i in $IMAGES; do
+            echo "== $IMAGE_PREFIX$i:$TAG"
+            podman push -q "$IMAGE_PREFIX$i:$TAG"
+          done
+
+      # Two weeks of layers are the cache; older ones only take room.
+      - name: Tidy up
+        if: always()
+        run: |
+          podman image prune --all --force --filter until=336h > /dev/null
+          df -h . | tail -n 1

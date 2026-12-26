@@ -7,7 +7,7 @@ FROM data.forgejo.org/forgejo/runner:13
 
 USER 0
 
-RUN apk add --no-cache curl jq openssh-client py3-pip python3 shellcheck unzip
+RUN apk add --no-cache curl jq openssh-client py3-pip python3 shellcheck skopeo unzip
 
 # The controller's version (README.md).
 ARG TERRAFORM_VERSION=1.14.3

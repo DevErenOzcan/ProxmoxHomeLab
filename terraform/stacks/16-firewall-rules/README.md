@@ -6,6 +6,7 @@ Aliases, firewall rules, NAT, WireGuard, DNS and DHCP of the firewall VM
 
 ```bash
 set -a; . ../15-firewall/.generated/api.env; set +a
+export TF_VAR_wireguard_key="$(cat ../15-firewall/.generated/wireguard-server.json)"
 terraform plan
 terraform apply
 ```
