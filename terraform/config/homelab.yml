@@ -8,12 +8,6 @@
 
 domain: deverenozcan.com
 
-# Names for the lab only, <name>.<local_domain>, answered by the firewall
-# (terraform/stacks/16-firewall-rules, services.tf). .internal is reserved for
-# private networks. Not .local: that is mDNS, and most devices never ask a DNS
-# server for it.
-local_domain: deverenozcan.internal
-
 proxmox:
   node: pve
   address: 192.168.1.200

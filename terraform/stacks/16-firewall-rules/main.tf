@@ -7,11 +7,13 @@
 #
 #   aliases.tf     names for addresses and ports
 #   rules.tf       the firewall rules
-#   nat.tf         source NAT for the VPN, port forwards for mail
+#   nat.tf         port forwards for mail
 #   services.tf    WireGuard, Unbound (DNS), Dnsmasq (DHCP)
+#   system.tf      kernel settings
 #
-# Only what is written here is managed. A rule added by hand on the firewall
-# is neither shown nor removed by a plan.
+# Everything on the firewall belongs here, in the state. Only its users and
+# what it needs before Terraform can reach it (addresses, SSH) are in
+# ansible/firewall. A rule added by hand is neither shown nor removed by a plan.
 
 module "globals" {
   source = "../../modules/globals"

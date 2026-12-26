@@ -24,11 +24,6 @@ output "domain" {
   value       = local.config.domain
 }
 
-output "local_domain" {
-  description = "The domain of the names only the lab knows."
-  value       = local.config.local_domain
-}
-
 output "proxmox" {
   description = "node, address, endpoint of the Proxmox host."
   value       = local.config.proxmox

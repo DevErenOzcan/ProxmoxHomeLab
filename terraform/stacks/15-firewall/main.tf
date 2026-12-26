@@ -20,7 +20,7 @@
 # ansible/firewall. It puts OPNsense's first configuration on an ISO on the
 # host, has this stack create the VM stopped with that ISO in its CD drive
 # (first_boot = true), and answers OPNsense's importer. Then 16-firewall-rules
-# writes aliases, rules, DNS, DHCP and the guest agent through the API.
+# writes aliases, rules, DNS and DHCP through the API.
 
 module "globals" {
   source = "../../modules/globals"

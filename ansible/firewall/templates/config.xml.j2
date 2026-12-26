@@ -3,7 +3,7 @@
   opnsense/core, 26.7) with this lab's values filled in: compare the two when
   opnsense_version in terraform/stacks/15-firewall changes. Only what the
   firewall needs until terraform/stacks/16-firewall-rules can reach its API:
-  aliases, rules, DNS, DHCP and the guest agent are that stack's.
+  aliases, rules, DNS, DHCP are that stack's.
 
   Passwords and the API secret only as hashes, "2y" being the name PHP knows
   bcrypt by.
@@ -51,7 +51,6 @@
     <timeservers>0.opnsense.pool.ntp.org 1.opnsense.pool.ntp.org 2.opnsense.pool.ntp.org 3.opnsense.pool.ntp.org</timeservers>
     <webgui>
       <protocol>https</protocol>
-      <althostnames>{{ vms.firewall.name }}.{{ local_domain }}</althostnames>
       {# Anti-lockout off: on the LAN only the desktop reaches the GUI, the home
          network keeps its way in through the two rules at the end. #}
       <noantilockout>1</noantilockout>

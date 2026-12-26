@@ -52,7 +52,7 @@ cd ../../terraform/stacks/15-firewall && terraform destroy -target module.firewa
 
 ## After
 
-1. Rules, DNS, DHCP, guest agent:
+1. Rules, DNS, DHCP:
    [`16-firewall-rules`](../terraform/16-firewall-rules.md).
 2. The guest agent on in Proxmox: a plain `terraform apply` in
    `terraform/stacks/15-firewall`. Proxmox restarts the VM to add the agent's

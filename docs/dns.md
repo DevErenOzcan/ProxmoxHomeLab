@@ -1,7 +1,7 @@
 # DNS
 
-Two domains: `deverenozcan.com` is what the internet knows, and
-`deverenozcan.internal` exists only in the lab. Two places answer:
+One domain, `deverenozcan.com`, and two places that answer for it. What only the
+lab needs is on the firewall and never in Cloudflare:
 
 | Who asks | Who answers | Where it is written |
 |---|---|---|
@@ -9,31 +9,29 @@ Two domains: `deverenozcan.com` is what the internet knows, and
 | the internet | Cloudflare | by hand in Cloudflare's dashboard, copied below |
 
 `mail.deverenozcan.com` is in both: inside it is the VM's address, outside the
-home line's. `runner.deverenozcan.com` is Forgejo's old name, inside only, kept
-until everything uses the new one.
+home line's.
 
 ## Names in the lab
 
 | Name | Address | What |
 |---|---|---|
-| `forgejo.deverenozcan.internal` | `10.10.10.20` | Forgejo on the phone |
-| `mail.deverenozcan.internal` | `10.10.20.20` | the mail server's webmail; mail apps keep `mail.deverenozcan.com`, the name on its certificate |
-| `pve.deverenozcan.internal` | `10.10.1.2` | Proxmox, port 8006 |
-| `fw.deverenozcan.internal` | `10.10.10.1` | OPNsense |
-| `desktop.deverenozcan.internal` | `10.10.10.11` | the desktop |
-| `podman.deverenozcan.internal` | `10.10.10.30` | centos-podman; each app gets its own name with this address |
+| `forgejo.deverenozcan.com` | `10.10.10.20` | Forgejo on the phone |
+| `runner.deverenozcan.com` | `10.10.10.20` | Forgejo's old name, until everything uses the new one |
+| `mail.deverenozcan.com` | `10.10.20.20` | the mail server and its webmail |
+| `pve.deverenozcan.com` | `10.10.1.2` | Proxmox, port 8006 |
+| `fw.deverenozcan.com` | `10.10.10.1` | OPNsense |
+| `desktop.deverenozcan.com` | `10.10.10.11` | the desktop |
+| `podman.deverenozcan.com` | `10.10.10.30` | centos-podman; each app gets its own name with this address |
 
 - **A new name:** a line in `local_names` in `services.tf`, then apply
   `16-firewall-rules`.
-- **`.internal`, not `.local`:** `.local` is mDNS. Devices ask their neighbours
-  for it, not the DNS server; the desktop's own resolver refuses it.
-- **Certificates:** no public authority signs `.internal`, so browsers warn
-  unless a CA of our own is installed on the device.
+- **A device finds them only if it asks the firewall.** One that asks the home
+  router or a public DNS server (a browser's "secure DNS" does) gets no answer.
+- **Certificates:** Let's Encrypt can sign these names without their addresses
+  being public: it checks a TXT record in Cloudflare, as for the mail server.
 - **A name opens nothing:** who may reach what is the firewall's rules.
-- **OPNsense's web UI** refuses names it does not know ("DNS Rebind attack"):
-  `fw.deverenozcan.internal` has to be under System > Settings >
-  Administration > Alternate Hostnames. A rebuilt firewall has it from
-  `ansible/firewall`.
+- **Unbound's own records for the firewall are off** (`services.tf`): they
+  gave `fw` the address of every interface, and a machine may reach only one.
 
 ## Public records
 

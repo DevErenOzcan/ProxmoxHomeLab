@@ -10,13 +10,16 @@ Aliases, firewall rules, NAT, WireGuard, DNS and DHCP of the firewall VM
 
 **An apply is live at once**, and a wrong rule can cut the desktop off. The way
 back in is the home network: `https://192.168.1.201` from any device there
-(`wan_admin` in `rules.tf`, and the two rules `config.xml` brings).
+(`wan_admin` in `rules.tf`).
 
 Before a change that matters, save the configuration: System > Configuration >
 Backups on the firewall.
 
-A rule made by hand on the firewall is not in the state, so no plan shows or
-removes it. Compare Firewall > Rules with `rules.tf` now and then.
+Everything on the firewall belongs in this stack's state. A rule made by hand is
+not in it, so no plan shows or removes it: compare Firewall > Rules with
+`rules.tf` now and then. Outside on purpose are the users and API keys (a key that
+manages users can give itself every right) and what must work before Terraform
+can connect: addresses, SSH, the host name ([ansible/firewall](../ansible/firewall.md)).
 
 ## The API key
 
@@ -25,10 +28,12 @@ root, and is in Forgejo as the secrets `OPNSENSE_API_KEY` and
 `OPNSENSE_API_SECRET`. The user has only the pages this stack writes:
 
 - Firewall: Alias: Edit; Rules [new]; NAT: Source NAT; NAT: Destination NAT
+- System: Advanced: Tunables
 - Services: Unbound; Dnsmasq DNS/DHCP: Settings; QEMU Guest Agent
-- VPN: WireGuard: Configuration
+- VPN: WireGuard: Configuration; with the tunnel, Interfaces: Assignments too
 
-It cannot install plugins, so `os-qemu-guest-agent` has to be there already.
+It cannot install plugins: `ansible/firewall` installs and starts the guest
+agent.
 
 ## On a new firewall
 
@@ -41,4 +46,6 @@ It cannot install plugins, so `os-qemu-guest-agent` has to be there already.
    exist taken over:
    `terraform import opnsense_wireguard_settings.this wireguard_settings` and
    `terraform import opnsense_dnsmasq_settings.this dnsmasq_settings`.
-4. terraform-apply for this stack.
+4. The tunable's new ID in `system.tf`, then terraform-apply for this stack.
+5. The two rules `config.xml` brought, "Management from the home network",
+   deleted by hand: `wan_admin` does their work and is in the state.

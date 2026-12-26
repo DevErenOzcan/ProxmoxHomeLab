@@ -33,6 +33,16 @@ resource "opnsense_wireguard_server" "homelab" {
   peers          = [for p in opnsense_wireguard_client.peer : p.id]
 }
 
+# An interface of its own: OPNsense's automatic source NAT then takes the tunnel
+# to the internet. Its address comes from the instance. Needs OPNsense 26.7.7,
+# and the page Interfaces: Assignments for the API user.
+resource "opnsense_interfaces_assignment" "wireguard" {
+  count = local.wg_on ? 1 : 0
+
+  device      = opnsense_wireguard_server.homelab[0].device
+  description = "VPN"
+}
+
 # --- DNS: Unbound answers the segments ---------------------------------------
 
 # They cannot ask the home router directly; the firewall does.
@@ -60,13 +70,12 @@ resource "opnsense_unbound_host_override" "runner" {
   description = "The runner (the phone): registry mirror and status page"
 }
 
-# One name per machine or app, for the lab only: <name>.deverenozcan.internal.
-# An app on centos-podman gets a line of its own, with that VM's address. The
-# firewall's web UI also has to be told its name (docs/dns.md).
+# One name per machine or app: <name>.deverenozcan.com, written here and not in
+# Cloudflare, so only the lab can look it up. An app on centos-podman gets a
+# line of its own, with that VM's address. The mail server's is above.
 locals {
   local_names = {
     forgejo = local.runner.address
-    mail    = local.vms.mail.address
     pve     = local.net.mgmt.host_address
     fw      = local.net.lan.gateway
     desktop = local.vms.desktop.address
@@ -78,9 +87,27 @@ resource "opnsense_unbound_host_override" "local" {
   for_each = local.local_names
 
   hostname    = each.key
-  domain      = module.globals.local_domain
+  domain      = module.globals.domain
   server      = each.value
   description = "Only inside the lab"
+}
+
+# Unbound gives the firewall's own name the address of every interface, and a
+# machine may reach only one of them: the name fw above is the only answer.
+resource "opnsense_unbound_settings" "this" {
+  general = {
+    enabled                  = true
+    local_zone_type          = "transparent"
+    register_systems_records = false
+  }
+
+  depends_on = [opnsense_unbound_host_override.local]
+}
+
+# The page always exists: it is taken over, not made.
+import {
+  to = opnsense_unbound_settings.this
+  id = "unbound_settings"
 }
 
 # --- DHCP: Dnsmasq, on the segments with a pool in homelab.yml ---------------

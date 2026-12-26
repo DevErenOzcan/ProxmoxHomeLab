@@ -138,7 +138,7 @@
       changed_when: false
 
     # A few minutes: the host downloads and unpacks the image. The guest agent
-    # comes last of all, once the rules stack has installed its plugin.
+    # comes last of all, once its plugin is installed.
     - name: The VM, stopped, with the ISO in its CD drive
       ansible.builtin.command:
         cmd: terraform apply -no-color -input=false -auto-approve -var first_boot=true -var guest_agent=false
@@ -179,6 +179,54 @@
       retries: 30
       delay: 10
       no_log: true
+
+    # Terraform's own user may not install plugins, and the provider has no
+    # resource for this one.
+    - name: The guest agent
+      delegate_to: localhost
+      module_defaults:
+        ansible.builtin.uri:
+          url_username: "{{ hostvars[inventory_hostname].fw_api_key }}"
+          url_password: "{{ hostvars[inventory_hostname].fw_api_secret }}"
+          force_basic_auth: true
+          validate_certs: false
+      vars:
+        fw_api_url: "https://{{ vms.firewall.address }}/api"
+      no_log: true
+      block:
+        - name: Its plugin
+          ansible.builtin.uri:
+            url: "{{ fw_api_url }}/core/firmware/install/os-qemu-guest-agent"
+            method: POST
+            body_format: json
+            body: {}
+
+        - name: Installed
+          ansible.builtin.uri:
+            url: "{{ fw_api_url }}/qemuguestagent/settings/get"
+          register: fw_agent
+          until: fw_agent.status == 200
+          retries: 30
+          delay: 10
+
+        - name: On
+          ansible.builtin.uri:
+            url: "{{ fw_api_url }}/qemuguestagent/settings/set"
+            method: POST
+            body_format: json
+            body: { qemuguestagent: { general: { Enabled: "1" } } }
+            return_content: true
+          register: fw_agent_on
+          failed_when: fw_agent_on.json.result | default('') != 'saved'
+          changed_when: true
+
+        - name: Started
+          ansible.builtin.uri:
+            url: "{{ fw_api_url }}/qemuguestagent/service/reconfigure"
+            method: POST
+            body_format: json
+            body: {}
+          changed_when: true
 
     - name: What is next
       ansible.builtin.debug:

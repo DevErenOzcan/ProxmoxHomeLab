@@ -26,7 +26,7 @@ Built from nothing with no step at the console
 | Image | the official OPNsense nano image, SHA-256 checked | Terraform, `main.tf` |
 | VM | VM 100, four NICs with pinned MACs | Terraform, `main.tf` |
 | First boot | `config.xml` from `terraform/config/homelab.yml`: interfaces, addresses, gateway, hostname, SSH key, API user, kTLS off, anti-lockout off, management from the home network | Ansible, [`ansible/firewall`](../ansible/firewall.md) |
-| Configuration | aliases, rules, source NAT, port forwards (mail), WireGuard, DNS and its overrides, DHCP, guest agent | Terraform over the API, [`16-firewall-rules`](16-firewall-rules.md) |
+| Configuration | aliases, rules, port forwards (mail), WireGuard, DNS and its overrides, DHCP, kTLS | Terraform over the API, [`16-firewall-rules`](16-firewall-rules.md) |
 
 The version is pinned in `variables.tf` (`opnsense_version`,
 `opnsense_image_sha256`). It only matters when the VM is created; a running
