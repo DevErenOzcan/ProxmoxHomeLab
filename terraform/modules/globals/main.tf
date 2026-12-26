@@ -45,7 +45,7 @@ output "data_disks" {
 }
 
 output "mail" {
-  description = "The mail server's public facts: hostname, public_address, dkim_public_key, dmarc, ports."
+  description = "The mail server's public facts: hostname, ports."
   value       = local.config.mail
 }
 

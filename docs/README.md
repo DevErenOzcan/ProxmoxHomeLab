@@ -26,6 +26,7 @@ flowchart TB
 | [rebuild.md](rebuild.md) | building the host and every VM from nothing, step by step |
 | [controller.md](controller.md) | the desktop VM everything runs from, and the working habits |
 | [pipelines.md](pipelines.md) | Forgejo on the phone: Terraform plan/apply, OS image build/deploy, the GitHub copy |
+| [dns.md](dns.md) | which names the firewall answers and which Cloudflare does; the public records |
 | [network/](network/network-map-2026-12.html) | the network map: segments, addresses, every firewall rule (open the HTML) |
 
 ## The parts
@@ -37,7 +38,7 @@ The folders below mirror the code: `docs/terraform/40-mail.md` describes
 |---|---|---|
 | [ansible/](ansible/README.md) | [proxmox-host](ansible/proxmox-host.md) · [telephone](ansible/telephone.md) · [firewall](ansible/firewall.md) | [`ansible/`](../ansible) |
 | [bootc/](bootc/README.md) | [desktop](bootc/desktop.md) · [centos-podman](bootc/centos-podman.md) · [mail](bootc/mail.md) | [`bootc/`](../bootc) |
-| [terraform/](terraform/README.md) | [10-network](terraform/10-network.md) · [15-firewall](terraform/15-firewall.md) · [16-firewall-rules](terraform/16-firewall-rules.md) · [20-desktop](terraform/20-desktop.md) · [30-centos-podman](terraform/30-centos-podman.md) · [40-mail](terraform/40-mail.md) · [90-dns](terraform/90-dns.md) | [`terraform/`](../terraform) |
+| [terraform/](terraform/README.md) | [10-network](terraform/10-network.md) · [15-firewall](terraform/15-firewall.md) · [16-firewall-rules](terraform/16-firewall-rules.md) · [20-desktop](terraform/20-desktop.md) · [30-centos-podman](terraform/30-centos-podman.md) · [40-mail](terraform/40-mail.md) | [`terraform/`](../terraform) |
 
 ## Decisions
 

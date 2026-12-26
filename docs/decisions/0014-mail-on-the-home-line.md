@@ -2,7 +2,8 @@
 
 **Status:** Accepted, 2026-12-16. Answers questions 2 and 6 of
 [0007](0007-network-decisions-deferred.md) for mail, and opens the DMZ of
-[0013](0013-network-model-2026-12.md) for one VM.
+[0013](0013-network-model-2026-12.md) for one VM. DNS as code: superseded by
+[0022](0022-public-dns-by-hand.md).
 
 ## Context
 

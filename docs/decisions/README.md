@@ -19,7 +19,7 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0011](0011-remote-access-wireguard.md) | Remote access: WireGuard on the firewall | Superseded by 0013 (what the VPN reaches) |
 | [0012](0012-desktop-in-lan.md) | The desktop lives in the LAN segment | Accepted |
 | [0013](0013-network-model-2026-12.md) | Network model 2026-12: MGMT segment, VPN to the desktop only, closed DMZ | Accepted; centos-podman moved to the LAN by 0017 |
-| [0014](0014-mail-on-the-home-line.md) | Mail: our own server, straight on the home line | Accepted; mail out through a relay by 0018 |
+| [0014](0014-mail-on-the-home-line.md) | Mail: our own server, straight on the home line | Accepted; mail out through a relay by 0018, public DNS by hand by 0022 |
 | [0015](0015-semaphore-on-the-desktop.md) | Semaphore UI on the desktop | Superseded by 0020 |
 | [0016](0016-runner-vm-in-the-lan.md) | A runner VM in the LAN: registry mirror and status checks | Superseded by 0017 (where it runs) |
 | [0017](0017-runner-on-the-phone-apps-in-the-lan.md) | The runner on an old phone, centos-podman in the LAN | Accepted; its services replaced by 0020 |
@@ -27,3 +27,4 @@ deleted; a new one is written and the old one marked "Superseded by".
 | [0019](0019-webmail-in-the-lan.md) | Webmail (Roundcube) on the mail server, from the LAN only | Accepted |
 | [0020](0020-forgejo-on-the-runner.md) | Forgejo on the runner, and nothing else | Accepted |
 | [0021](0021-terraform-or-ansible.md) | Terraform for what has an API, Ansible for the host's and the phone's own OS | Accepted |
+| [0022](0022-public-dns-by-hand.md) | Public DNS by hand, in Cloudflare | Accepted |

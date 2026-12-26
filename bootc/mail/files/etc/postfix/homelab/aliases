@@ -1,6 +1,6 @@
 # Addresses without a mailbox of their own: "<address> <where it goes>".
 # RFC 2142 asks every mail domain for postmaster and abuse; the DMARC reports
-# (the _dmarc record in terraform/stacks/90-dns) come to dmarc@. root is where the VM's
+# (the _dmarc record in docs/dns.md) come to dmarc@. root is where the VM's
 # own messages (cron, certbot) end up.
 postmaster@deverenozcan.com eren.ozcan@deverenozcan.com
 abuse@deverenozcan.com eren.ozcan@deverenozcan.com

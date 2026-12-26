@@ -59,7 +59,7 @@ from the desktop:
 ```bash
 ssh admin@10.10.20.20
 
-# 1. The DKIM key's public half, for terraform/config/homelab.yml -> mail.dkim_public_key
+# 1. The DKIM key's public half, for the DNS record mail._domainkey
 sudo cat /var/mnt/mail/dkim/deverenozcan.com.mail.pub
 
 # 2. A password for each mailbox
@@ -73,8 +73,8 @@ sudo systemctl start mail-cert.service
 journalctl -u mail-cert -e
 ```
 
-Then `terraform apply` in [`terraform/stacks/90-dns`](../terraform/90-dns.md)
-with the DKIM key and the public address in `terraform/config/homelab.yml`.
+Then compare the public records in Cloudflare with [dns.md](../dns.md): the
+DKIM key and the home line's address have to match.
 
 ## Adding an address
 

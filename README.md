@@ -65,7 +65,7 @@ flowchart LR
   forgejo -->|mirror| github["GitHub<br/>read-only copy"]
   forgejo --> tfplan["terraform-plan"]
   tfplan -.-> tfapply["terraform-apply<br/>by hand"]
-  tfapply --> infra["VMs · storage · DNS"]
+  tfapply --> infra["VMs · storage"]
   forgejo --> build["bootc-build"]
   build -.-> deploy["bootc-deploy<br/>by hand"]
   deploy --> os["the VMs' OS"]
@@ -82,7 +82,7 @@ Everything goes to Forgejo first; GitHub only gets a copy
 
 | | Directory | Owns | Docs |
 |:-:|---|---|---|
-| 🟣 | [`terraform/`](terraform) | storage, bridges, VMs, firewall rules, public DNS: one state per stack | [terraform](docs/terraform/README.md) |
+| 🟣 | [`terraform/`](terraform) | storage, bridges, VMs, firewall rules: one state per stack | [terraform](docs/terraform/README.md) |
 | 🔴 | [`ansible/`](ansible) | the host's and the phone's own OS, the firewall's first boot | [ansible](docs/ansible/README.md) |
 | 🔵 | [`bootc/`](bootc) | the VMs' operating systems | [bootc](docs/bootc/README.md) |
 | 🟠 | [`.forgejo/`](.forgejo/workflows) | the pipelines | [pipelines](docs/pipelines.md) |

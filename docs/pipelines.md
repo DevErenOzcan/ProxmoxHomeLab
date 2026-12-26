@@ -13,7 +13,7 @@ flowchart LR
   forgejo -->|"terraform/**"| plan["terraform-plan"]
   manual1(["by hand"]) --> apply["terraform-apply"]
   plan -.->|"looks right"| manual1
-  apply --> pve["Proxmox · Cloudflare"]
+  apply --> pve["Proxmox"]
 
   forgejo -->|"bootc/** · Mondays"| build["bootc-build"]
   build --> reg[("Forgejo registry")]
@@ -35,7 +35,7 @@ jobs in its own container, `build-agent` builds with rootless Podman and
 
 ## Terraform plan and apply
 
-`05-storage`, `30-centos-podman`, `40-mail` and `90-dns` are planned and applied
+`05-storage`, `30-centos-podman` and `40-mail` are planned and applied
 by the phone, not from the controller:
 
 1. A push that touches `terraform/` runs **terraform-plan**: what would change,
@@ -47,7 +47,7 @@ Their states are on the phone, `/var/mnt/runnerdata/terraform-state`; on the
 controller `terraform plan` stops there with "Error acquiring the state lock".
 Both pipelines need secrets in Forgejo's repository settings:
 `PROXMOX_API_TOKEN_ID` (`terraform@pam!terraform_api`) with
-`PROXMOX_API_TOKEN_SECRET`, and `CLOUDFLARE_API_TOKEN`. The token has a role of
+`PROXMOX_API_TOKEN_SECRET`. The token has a role of
 its own instead of root's password; only `20-desktop` needs that, for the GPU.
 
 - **A new data disk** (`05-storage`) is made over SSH to the host, which the
@@ -55,7 +55,7 @@ its own instead of root's password; only `20-desktop` needs that, for the GPU.
 - **Without the phone**, work on a copy of the state, and put it back after:
 
   ```bash
-  terraform init -reconfigure -backend-config=path=/path/to/90-dns.tfstate
+  terraform init -reconfigure -backend-config=path=/path/to/40-mail.tfstate
   ```
 
 - **A stack joins** once it is imported: its `path` in `versions.tf`, its state

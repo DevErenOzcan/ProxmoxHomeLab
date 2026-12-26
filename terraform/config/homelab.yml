@@ -126,40 +126,11 @@ runner:
 #
 # hostname:        the server's name: MX target, certificate, HELO. The image
 #                  (bootc/mail, Postfix's myhostname) says the same.
-# public_address:  the home line's public IPv4, static, with hostname as its
-#                  reverse DNS (PTR, set by the ISP). Empty skips the A record.
-# receive:         true points the domain's MX at hostname (terraform/stacks/90-dns);
-#                  false leaves mail with Cloudflare Email Routing.
-# dkim_public_key: the public half of the key the VM makes on its first boot
-#                  (/var/mnt/mail/dkim/deverenozcan.com.mail.pub, journalctl -u
-#                  mail-setup). Empty skips the DKIM record.
-# dmarc:           what receivers should do with mail that fails SPF and DKIM.
-#                  p=none only reports; tighten it to quarantine once the
-#                  reports (to dmarc@) show only our own server.
 # ports:           TCP 25 SMTP from other servers, 465 and 587 submission for
 #                  our own clients, 993 IMAP.
 mail:
   hostname: mail.deverenozcan.com
-  # Static since 2026-12-20. The router forwards the mail ports; Superonline
-  # still blocks outgoing 25 and the PTR is theirs to set
-  # (terraform/stacks/40-mail/scripts/check-reachability.sh). Until both are done the MX stays with
-  # Cloudflare Email Routing: receive is false.
-  public_address: "176.43.7.67"
-  receive: false
-  dkim_public_key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAklRG25/3vC9U3iBylbgXVms2W9d5LD7J4PgK0yGG5YtPcmGVB5NZ1lxaiX4wUVhfzPnvsaVCyUXWd1StkUoBpBY1yyYJXZ8pqTL9K0wZn1JsEMRBoF40ilnuVvZOTMWyKmIuNQPu2LoRUIA9TusfkmTP0Qt9DQjSrIRHenOgm8tGB/QOp3PWSiEUiKEQbFQ0BBWyVBR5zpR6mIV6QR1szJJ+uNGgmqiKehXtsiWZv2+Jqq+qNbAZzIkpQra2zX7IUkvLHNszr6rhsYZYyO7bz6m6rWJ69OarVx3j0GBrJA0HCi5NBxOebuRXMAwur5yGieZOBBpAV8jchcshkzuPswIDAQAB"
-  dmarc: "v=DMARC1; p=none; rua=mailto:dmarc@deverenozcan.com; adkim=s; aspf=s"
   ports: [25, 465, 587, 993]
-  # Mail out goes through Brevo's relay (docs/decisions/0018): its login is
-  # on the VM (/var/mnt/mail/secrets/relay), these are the DNS records Brevo
-  # checks before it sends as the domain (terraform/stacks/90-dns).
-  relay:
-    host: smtp-relay.brevo.com
-    port: 587
-    spf_include: spf.brevo.com
-    verification: "brevo-code:7f4b8e9922511e22cb18788ece0bcf83"
-    dkim:
-      brevo1._domainkey: b1.deverenozcan-com.dkim.brevo.com
-      brevo2._domainkey: b2.deverenozcan-com.dkim.brevo.com
 
 # --- VMs ---------------------------------------------------------------------
 # IDs and addresses. 9000-9999 is reserved for data disks (below): no VM may

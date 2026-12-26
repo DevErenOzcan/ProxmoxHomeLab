@@ -36,7 +36,7 @@ push to GitHub directly: the next copy overwrites it
 
 ## Terraform by hand
 
-`05-storage`, `30-centos-podman`, `40-mail` and `90-dns` are applied from
+`05-storage`, `30-centos-podman` and `40-mail` are applied from
 Forgejo, not from here ([pipelines](pipelines.md#terraform-plan-and-apply)).
 The other stacks still run from the controller. `20-desktop` connects to
 Proxmox as `root@pam` (passing a PCI device through by its raw ID is refused

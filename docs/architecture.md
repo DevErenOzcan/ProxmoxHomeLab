@@ -83,7 +83,7 @@ flowchart LR
   end
 
   subgraph tf ["Terraform · has an API"]
-    t1["stacks/<br/>storage, bridges, VMs,<br/>firewall rules, public DNS"]
+    t1["stacks/<br/>storage, bridges, VMs,<br/>firewall rules"]
   end
 
   subgraph bc ["bootc · inside the VMs"]
@@ -97,7 +97,7 @@ flowchart LR
 
 | Directory | What | Tool |
 |---|---|---|
-| [`terraform/stacks/`](../terraform/stacks) | storage, bridges, VMs, firewall rules, public DNS; each its own state | Terraform |
+| [`terraform/stacks/`](../terraform/stacks) | storage, bridges, VMs, firewall rules; each its own state | Terraform |
 | [`terraform/modules/`](../terraform/modules) | `globals` (the config as Terraform values), `proxmox-vm` (the pattern every VM follows) | Terraform |
 | [`terraform/config/homelab.yml`](../terraform/config/homelab.yml) | the shared facts | read by Terraform and Ansible |
 | [`bootc/`](../bootc) | the VMs' operating systems: packages, services, settings | bootc, Containerfile |
@@ -125,7 +125,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | everything rebuilt from git | this repository, the image registry | rebuild it |
 | 2 | home directories, app data, mail | data disks on `vmdata` | **restore from backup** |
-| 3 | Terraform state and secrets | states of 05, 30, 40, 90 on the phone, the rest on the controller; never in git | needs a copy by hand |
+| 3 | Terraform state and secrets | states of 05, 30, 40 on the phone, the rest on the controller; never in git | needs a copy by hand |
 
 Class 2 is backed up every night to the `backup` storage, on the other NVMe
 than the data ([0005](decisions/0005-backup-layout.md));

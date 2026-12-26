@@ -36,7 +36,7 @@ key=$d/dkim/$domain.mail.key
 if [ ! -s "$key" ]; then
     echo "no DKIM key yet: making $key"
     rspamadm dkim_keygen -b 2048 -s mail -d "$domain" -k "$key" -o plain > "$d/dkim/$domain.mail.pub"
-    echo "publish its public half: terraform/config/homelab.yml, mail.dkim_public_key:"
+    echo "publish its public half: docs/dns.md, record mail._domainkey:"
     cat "$d/dkim/$domain.mail.pub"
 fi
 chown root:_rspamd "$key"

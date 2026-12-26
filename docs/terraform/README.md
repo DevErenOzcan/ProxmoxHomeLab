@@ -15,8 +15,7 @@ flowchart LR
   s20["20-desktop<br/>VM 102"]
   s30["30-centos-podman<br/>VM 110"]
   s40["40-mail<br/>VM 120"]
-  s90["90-dns<br/>Cloudflare"]
-  s05 --> s10 --> s15 --> s16 --> s20 --> s30 --> s40 --> s90
+  s05 --> s10 --> s15 --> s16 --> s20 --> s30 --> s40
 ```
 
 | Stack | What | Applied | State |
@@ -28,7 +27,6 @@ flowchart LR
 | [`20-desktop`](20-desktop.md) | VM 102, workstation and controller | controller, `root@pam` | none yet: import first |
 | [`30-centos-podman`](30-centos-podman.md) | VM 110, the apps in the LAN | Forgejo | phone |
 | [`40-mail`](40-mail.md) | VM 120, the mail server in the DMZ | Forgejo | phone |
-| [`90-dns`](90-dns.md) | deverenozcan.com's public DNS records | Forgejo | phone |
 
 `05-storage` has no page of its own: its storages and disks are described with
 the host ([ansible/proxmox-host, "Disk layout"](../ansible/proxmox-host.md#disk-layout)).

@@ -26,7 +26,8 @@ stack defines only the VM:
    (port forwards, rules, the inside DNS name).
 5. The image's [first boot](../bootc/mail.md#first-boot): DKIM key,
    passwords, Cloudflare token.
-6. DNS: [`terraform/stacks/90-dns`](90-dns.md).
+6. The public DNS records in Cloudflare, by hand ([dns.md](../dns.md)): a new
+   data disk means a new DKIM key.
 7. The home router: forward TCP 25, 465, 587, 993 to `192.168.1.201`.
 8. The ISP: static address, port 25, PTR
    ([0014](../decisions/0014-mail-on-the-home-line.md#what-only-the-isp-can-give-outside-this-repository));

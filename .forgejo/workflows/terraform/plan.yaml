@@ -5,7 +5,7 @@
 # in their versions.tf). The others are only checked until they are imported.
 #
 # Secrets of the repository: PROXMOX_API_TOKEN_ID (terraform@pam!<name>) and
-# PROXMOX_API_TOKEN_SECRET, a token that is not root's; CLOUDFLARE_API_TOKEN.
+# PROXMOX_API_TOKEN_SECRET, a token that is not root's.
 name: terraform-plan
 
 on:
@@ -90,7 +90,6 @@ jobs:
         env:
           STACKS: ${{ steps.which.outputs.stacks }}
           PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_API_TOKEN_ID }}=${{ secrets.PROXMOX_API_TOKEN_SECRET }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           summary=""
           failed=""

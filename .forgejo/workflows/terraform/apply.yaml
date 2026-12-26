@@ -7,7 +7,7 @@
 # 16-firewall-rules (needs a new API key and a way to the firewall's API).
 #
 # Secrets of the repository: PROXMOX_API_TOKEN_ID (terraform@pam!<name>) and
-# PROXMOX_API_TOKEN_SECRET, a token that is not root's; CLOUDFLARE_API_TOKEN.
+# PROXMOX_API_TOKEN_SECRET, a token that is not root's.
 name: terraform-apply
 
 on:
@@ -21,7 +21,6 @@ on:
           - 05-storage
           - 30-centos-podman
           - 40-mail
-          - 90-dns
       delete:
         description: It may delete or replace
         type: boolean
@@ -38,7 +37,6 @@ jobs:
     env:
       STACK: ${{ inputs.stack }}
       PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_API_TOKEN_ID }}=${{ secrets.PROXMOX_API_TOKEN_SECRET }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - name: Only main
         run: |

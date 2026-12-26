@@ -80,7 +80,7 @@ fi
 title "DNS records - $domain"
 mx=$(dig +short MX "$domain" | sort -n)
 if [ -z "$mx" ]; then
-    bad "no MX record (terraform/stacks/90-dns writes it once mail.public_address is set)"
+    bad "no MX record (docs/dns.md)"
 else
     while read -r pri host; do
         host=${host%.}
