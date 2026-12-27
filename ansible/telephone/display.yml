@@ -14,12 +14,14 @@
   vars:
     # Of the backlight's 4095.
     display_brightness: 200
-    # The dashboard laid out for 1200x540 (2400x1080 at scale 2), refreshed
+    # The dashboard laid out for 1548x697 (2400x1080 at scale 1.55), refreshed
     # once a minute: every redraw warms the phone.
     display_url: "https://grafana.deverenozcan.com/d/homelab/homelab?orgId=1&kiosk&_dash.hideTimePicker=true&hideLogo=true&refresh=1m"
     # wl_output transform of the panel (portrait 1080x2400) to landscape;
     # 270 turns it the other way.
     display_transform: "90"
+    # 18 of Grafana's rows fit at 1.55; larger cuts the dashboard's bottom.
+    display_scale: "1.55"
     # Of one core, for all the kiosk's processes.
     display_cpu_quota: 50%
   handlers:
@@ -140,11 +142,11 @@
         content: |
           #!/bin/sh
           # Run by cage (kiosk.service): the panel landscape, then the dashboard.
-          wlr-randr --output DSI-1 --transform {{ display_transform }} --scale 2 || true
+          wlr-randr --output DSI-1 --transform {{ display_transform }} --scale {{ display_scale }} || true
           exec chromium --kiosk --ozone-platform=wayland \
             --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
             --disable-session-crashed-bubble --disable-features=Translate,MediaRouter \
-            --force-prefers-reduced-motion --disable-smooth-scrolling \
+            --force-prefers-reduced-motion --disable-smooth-scrolling --hide-scrollbars \
             --check-for-update-interval=31536000 --user-data-dir="$HOME/chromium" \
             '{{ display_url }}'
       notify: Restart the kiosk
