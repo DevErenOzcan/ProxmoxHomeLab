@@ -475,6 +475,12 @@
         state: restarted
         daemon_reload: true
 
+    - name: Restart podman-exporter
+      ansible.builtin.systemd_service:
+        name: podman-exporter.service
+        state: restarted
+        daemon_reload: true
+
   tasks:
     - name: node-exporter
       community.general.apk:
@@ -500,7 +506,43 @@
           WantedBy=multi-user.target
       notify: Restart node-exporter
 
-    - name: Only Prometheus may ask it
+    # Which containers run and how much memory they take. It asks Podman over
+    # its socket, and whoever may write to that is root on the phone: hence
+    # root, but with no capability and nothing it can write to.
+    - name: podman-exporter
+      community.general.apk:
+        name: prometheus-podman-exporter
+        state: present
+
+    - name: Its unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/podman-exporter.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Prometheus podman-exporter
+          Requires=podman.socket
+          After=podman.socket network-online.target
+
+          [Service]
+          Environment=CONTAINER_HOST=unix:///run/podman/podman.sock
+          ExecStart=/usr/bin/prometheus-podman-exporter --web.listen-address=:9882
+          CapabilityBoundingSet=
+          NoNewPrivileges=yes
+          ProtectSystem=strict
+          ProtectHome=tmpfs
+          PrivateTmp=yes
+          PrivateDevices=yes
+          RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+          MemoryMax=128M
+          Restart=always
+          RestartSec=10
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart podman-exporter
+
+    - name: Only Prometheus may ask them
       ansible.builtin.template:
         src: 61_metrics.nft.j2
         dest: /etc/nftables.d/61_metrics.nft
@@ -509,7 +551,9 @@
 
     - name: Running
       ansible.builtin.systemd_service:
-        name: node-exporter.service
+        name: "{{ item }}"
         enabled: true
         state: started
         daemon_reload: true
+      loop: [node-exporter.service, podman-exporter.service]
+      when: not ansible_check_mode
