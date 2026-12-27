@@ -1,0 +1,3 @@
+# The runner's key may run only this, as root (homelab-authorized-keys/ubuntu,
+# .forgejo/workflows/bootc/deploy.yaml): the desktop to Forgejo's :latest.
+ubuntu ALL=(root) NOPASSWD: /usr/libexec/homelab-update "", /usr/libexec/homelab-update reboot

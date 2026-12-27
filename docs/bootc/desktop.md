@@ -94,15 +94,31 @@ sudo systemctl start postgres
 
 1. Change `bootc/desktop/` or `bootc/common/` and push to `main`.
 2. The runner phone builds the image (`bootc-build`) and pushes it to
-   Forgejo's registry as `homelab-desktop:<short sha>`; `bootc-deploy`, by
-   hand, moves `:latest` to it. The VM still follows its ghcr.io name until it
-   is switched ([the images' page](README.md)).
-3. On the VM:
+   Forgejo's registry as `homelab-desktop:<short sha>`.
+3. `bootc-deploy`, by hand, with image `desktop`: moves `:latest` to it and
+   tells the VM over SSH to stage it (`/usr/libexec/homelab-update`). The VM
+   restarts into it at the next reboot, or at once with the input `reboot`.
 
-   ```bash
-   sudo bootc upgrade
-   sudo systemctl reboot
-   ```
+The runner's key (secret `DESKTOP_SSH_KEY`, public half in
+`etc/ssh/homelab-authorized-keys/ubuntu`) is accepted from the phone only and
+may run nothing but that script, as root (`etc/sudoers.d/50-homelab-update`).
+The registry login travels with the call and is kept in `/run` only while the
+script runs; Forgejo's certificate is in the image
+(`etc/containers/certs.d/forgejo.deverenozcan.com/ca.crt`).
+
+Moving a VM from ghcr.io to Forgejo has to be done once by hand, because the
+old image has neither the key nor the certificate:
+
+```bash
+sudo mkdir -p /etc/containers/certs.d/forgejo.deverenozcan.com
+sudo cp ~/forgejo-ca.crt /etc/containers/certs.d/forgejo.deverenozcan.com/ca.crt
+sudo podman login forgejo.deverenozcan.com -u eren.ozcan --authfile /run/ostree/auth.json
+sudo bootc switch forgejo.deverenozcan.com/eren.ozcan/homelab-desktop:latest
+sudo systemctl reboot
+```
+
+`/boot` (1 GB) holds two kernels only: if a switch fails for its space, drop
+the oldest deployment first with `sudo rpm-ostree cleanup -r`.
 
 Bluefin's own updates come the same way: all images are built weekly.
 
@@ -113,7 +129,7 @@ sudo bootc rollback
 ```
 
 ```bash
-sudo bootc switch ghcr.io/deverenozcan/bluefin-bootc-desktop:<sha>
+sudo bootc switch forgejo.deverenozcan.com/eren.ozcan/homelab-desktop:<sha>
 ```
 
 `rollback` returns to the previous image; `switch` moves to the image of any

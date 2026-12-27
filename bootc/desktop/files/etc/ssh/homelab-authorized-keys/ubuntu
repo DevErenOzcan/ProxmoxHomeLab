@@ -1,2 +1,3 @@
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJrgb4sc8ZVmeUkPyP/I4a2aZ7U4khSq4ePA7ivv5+qV controller-ubuntu-desktop
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMCdb2x7BVEHm0qXNTy2RiEHRV+osCiw7DS5eBQD+yXE ansible-wsl
+restrict,from="10.10.10.20",command="sudo /usr/libexec/homelab-update $SSH_ORIGINAL_COMMAND" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMbcau9rFehMVtuVqmaq+6v7/NPI2Tf4kPO3BFlmg2sZ forgejo-deploy

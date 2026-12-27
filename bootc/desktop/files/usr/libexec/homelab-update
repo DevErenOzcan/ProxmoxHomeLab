@@ -1,0 +1,16 @@
+#!/bin/bash
+# The runner's only command here (its key in homelab-authorized-keys): the
+# desktop follows Forgejo's :latest. The registry login comes on stdin and
+# lives in /run only while this runs. Reboots only when asked.
+set -euo pipefail
+IMAGE=forgejo.deverenozcan.com/eren.ozcan/homelab-desktop:latest
+mkdir -p /run/ostree
+install -m 0600 /dev/stdin /run/ostree/auth.json
+trap 'rm -f /run/ostree/auth.json' EXIT
+if [ "$(bootc status --format json | jq -r .spec.image.image)" = "$IMAGE" ]; then
+    bootc upgrade
+else
+    bootc switch "$IMAGE"
+fi
+bootc status
+if [ "${1:-}" = reboot ]; then systemctl --no-block reboot; fi

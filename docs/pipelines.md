@@ -23,7 +23,7 @@ flowchart LR
 |---|---|---|---|---|
 | terraform-apply | [`terraform/apply.yaml`](../.forgejo/workflows/terraform/apply.yaml) | push under `terraform/` (all stacks), or by hand, one stack or all | `deploy-agent` | plans, waits for an approval, applies that plan |
 | bootc-build | [`bootc/build.yaml`](../.forgejo/workflows/bootc/build.yaml) | push under `bootc/`, Mondays, or by hand | `build-agent` | builds the images a push touches, pushes `:<short sha>` |
-| bootc-deploy | [`bootc/deploy.yaml`](../.forgejo/workflows/bootc/deploy.yaml) | by hand, one image | `deploy-agent` | moves the image's `:latest` to a built tag |
+| bootc-deploy | [`bootc/deploy.yaml`](../.forgejo/workflows/bootc/deploy.yaml) | by hand, one image | `deploy-agent` | moves the image's `:latest` to a built tag; the desktop is told over SSH to stage it |
 
 The two runners live on the phone
 ([ansible/telephone](ansible/telephone.md#deploy-agent)): `deploy-agent` runs

@@ -1,7 +1,7 @@
 # Gives a VM an OS image that build.yaml has built: moves the image's :latest
 # to it. Only by hand, from the Actions page: centos-podman and mail install a
 # new :latest by themselves and reboot (bootc-fetch-apply-updates.timer), the
-# desktop waits for "sudo bootc upgrade".
+# desktop is told to over SSH (step Desktop) and restarts only with "reboot".
 #
 # Back to an older image: run it again with that image's tag.
 name: bootc-deploy
@@ -20,6 +20,10 @@ on:
       tag:
         description: Its tag, a short sha. Empty for the newest one built
         default: ""
+      reboot:
+        description: The desktop restarts into it at once
+        type: boolean
+        default: false
 
 concurrency:
   group: bootc-deploy
@@ -79,3 +83,23 @@ jobs:
           fi
           skopeo copy -q "docker://$IMAGE:$TAG" "docker://$IMAGE:latest"
           echo "$IMAGE:latest is $TAG now"
+
+      # The desktop does not update itself: it is told to here, over SSH, with
+      # a key that may run only /usr/libexec/homelab-update there.
+      - name: Desktop
+        if: inputs.image == 'desktop'
+        env:
+          KEY: ${{ secrets.DESKTOP_SSH_KEY }}
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          REBOOT: ${{ inputs.reboot && 'reboot' || '' }}
+        run: |
+          [ -n "$KEY" ] || { echo "the secret DESKTOP_SSH_KEY is not set"; exit 1; }
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$KEY" > "$d/key"
+          chmod 600 "$d/key"
+          echo '10.10.10.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIO3udFAjB1KzArLO/PP559KnQworhkJLhwwHEZhfS2p' > "$d/hosts"
+          auth=$(printf '%s:%s' "${{ forge.repository_owner }}" "$TOKEN" | base64 -w0)
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "$REGISTRY" "$auth" |
+            ssh -i "$d/key" -o UserKnownHostsFile="$d/hosts" -o IdentitiesOnly=yes -o BatchMode=yes \
+              ubuntu@10.10.10.11 $REBOOT
