@@ -13,7 +13,7 @@
   gather_facts: false
   vars:
     # Of the backlight's 4095.
-    display_brightness: 200
+    display_brightness: 1024
     # The dashboard laid out for 1548x697 (2400x1080 at scale 1.55), refreshed
     # once a minute: every redraw warms the phone.
     display_url: "https://grafana.deverenozcan.com/d/homelab/homelab?orgId=1&kiosk&_dash.hideTimePicker=true&hideLogo=true&refresh=1m"
