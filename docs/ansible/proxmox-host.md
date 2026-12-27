@@ -31,6 +31,7 @@ are created here.
 | `gpu` | `vendor_reset` | the DKMS module for resetting AMD GPUs between VM starts (it does not cover the Cezanne iGPU: see below) |
 | `gpu` | `pve_common` | the GRUB/initramfs handlers both GPU roles share |
 | `laptop` | `laptop_lid` | keeps the host running with the lid closed |
+| `metrics` | `node_exporter` | the laptop's temperatures and battery on `10.10.1.2:9100`, for Prometheus on `centos-podman` only |
 
 ## Running it
 

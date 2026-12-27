@@ -133,6 +133,18 @@ locals {
       port        = "8006"
     }
 
+    # Prometheus: the laptop's temperatures and battery, from node-exporter
+    # (ansible/proxmox-host, metrics).
+    lan_podman_metrics = {
+      description = "centos-podman may read the Proxmox host's node-exporter"
+      interface   = local.net.lan.if
+      sequence    = 27
+      protocol    = "TCP"
+      source      = "CENTOS_PODMAN"
+      destination = "MGMT_HOST"
+      port        = "9100"
+    }
+
     lan_dmz = {
       description = "Desktop may reach the DMZ"
       interface   = local.net.lan.if

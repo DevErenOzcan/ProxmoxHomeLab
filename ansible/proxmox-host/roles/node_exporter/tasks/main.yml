@@ -1,0 +1,60 @@
+---
+# The laptop's temperatures and battery, for Prometheus on centos-podman. The
+# rest of the host's numbers come from the Proxmox API (pve-exporter), so only
+# the collectors for these two are on.
+
+- name: node_exporter | Package
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    # The recommended package brings timers that write SMART and apt metrics.
+    install_recommends: false
+    cache_valid_time: 86400
+
+- name: node_exporter | Collectors and address
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by proxmox-homelab (ansible) - do not edit by hand
+      ARGS="--web.listen-address={{ networks.mgmt.host_address }}:9100 --collector.disable-defaults --collector.hwmon --collector.powersupplyclass"
+  notify: node_exporter_restart
+
+- name: node_exporter | Drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-node-exporter.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# The host's own firewall is off, so systemd drops everyone else's packets.
+# From the LAN, OPNsense lets the same one address through (lan_podman_metrics).
+- name: node_exporter | Only Prometheus may ask it
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus-node-exporter.service.d/10-homelab.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by proxmox-homelab (ansible) - do not edit by hand
+      [Unit]
+      # The address on MGMT has to exist before it can listen there.
+      Wants=network-online.target
+      After=network-online.target
+
+      [Service]
+      IPAddressDeny=any
+      IPAddressAllow={{ vms['centos-podman'].address }}
+      RestartSec=10
+  notify: node_exporter_restart
+
+- name: node_exporter | Running
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode

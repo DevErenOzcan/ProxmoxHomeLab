@@ -14,6 +14,7 @@
 #             themselves are Terraform's: terraform/stacks/10-network)
 #   gpu       IOMMU, vfio-pci, vendor-reset (takes effect after a reboot)
 #   laptop    keep running with the lid closed
+#   metrics   temperatures and battery for Prometheus (node-exporter)
 #
 # The last play reboots the host when a change needs it; add
 # -e pve_reboot_after_converge=false to keep it up for this run.
@@ -75,6 +76,13 @@
     - role: laptop_lid
       tags: [laptop]
       when: laptop_lid_enabled | bool
+
+- name: Metrics
+  hosts: proxmox
+  vars_files: *shared
+  roles:
+    - role: node_exporter
+      tags: [metrics]
 
 # Only when something left /run/reboot-required behind: GRUB, kernel modules
 # or the initramfs (pve_common's handlers), or a new kernel from dist-upgrade.
